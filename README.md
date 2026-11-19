@@ -56,6 +56,20 @@ In the Ash listing example, ask for the current price or send
 `set price to $25.00`. You can also use the price form. Both controls update
 the listing in the table. The guided run creates its own fixture.
 
+Open **Chat → Durable agents → Support Desk chat** to use the support desk.
+Select a sample customer and describe a support issue. The page shows the
+checked reply, any tools the agent used, and the saved revision. The agent
+goes offline after eight seconds of idle time. Send a follow-up to load the
+same ticket into a new process. Use **Request human support** to add the ticket
+to the local queue and **Mark resolved** to remove it.
+
+The desk uses the model in **Settings** for scope checks, replies, and output
+checks. The model must support structured output and tool calls. The desk saves
+approved exchanges and ticket status under `.jido_lab/support_desk`. Set
+`JIDO_LAB_SUPPORT_DESK_STORE` to use a different Lab store. The guided run
+reads these records without starting an agent. The Lab starts with its own
+sample tickets.
+
 For a **Runnable** entry, set the inputs in the sidebar and select **Start
 run**. Select **Run next step** to advance one step. Use **Commands** to
 inspect the current state between steps. The evidence panel shows the latest
@@ -71,7 +85,7 @@ scenarios. Source-only entries open the first file by default.
 | --- | --- |
 | Agent integrations | Generate a report with an agent |
 | AshJido | Update a listing, assign a Folio inbox item to a project |
-| Chat | Validate a local delivery and reject an identity mismatch |
+| Chat | Chat with a durable support agent, validate a local delivery and reject an identity mismatch |
 | Connect | Discover and inspect an MCP catalog tool |
 | Core | Correlate a reply, fan out a signal, reject a turn, review a missing risk section |
 | Marketplace | Increment a counter, adjust a demand score |

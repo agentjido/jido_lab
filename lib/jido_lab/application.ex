@@ -12,6 +12,7 @@ defmodule JidoLab.Application do
       {Phoenix.PubSub, name: JidoLab.PubSub},
       {Jido, name: JidoLab.Runtime},
       JidoLab.Inference.Settings,
+      JidoLab.SupportDesk.runtime_child(),
       {Task.Supervisor, name: JidoLab.FixtureTasks},
       # Start to serve requests, typically the last entry
       JidoLabWeb.Endpoint

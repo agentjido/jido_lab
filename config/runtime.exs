@@ -24,6 +24,12 @@ config :jido_lab, JidoLab.Inference.Settings,
     "model" => System.get_env("JIDO_LAB_MODEL", "")
   }
 
+config :jido_lab,
+       :support_desk_store,
+       if(config_env() != :test,
+         do: System.get_env("JIDO_LAB_SUPPORT_DESK_STORE", ".jido_lab/support_desk")
+       )
+
 if config_env() != :test do
   if base_url = System.get_env("LMSTUDIO_BASE_URL") do
     config :req_llm, :lmstudio, base_url: base_url

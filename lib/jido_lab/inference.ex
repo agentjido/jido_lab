@@ -7,6 +7,18 @@ defmodule JidoLab.Inference do
   def label(%{"mode" => "lmstudio", "model" => model}), do: "LM Studio · #{model}"
   def label(%{"mode" => "hosted", "model" => model}), do: model
 
+  @doc "Returns the selected model and request options for one Jido AI turn."
+  def agent_options(opts) do
+    case Settings.current() do
+      %{"mode" => "offline"} ->
+        {:error, :offline}
+
+      %{"mode" => mode, "model" => model} ->
+        spec = if mode == "lmstudio", do: "lmstudio:" <> model, else: model
+        {:ok, spec, Keyword.merge(options(mode), opts)}
+    end
+  end
+
   def text(%{"mode" => "offline"}, _context), do: {:error, "Choose an inference provider first."}
 
   def text(%{"mode" => mode, "model" => model}, context) do

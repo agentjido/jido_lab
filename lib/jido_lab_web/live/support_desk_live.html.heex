@@ -1,0 +1,128 @@
+<section id="support-desk" class="panel" aria-labelledby="desk-title">
+  <div class="panel-heading">
+    <h2 id="desk-title">Customer tickets</h2>
+    <span :if={@ticket} id="support-status" class="status">{@ticket.status}</span>
+  </div>
+
+  <nav class="controls desk-customers" aria-label="Sample customers">
+    <button
+      :for={{id, name} <- @customers}
+      type="button"
+      aria-pressed={to_string(id == @customer)}
+      disabled={@pending != nil}
+      phx-click="customer"
+      phx-value-id={id}
+    >
+      {name}
+    </button>
+  </nav>
+
+  <p :if={@read_error} role="alert" class="error">{@read_error}</p>
+
+  <div :if={@ticket} class="desk-layout">
+    <section aria-labelledby="ticket-title">
+      <h3 id="ticket-title">{@customer_name}</h3>
+      <p :if={@ticket.messages == []} class="empty-evidence">
+        Send a message to open this ticket.
+      </p>
+      <ol
+        id={"support-messages-#{@customer}"}
+        class="chat-messages"
+        phx-hook="ChatMessages"
+        role="log"
+        aria-label="Ticket messages"
+      >
+        <%= for exchange <- @ticket.messages do %>
+          <li class="outgoing">
+            <strong>{@customer_name}</strong>
+            <span>{exchange.customer}</span>
+          </li>
+          <li>
+            <strong>Support Desk</strong>
+            <span>{exchange.desk}</span>
+            <small :if={exchange.tools != []} class="desk-tools">
+              Tools used: <code>{Enum.join(exchange.tools, ", ")}</code>
+            </small>
+          </li>
+        <% end %>
+      </ol>
+
+      <.form for={@form} id={"support-chat-#{@customer}"} phx-submit="send">
+        <label for={@form[:body].id}>Message</label>
+        <textarea
+          id={@form[:body].id}
+          name={@form[:body].name}
+          rows="3"
+          maxlength="1000"
+          readonly={@pending != nil}
+          required
+        >{@form[:body].value}</textarea>
+        <button type="submit" class="primary" disabled={@pending != nil}>Send message</button>
+      </.form>
+
+      <p :if={@pending in [:reply, :checking]} id="support-progress" role="status">
+        {if @pending == :checking, do: "Checking the reply…", else: "Waiting for a reply…"}
+      </p>
+      <p :if={@pending == :status} role="status">Saving the ticket status…</p>
+      <p :if={@error} role="alert" class="error">{@error}</p>
+
+      <div
+        :if={@ticket.messages != [] && @ticket.status != "Resolved"}
+        class="controls desk-controls"
+      >
+        <button
+          :if={@ticket.status == "Open"}
+          type="button"
+          disabled={@pending != nil}
+          phx-click="status"
+          phx-value-action="escalate"
+        >
+          Request human support
+        </button>
+        <button
+          type="button"
+          disabled={@pending != nil}
+          phx-click="status"
+          phx-value-action="resolve"
+        >
+          Mark resolved
+        </button>
+      </div>
+    </section>
+
+    <aside class="desk-detail" aria-label="Support desk evidence">
+      <section aria-labelledby="desk-runtime-title">
+        <h3 id="desk-runtime-title">Agent runtime</h3>
+        <dl>
+          <dt>Residency</dt>
+          <dd id="support-residency" aria-live="polite">{@runtime.status}</dd>
+          <dt>Agent ID</dt>
+          <dd><code id="support-agent-id">{@customer}</code></dd>
+          <dt>BEAM process</dt>
+          <dd><code id="support-process">{@runtime.pid || "—"}</code></dd>
+          <dt>Saved revision</dt>
+          <dd id="support-revision">{@ticket.revision || "—"}</dd>
+        </dl>
+        <p class="desk-note">
+          The agent goes offline after {div(SupportDesk.idle_timeout(), 1000)} seconds of idle time. The next message loads the saved ticket.
+        </p>
+      </section>
+      <section id="support-queue" aria-labelledby="desk-queue-title">
+        <h3 id="desk-queue-title">Human support queue</h3>
+        <p :if={@queue == []} class="desk-note">No tickets are waiting.</p>
+        <ul :if={@queue != []}>
+          <li :for={{id, name} <- @queue}>
+            <button
+              type="button"
+              phx-click="customer"
+              phx-value-id={id}
+              disabled={@pending != nil}
+            >
+              {name}
+            </button>
+          </li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</section>

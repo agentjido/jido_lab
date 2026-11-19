@@ -10,6 +10,18 @@ const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
         });
       },
     },
+    ChatMessages: {
+      mounted() {
+        this.el.scrollTop = this.el.scrollHeight;
+      },
+      beforeUpdate() {
+        const { scrollHeight, clientHeight, scrollTop } = this.el;
+        this.follow = scrollHeight - clientHeight - scrollTop < 24;
+      },
+      updated() {
+        if (this.follow) this.el.scrollTop = this.el.scrollHeight;
+      },
+    },
   },
   params: { _csrf_token: csrfToken },
 });

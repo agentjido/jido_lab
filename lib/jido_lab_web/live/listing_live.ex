@@ -297,7 +297,7 @@ defmodule JidoLabWeb.ListingLive do
           <h3>Listing chat</h3>
           <span class="muted listing-model">{Inference.label(@model)}</span>
         </div>
-        <ol id="listing-messages" role="log" aria-label="Listing chat messages">
+        <ol id="listing-messages" class="chat-messages" role="log" aria-label="Listing chat messages">
           <li :for={{speaker, text} <- @messages} class={if speaker == "You", do: "outgoing"}>
             <strong>{speaker}</strong><span>{text}</span>
           </li>

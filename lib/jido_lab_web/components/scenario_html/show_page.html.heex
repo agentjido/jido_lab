@@ -1,0 +1,207 @@
+<main class="scenario-content" id="scenario-page">
+  <header class="scenario-header">
+    <.link patch={~p"/?#{Catalog.params(@page, @page.current)}"} class="back">
+      ← Scenario catalog
+    </.link>
+    <p class="breadcrumb">
+      <.link patch={~p"/?chapter=#{@entry.chapter}"}>{@entry.chapter}</.link>
+      <span>/</span>
+      <.link patch={~p"/?chapter=#{@entry.chapter}&group=#{@entry.group}"}>{@entry.group}</.link>
+    </p>
+    <h1>{@entry.title}</h1>
+    <p :if={@entry.kind != :planned} class="scenario-description">{@entry.description}</p>
+  </header>
+
+  <div class={["scenario-layout", @entry.kind == :planned && "planned-layout"]}>
+    <aside
+      :if={@entry.kind != :planned}
+      class="scenario-sidebar"
+      aria-label="Scenario controls and files"
+    >
+      <section :if={@entry.kind == :runnable} class="panel run-panel" aria-labelledby="run-title">
+        <div class="panel-heading">
+          <h2 id="run-title">{if @entry[:live_view], do: "Guided run", else: "Run"}</h2>
+          <span class={["status", @run && Atom.to_string(@run.status)]} role="status">
+            {if @run,
+              do: @run.status |> Atom.to_string() |> String.capitalize(),
+              else: "Not started"}
+          </span>
+        </div>
+
+        <.form :if={!Run.running?(@run)} for={@form} id="run-config" phx-submit="start">
+          <div :for={field <- @entry.fields} class="run-field">
+            <label for={@form[field.id].id}>{field.label}</label>
+            <select :if={field[:choices]} id={@form[field.id].id} name={@form[field.id].name}>
+              <option
+                :for={choice <- field.choices}
+                value={choice}
+                selected={@form[field.id].value == choice}
+              >
+                {choice}
+              </option>
+            </select>
+            <input
+              :if={!field[:choices]}
+              type="text"
+              id={@form[field.id].id}
+              name={@form[field.id].name}
+              value={@form[field.id].value}
+              maxlength="240"
+              required
+            />
+          </div>
+          <button class="primary" type="submit" phx-disable-with="Starting…">
+            {if @run, do: "Start new run", else: "Start run"}
+          </button>
+        </.form>
+        <p :if={@error} role="alert" class="error">{@error}</p>
+
+        <div :if={Run.running?(@run)} class="controls run-buttons">
+          <button class="primary" phx-click="step" phx-disable-with="Running…">Run next step</button>
+          <button phx-click="stop">Stop run</button>
+        </div>
+
+        <ol class="steps" aria-label="Run steps">
+          <li
+            :for={{label, status} <- step_rows(@entry.module, @run)}
+            aria-current={if status == "Ready", do: "step"}
+          >
+            <span>{label}</span>
+            <small>{status}</small>
+          </li>
+        </ol>
+
+        <div :if={Run.running?(@run) && @entry.module.commands() != []} class="run-commands">
+          <h3>Commands</h3>
+          <div class="controls">
+            <button
+              :for={{id, label, _operation} <- @entry.module.commands()}
+              phx-click="command"
+              phx-value-id={id}
+              phx-disable-with="Running…"
+            >
+              <code>{label}</code>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="source-preview" class="panel source-files" aria-labelledby="source-title">
+        <h2 id="source-title">Source files</h2>
+        <ul>
+          <li :for={{name, _source} <- @entry.files}>
+            <button
+              type="button"
+              aria-pressed={to_string(@selected_file == name)}
+              aria-controls="source-panel"
+              phx-click="source"
+              phx-value-file={name}
+            >
+              <code>{name}</code>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </aside>
+
+    <div class="scenario-main">
+      <div :if={view = @entry[:live_view]} class="scenario-interaction">
+        {live_render(@socket, view, id: "interaction-#{@entry.id}")}
+      </div>
+
+      <section
+        :if={@entry.kind == :runnable}
+        id="run-evidence"
+        class="panel"
+        aria-labelledby="evidence-title"
+      >
+        <h2 id="evidence-title">Run evidence</h2>
+        <div id="latest-evidence" aria-live="polite" aria-atomic="true">
+          <div :for={{label, values} <- Enum.take(@history, 1)} class="latest-evidence">
+            <h3>{label}</h3>
+            <.evidence_values values={values} />
+          </div>
+          <p :if={@history == []} class="empty-evidence">
+            {cond do
+              Run.running?(@run) -> "Run the next step to see its output here."
+              @run -> "This run ended before it produced output."
+              true -> "Start a run to see its output here."
+            end}
+          </p>
+        </div>
+
+        <details :if={length(@history) > 1} class="previous-evidence">
+          <summary>Earlier results ({length(@history) - 1})</summary>
+          <ol class="evidence">
+            <li :for={{label, values} <- Enum.drop(@history, 1)}>
+              <details class="evidence-item">
+                <summary>{label}</summary>
+                <.evidence_values values={values} />
+              </details>
+            </li>
+          </ol>
+        </details>
+      </section>
+
+      <section
+        id="source-panel"
+        class="panel source-panel"
+        hidden={!@source_html}
+        aria-labelledby="selected-source-title"
+      >
+        <div class="panel-heading">
+          <h2 id="selected-source-title"><code>{@selected_file}</code></h2>
+          <button type="button" phx-click="close-source">Close source</button>
+        </div>
+        <div :if={@source_html} class="source-code" id="highlighted-source" tabindex="0">
+          {@source_html}
+        </div>
+      </section>
+
+      <section :if={@entry.kind == :planned} class="panel scenario-guide" id="planned-example">
+        <div class="panel-heading">
+          <h2>Scenario outline</h2>
+          <span class="entry-kind">Planned</span>
+        </div>
+        <div class="guide">
+          <h3>Input</h3>
+          <p>{@entry.input}</p>
+          <h3>Steps</h3>
+          <ol>
+            <li :for={step <- @entry.outline}>{step}</li>
+          </ol>
+          <h3>Expected evidence</h3>
+          <p>{@entry.expected}</p>
+        </div>
+      </section>
+
+      <section
+        :if={@entry[:successor] || @entry.predecessors != []}
+        class="panel scenario-guide"
+        id="scenario-lineage"
+      >
+        <h2>Related examples</h2>
+        <p :if={@entry[:successor]}>
+          <.link patch={
+            ~p"/scenarios/#{@entry.successor}?#{Catalog.params(@page, @page.current)}"
+          }>
+            Open the Jido V3 example
+          </.link>
+        </p>
+        <p :if={@entry[:coverage]}>{@entry.coverage}</p>
+        <ul :if={@entry.predecessors != []}>
+          <li :for={reference <- @entry.predecessors}>
+            <.link patch={~p"/scenarios/#{reference.id}?#{Catalog.params(@page, @page.current)}"}>
+              {reference.title}
+            </.link>
+          </li>
+        </ul>
+      </section>
+
+      <section :if={@guide} class="panel scenario-guide" aria-labelledby="guide-title">
+        <h2 id="guide-title">About this example</h2>
+        <div class="guide">{@guide}</div>
+      </section>
+    </div>
+  </div>
+</main>

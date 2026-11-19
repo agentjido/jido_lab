@@ -1,0 +1,115 @@
+<header class="masthead">
+  <.link patch={~p"/"} class="brand"><span aria-hidden="true">◈</span> Jido Lab</.link>
+  <.link navigate={~p"/settings"} class="environment settings-link">Settings</.link>
+</header>
+
+<main :if={!@entry} class="catalog-content">
+  <h1>{if @missing, do: "Scenario unavailable", else: "Scenario catalog"}</h1>
+
+  <div class="catalog-layout">
+    <nav class="catalog-sidebar" aria-label="Browse by chapter and group">
+      <h2>Chapters</h2>
+      <.link
+        patch={~p"/?#{Catalog.params(%{@page | chapter: "", group: ""}, 1)}"}
+        aria-current={if @page.chapter == "" and @page.group == "", do: "page"}
+      >
+        <span>All chapters</span>
+      </.link>
+      <ul>
+        <li :for={{chapter, count, groups} <- @page.navigation}>
+          <.link
+            patch={~p"/?#{Catalog.params(%{@page | chapter: chapter, group: ""}, 1)}"}
+            class={[@page.chapter == chapter && "active-chapter"]}
+            aria-current={if @page.chapter == chapter and @page.group == "", do: "page"}
+          >
+            <span>{chapter}</span><small>{count}</small>
+          </.link>
+          <ul
+            :if={@page.chapter == chapter}
+            class="catalog-groups"
+            aria-label={"#{chapter} groups"}
+          >
+            <li :for={{group, group_count} <- groups}>
+              <.link
+                patch={~p"/?#{Catalog.params(%{@page | chapter: chapter, group: group}, 1)}"}
+                aria-current={if @page.group == group, do: "page"}
+              >
+                <span>{group}</span><small>{group_count}</small>
+              </.link>
+            </li>
+          </ul>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="catalog-main">
+      <form id="scenario-search" class="filters" phx-change="search" phx-submit="search">
+        <div class="field search-field">
+          <label for="query">Search scenarios</label>
+          <input id="query" name="q" type="search" value={@page.query} phx-debounce="250" />
+        </div>
+        <div class="field">
+          <label for="kind">Type</label>
+          <select id="kind" name="kind">
+            <option value="">All types</option>
+            <option value="interactive" selected={@page.kind == "interactive"}>
+              Interactive
+            </option>
+            <option value="runnable" selected={@page.kind == "runnable"}>Runnable</option>
+            <option value="planned" selected={@page.kind == "planned"}>Planned</option>
+            <option value="reference" selected={@page.kind == "reference"}>Source only</option>
+          </select>
+        </div>
+      </form>
+
+      <p id="result-count" class="muted" role="status">
+        {@page.count} {if @page.count == 1, do: "result", else: "results"}
+      </p>
+      <p :if={@page.sections == []}>No scenarios match the current filters.</p>
+
+      <section :for={{chapter, group, entries} <- @page.sections} class="catalog-section">
+        <h2><span>{chapter}</span><span class="section-divider">/</span>{group}</h2>
+        <ul>
+          <li :for={entry <- entries}>
+            <.link
+              patch={~p"/scenarios/#{entry.id}?#{Catalog.params(@page, @page.current)}"}
+              class="result"
+            >
+              <span class="result-title">{entry.title}</span>
+              <span class="result-description">{entry.description}</span>
+              <span class={["entry-kind", entry[:live_view] && "interactive"]}>
+                {Catalog.entry_label(entry)}
+              </span>
+            </.link>
+          </li>
+        </ul>
+      </section>
+
+      <nav :if={@page.pages > 1} class="pagination" aria-label="Result pages">
+        <.link :if={@page.current > 1} patch={~p"/?#{Catalog.params(@page, @page.current - 1)}"}>
+          Previous
+        </.link>
+        <span>Page {@page.current} of {@page.pages}</span>
+        <.link
+          :if={@page.current < @page.pages}
+          patch={~p"/?#{Catalog.params(@page, @page.current + 1)}"}
+        >
+          Next
+        </.link>
+      </nav>
+    </div>
+  </div>
+</main>
+
+<ScenarioView.show
+  :if={@entry}
+  entry={@entry}
+  socket={@socket}
+  page={@page}
+  selected_file={@selected_file}
+  source_html={@source_html}
+  guide={@guide}
+  form={@form}
+  error={@error}
+  run={@run}
+/>

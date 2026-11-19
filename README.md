@@ -81,13 +81,19 @@ Runs start from the browser and belong to the current LiveView session. A
 completed or stopped run keeps its evidence until you reload or change
 scenarios. Source-only entries open the first file by default.
 
+Open **Core → Durable turns** for the Turn Memory examples. One example compares
+full and filtered caller history, shows the encoded size, and checks that both
+histories give the model the same messages. The other exits a caller during
+inference, recovers the committed reply with result handoff, and acknowledges
+the reply. Both examples use scripted inference in an isolated fixture store.
+
 | Chapter | Runnable examples |
 | --- | --- |
 | Agent integrations | Generate a report with an agent |
 | AshJido | Update a listing, assign a Folio inbox item to a project |
 | Chat | Chat with a durable support agent, validate a local delivery and reject an identity mismatch |
 | Connect | Discover and inspect an MCP catalog tool |
-| Core | Correlate a reply, fan out a signal, reject a turn, review a missing risk section |
+| Core | Compare turn history, recover a committed reply, correlate a reply, fan out a signal, reject a turn, review a missing risk section |
 | Marketplace | Increment a counter, adjust a demand score |
 | Workspace | Compare a capture, refuse a read-only command, index Elixir source, coordinate through shared files |
 

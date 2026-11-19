@@ -11,6 +11,7 @@ defmodule JidoLab.Application do
       JidoLabWeb.Telemetry,
       {Phoenix.PubSub, name: JidoLab.PubSub},
       {Jido, name: JidoLab.Runtime},
+      JidoLab.TurnMemory.runtime_child(),
       JidoLab.Inference.Settings,
       JidoLab.SupportDesk.runtime_child(),
       {Task.Supervisor, name: JidoLab.FixtureTasks},

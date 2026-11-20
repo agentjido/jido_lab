@@ -60,6 +60,7 @@ defmodule JidoLab.Scenarios.FolioTriage do
   def definition do
     %{
       id: "ash-folio",
+      packages: ~w(ash ash_jido jido),
       chapter: "AshJido",
       group: "Relationships",
       title: "Move a Folio inbox item into a project",

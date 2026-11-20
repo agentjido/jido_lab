@@ -1,0 +1,86 @@
+<div id="lab-workbench" class="workbench" phx-hook="WorkbenchPanes">
+  <header class="navbar wb-navbar">
+    <.link patch={~p"/"} class="btn btn-ghost btn-sm wb-brand">
+      <svg
+        viewBox="0 0 20 20"
+        width="17"
+        height="17"
+        fill="none"
+        stroke="currentColor"
+        aria-hidden="true"
+      >
+        <path d="m10 2 8 8-8 8-8-8 8-8Zm0 4 4 4-4 4-4-4 4-4Z" />
+      </svg>
+      Jido Lab
+    </.link>
+    <nav aria-label="Lab navigation" class="wb-nav">
+      <.link patch={~p"/?#{Catalog.params(@page, @page.current)}"} class="btn btn-ghost btn-xs">Catalog</.link>
+      <.link href={~p"/settings"} class="btn btn-ghost btn-xs">Settings</.link>
+    </nav>
+  </header>
+
+  <div class="wb-shell">
+    <.explorer
+      page={@page}
+      entry={@entry}
+      route={@route}
+      missing={@missing}
+      selected_file={@selected_file}
+    />
+
+    <.pane_separator pane="explorer" label="Explorer width" controls="workbench-explorer-pane" />
+
+    <main class="wb-editor" aria-label="Example workspace">
+      <.catalog :if={!@entry} page={@page} route={@route} missing={@missing} />
+      <.scenario_header :if={@entry} entry={@entry} tab={@tab} />
+      <div class={[
+        "wb-editor-body",
+        @entry && @tab != "source" && @source_html && "wb-with-source"
+      ]}>
+        <div class="wb-workspace">
+          <div
+            :for={example <- @interactive_entries}
+            id={"surface-#{example.id}"}
+            class="wb-interactive"
+            hidden={is_nil(@entry) || @entry.id != example.id || @tab != "run"}
+          >
+            {live_render(@socket, example.live_view, id: "interaction-#{example.id}")}
+          </div>
+          <.guided
+            :if={@entry && @entry.kind == :runnable}
+            entry={@entry}
+            form={@form}
+            error={@error}
+            run={@run}
+            evidence_index={@evidence_index}
+            hidden={@tab != if(@entry[:live_view], do: "checks", else: "run")}
+          />
+          <.guide
+            :if={@entry}
+            entry={@entry}
+            guide={@guide}
+            page={@page}
+            route={@route}
+            hidden={@tab != "guide"}
+          />
+          <p :if={@entry && @tab == "source" && !@source_html} class="wb-inset wb-muted">
+            Choose a file in the Explorer.
+          </p>
+        </div>
+        <.pane_separator pane="inspector" label="Evidence and source width" />
+        <.source
+          :if={@entry && @source_html}
+          file={@selected_file}
+          html={@source_html}
+          expanded={@tab == "source"}
+        />
+      </div>
+    </main>
+  </div>
+
+  <footer class="wb-statusbar" aria-label="Workspace status">
+    <span><span class="status status-success status-xs" aria-hidden="true"></span> Local Lab</span>
+    <code :if={@entry}>{@entry.id}</code>
+    <span :if={@run}>{run_status(@run)}</span>
+  </footer>
+</div>

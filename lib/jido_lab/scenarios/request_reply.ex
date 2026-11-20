@@ -27,6 +27,7 @@ defmodule JidoLab.Scenarios.RequestReply do
   def definition do
     %{
       id: "lab-request-reply",
+      packages: ~w(jido jido_signal),
       chapter: "Core",
       group: "Signal delivery",
       title: "Correlate a worker reply",

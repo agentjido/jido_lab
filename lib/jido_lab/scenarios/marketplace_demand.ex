@@ -29,6 +29,7 @@ defmodule JidoLab.Scenarios.MarketplaceDemand do
   def definition do
     %{
       id: "marketplace-demand",
+      packages: ~w(jido jido_action),
       chapter: "Marketplace",
       group: "Agent state",
       title: "Boost, cool, and decay a demand score",

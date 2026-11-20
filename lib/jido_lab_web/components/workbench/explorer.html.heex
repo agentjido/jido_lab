@@ -1,0 +1,132 @@
+<aside id="workbench-explorer-pane" class="wb-explorer" aria-labelledby="wb-explorer-title">
+  <div class="wb-pane-heading">
+    <h2 id="wb-explorer-title">Explorer</h2>
+    <span
+      id="result-count"
+      class="badge badge-ghost badge-xs"
+      role="status"
+      aria-label={if @page.count == 1, do: "1 example", else: "#{@page.count} examples"}
+    >
+      {@page.count}
+    </span>
+  </div>
+  <form
+    id="workbench-search"
+    phx-change="workbench-search"
+    phx-submit="workbench-search"
+    class="wb-search"
+  >
+    <input
+      id="workbench-query"
+      class="input input-sm"
+      type="search"
+      name="q"
+      value={@page.query}
+      placeholder="Find an example…"
+      aria-label="Find an example"
+      phx-debounce="200"
+    />
+    <div class="wb-filters">
+      <select class="select select-xs" name="kind" aria-label="Example type">
+        <option
+          :for={
+            {value, label} <- [
+              {"", "All examples"},
+              {"interactive", "Interactive"},
+              {"runnable", "Runnable"},
+              {"planned", "Planned"},
+              {"reference", "Source archives"}
+            ]
+          }
+          value={value}
+          selected={@page.kind == value}
+        >
+          {label}
+        </option>
+      </select>
+      <select class="select select-xs" name="chapter" aria-label="Chapter">
+        <option value="" selected={@page.chapter == ""}>All chapters</option>
+        <option
+          :for={{chapter, _, _} <- @page.navigation}
+          value={chapter}
+          selected={chapter == @page.chapter}
+        >
+          {chapter}
+        </option>
+      </select>
+    </div>
+    <select :if={@page.chapter != ""} class="select select-xs" name="group" aria-label="Group">
+      <option value="" selected={@page.group == ""}>All groups</option>
+      <option
+        :for={{group, _} <- groups(@page)}
+        value={group}
+        selected={group == @page.group}
+      >
+        {group}
+      </option>
+    </select>
+  </form>
+
+  <nav id="workbench-explorer" phx-hook="WorkbenchExplorer" aria-label="Examples" class="wb-tree">
+    <p :if={@page.sections == []} class="wb-muted wb-inset">No examples match.</p>
+    <section :for={{chapter, group, entries} <- @page.sections} class="wb-group">
+      <h3 title={"#{chapter} / #{group}"}><span>{chapter}</span> / {group}</h3>
+      <ul class="menu menu-xs">
+        <li :for={item <- entries}>
+          <.link
+            patch={entry_path(@route, item.id, Catalog.params(@page, @page.current))}
+            class={[@entry && @entry.id == item.id && "menu-active"]}
+            aria-current={if @entry && @entry.id == item.id, do: "page"}
+            title={item.title}
+          >
+            <span class={["status status-xs", status(item)]} aria-hidden="true"></span>
+            <span>{item.title}</span>
+          </.link>
+        </li>
+      </ul>
+    </section>
+  </nav>
+  <div :if={@page.pages > 1} class="wb-pager">
+    <.link
+      :if={@page.current > 1}
+      patch={entry_path(@route, @missing, Catalog.params(@page, @page.current - 1))}
+      class="btn btn-ghost btn-xs"
+    >Previous</.link>
+    <span>{@page.current} / {@page.pages}</span>
+    <.link
+      :if={@page.current < @page.pages}
+      patch={entry_path(@route, @missing, Catalog.params(@page, @page.current + 1))}
+      class="btn btn-ghost btn-xs"
+    >Next</.link>
+  </div>
+
+  <div :if={@entry} class="wb-explorer-context">
+    <section
+      :if={@entry[:packages] not in [nil, []]}
+      class="wb-package-list"
+      aria-labelledby="wb-packages-title"
+    >
+      <h3 id="wb-packages-title">Packages in this example</h3>
+      <ul>
+        <li :for={package <- @entry.packages}><code>{package}</code></li>
+      </ul>
+    </section>
+    <section :if={@entry.files != []} id="source-preview" aria-labelledby="wb-files-title">
+      <div class="wb-context-heading">
+        <h3 id="wb-files-title">Source files</h3>
+        <span class="badge badge-ghost badge-xs">{length(@entry.files)}</span>
+      </div>
+      <ul class="menu menu-xs wb-file-list">
+        <li :for={{name, _source} <- @entry.files}>
+          <button
+            type="button"
+            class={[@selected_file == name && "menu-active"]}
+            aria-pressed={to_string(@selected_file == name)}
+            phx-click="source"
+            phx-value-file={name}
+          ><code>{name}</code></button>
+        </li>
+      </ul>
+    </section>
+  </div>
+</aside>

@@ -43,6 +43,7 @@ defmodule JidoLab.Scenarios.RiskReview do
   def definition do
     %{
       id: "v3-review-risk",
+      packages: ~w(jido jido_action),
       chapter: "Core",
       group: "Human review",
       title: "Review a missing risk section",

@@ -1,0 +1,20 @@
+<section
+  id="workbench-source-pane"
+  class={["wb-source-view", @expanded && "wb-source-expanded"]}
+  aria-labelledby="wb-source-title"
+>
+  <div class="wb-pane-heading">
+    <h2 id="wb-source-title"><code>{@file}</code></h2>
+    <button type="button" class="btn btn-ghost btn-xs" phx-click="close-source">Close source</button>
+  </div>
+  <div id="highlighted-source" class="source-code" phx-hook="SourcePreview" tabindex="0">
+    {@html}
+  </div>
+  <.pane_separator
+    :if={!@expanded}
+    pane="source"
+    label="Source height"
+    controls="workbench-source-pane"
+    orientation="horizontal"
+  />
+</section>

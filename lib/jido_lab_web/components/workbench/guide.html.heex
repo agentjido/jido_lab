@@ -1,0 +1,57 @@
+<section class="wb-guide wb-inset" hidden={@hidden} aria-label="Guide">
+  <section :if={@entry.kind == :planned} class="panel scenario-guide" id="planned-example">
+    <div class="panel-heading">
+      <h2>Scenario outline</h2>
+      <span class="entry-kind">Planned</span>
+    </div>
+    <.plan_outline plan={@entry} />
+  </section>
+
+  <section :if={@entry.follow_ups != []} class="panel scenario-guide" id="planned-follow-ups">
+    <h2>Planned follow-ups</h2>
+    <details
+      :for={plan <- @entry.follow_ups}
+      id={"follow-up-#{plan.id}"}
+      class="previous-evidence"
+    >
+      <summary>{plan.title}</summary>
+      <.plan_outline plan={plan} />
+      <p>
+        <.link patch={entry_path(@route, plan.id, Catalog.params(@page, @page.current))}>
+          Open outline
+        </.link>
+      </p>
+    </details>
+  </section>
+
+  <section
+    :if={@entry[:successor] || @entry[:follow_up_to] || @entry.predecessors != []}
+    class="panel scenario-guide"
+    id="scenario-lineage"
+  >
+    <h2>Related examples</h2>
+    <p :if={@entry[:successor]}>
+      <.link patch={entry_path(@route, @entry.successor, Catalog.params(@page, @page.current))}>
+        Open the Jido V3 example
+      </.link>
+    </p>
+    <p :if={@entry[:follow_up_to]}>
+      <.link patch={entry_path(@route, @entry.follow_up_to, Catalog.params(@page, @page.current))}>
+        Open the parent scenario
+      </.link>
+    </p>
+    <p :if={@entry[:coverage]}>{@entry.coverage}</p>
+    <ul :if={@entry.predecessors != []}>
+      <li :for={reference <- @entry.predecessors}>
+        <.link patch={entry_path(@route, reference.id, Catalog.params(@page, @page.current))}>
+          {reference.title}
+        </.link>
+      </li>
+    </ul>
+  </section>
+
+  <section :if={@guide} class="panel scenario-guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">About this example</h2>
+    <div class="guide">{@guide}</div>
+  </section>
+</section>

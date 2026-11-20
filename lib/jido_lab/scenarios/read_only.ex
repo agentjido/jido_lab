@@ -8,6 +8,7 @@ defmodule JidoLab.Scenarios.ReadOnly do
   def definition do
     %{
       id: "read-only",
+      packages: ~w(jido_workspace jido_shell),
       chapter: "Workspace",
       group: "Access policy",
       title: "Refuse a command in a read-only workspace",

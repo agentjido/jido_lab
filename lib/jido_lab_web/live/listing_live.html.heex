@@ -1,0 +1,132 @@
+<div class="wb-run">
+  <section id="interactive-listing" class="panel listing-panel" aria-labelledby="listings-title">
+    <h2 id="listings-title">Interactive listing</h2>
+    <table :if={@listing} class="listing-table table table-sm">
+      <thead>
+        <tr>
+          <th scope="col">Listing</th>
+          <th scope="col">Listing ID</th>
+          <th scope="col">Price</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr id="interactive-listing-row">
+          <th scope="row">{@listing.title}</th>
+          <td><code>{@listing.id}</code></td>
+          <td class="listing-price">{money(@listing.price)}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p :if={!@listing && !@error} role="status">Loading the listing…</p>
+    <.form
+      :if={@listing}
+      for={@price_form}
+      id="listing-price"
+      phx-submit="price"
+      class="listing-form"
+    >
+      <div>
+        <label for={@price_form[:cents].id}>New price in cents</label>
+        <input
+          class="input input-sm"
+          type="number"
+          id={@price_form[:cents].id}
+          name={@price_form[:cents].name}
+          value={@price_form[:cents].value}
+          min="1"
+          max={@price_limit}
+          required
+        />
+      </div>
+      <button
+        type="submit"
+        class="btn btn-outline btn-sm"
+        phx-disable-with="Updating…"
+        disabled={@pending != nil}
+      >Update price</button>
+    </.form>
+
+    <div :if={@listing} class="listing-chat">
+      <h3>Listing chat</h3>
+      <ol
+        id="listing-messages"
+        class="chat-messages"
+        phx-hook="ChatMessages"
+        role="log"
+        aria-label="Listing chat messages"
+      >
+        <li
+          :for={{speaker, text} <- @messages}
+          class={["chat", if(speaker == "You", do: "outgoing chat-end", else: "chat-start")]}
+        >
+          <strong class="chat-header">{speaker}</strong><span class="chat-bubble">{text}</span>
+        </li>
+        <li :if={@pending} class="outgoing chat chat-end">
+          <strong class="chat-header">You</strong><span class="chat-bubble">{@pending.text}</span>
+        </li>
+        <li :if={@pending && @pending.response == ""} role="status">Waiting for a reply…</li>
+        <li
+          :if={@pending && @pending.response != ""}
+          id="listing-streamed-reply"
+          class="chat chat-start"
+        >
+          <strong class="chat-header">Listing agent</strong><span class="chat-bubble">{@pending.response}</span>
+        </li>
+      </ol>
+      <.form
+        for={@chat_form}
+        id="listing-chat"
+        phx-submit="chat"
+        phx-hook="ListingChat"
+        class="listing-form"
+      >
+        <div>
+          <label for={@chat_form[:text].id}>Message</label>
+          <input
+            class="input input-sm"
+            id={@chat_form[:text].id}
+            name={@chat_form[:text].name}
+            value={@chat_form[:text].value}
+            placeholder="What is the current price?"
+            maxlength="240"
+            required
+          />
+        </div>
+        <button
+          type="submit"
+          class="primary btn btn-primary btn-sm"
+          phx-disable-with="Sending…"
+          disabled={@pending != nil}
+        >Send</button>
+      </.form>
+    </div>
+    <p :if={@error} role="alert" class="error alert alert-error">{@error}</p>
+  </section>
+  <aside class="wb-inspector" aria-labelledby="listing-evidence-title">
+    <div class="wb-pane-heading">
+      <h2 id="listing-evidence-title">Evidence</h2>
+    </div>
+    <EvidenceView.block
+      :if={@listing}
+      title="Ash record"
+      source={%{file: "listing.ex", focus: "use Ash.Resource"}}
+      values={[
+        {"Listing ID", @listing.id},
+        {"Stored price in cents", Integer.to_string(@listing.price)}
+      ]}
+    />
+    <EvidenceView.block
+      :if={!@last_update}
+      title="Price action"
+      summary="Change the price to see the action result."
+    />
+    <EvidenceView.block
+      :if={@last_update}
+      id="listing-action-evidence"
+      title="Price action"
+      source={@last_update.source}
+      summary={@last_update.summary}
+      values={@last_update.values}
+    />
+  </aside>
+</div>

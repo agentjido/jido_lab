@@ -2,13 +2,21 @@ defmodule JidoLab.Catalog do
   @moduledoc "Discover runnable scenarios, planned examples, and archived source."
 
   @page_size 50
+  @retired_ids %{"marketplace-counter" => "marketplace-demand"}
 
   def all do
     references = JidoLab.References.all()
+    plans = JidoLab.Plans.all()
+    follow_ups = plans |> Enum.filter(& &1.follow_up_to) |> Enum.group_by(& &1.follow_up_to)
     predecessors = Enum.group_by(references, & &1.successor)
 
-    (runnable() ++ JidoLab.Plans.all() ++ references)
-    |> Enum.map(&Map.put(&1, :predecessors, Map.get(predecessors, &1.id, [])))
+    (runnable() ++ plans ++ references)
+    |> Enum.map(fn entry ->
+      Map.merge(entry, %{
+        predecessors: Map.get(predecessors, entry.id, []),
+        follow_ups: Map.get(follow_ups, entry.id, [])
+      })
+    end)
     |> Enum.sort_by(&{&1.chapter, &1.group, &1.kind != :runnable, &1.title})
   end
 
@@ -19,13 +27,17 @@ defmodule JidoLab.Catalog do
   def entry_label(%{live_view: _}), do: "Interactive"
   def entry_label(%{kind: kind}), do: kind_label(kind)
 
-  def fetch(entries, id), do: Enum.find(entries, &(&1.id == id))
+  def fetch(entries, id) do
+    id = Map.get(@retired_ids, id, id)
+    Enum.find(entries, &(&1.id == id))
+  end
 
   def page(entries, params) do
+    kind = choice(params["kind"], ["runnable", "interactive", "planned", "reference"])
+    entries = browse_entries(entries, kind)
     chapter = choice(params["chapter"], options(entries, :chapter))
     chapter_entries = filter(entries, :chapter, chapter)
     group = choice(params["group"], options(chapter_entries, :group))
-    kind = choice(params["kind"], ["runnable", "interactive", "planned", "reference"])
     query = query_text(params["q"])
 
     available = Enum.filter(entries, &matches?(&1, query, kind))
@@ -52,6 +64,12 @@ defmodule JidoLab.Catalog do
     %{"q" => page.query, "chapter" => page.chapter, "group" => page.group, "kind" => page.kind}
     |> Map.reject(fn {_key, value} -> value == "" end)
     |> then(fn filters -> if number > 1, do: Map.put(filters, "page", number), else: filters end)
+  end
+
+  defp browse_entries(entries, "reference"), do: Enum.filter(entries, &(&1.kind == :reference))
+
+  defp browse_entries(entries, _kind) do
+    Enum.reject(entries, &(&1.kind == :reference or &1[:follow_up_to] != nil))
   end
 
   defp navigation(entries, available) do
@@ -85,9 +103,22 @@ defmodule JidoLab.Catalog do
   defp matches?(entry, query, kind) do
     words = query |> String.downcase() |> String.split()
 
+    related = Map.get(entry, :predecessors, []) ++ Map.get(entry, :follow_ups, [])
+
     text =
-      [entry.id, entry.chapter, entry.group, entry.title, entry.description]
-      |> Enum.join(" ")
+      [entry | related]
+      |> Enum.map_join(" ", fn item ->
+        Enum.join(
+          [
+            item.id,
+            item.chapter,
+            item.group,
+            item.title,
+            item.description | item[:packages] || []
+          ],
+          " "
+        )
+      end)
       |> String.downcase()
 
     matches_kind?(entry, kind) and

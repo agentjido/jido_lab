@@ -1,13 +1,14 @@
 <section id="support-desk" class="panel" aria-labelledby="desk-title">
   <div class="panel-heading">
     <h2 id="desk-title">Customer tickets</h2>
-    <span :if={@ticket} id="support-status" class="status">{@ticket.status}</span>
+    <span :if={@ticket} id="support-status" class="status badge badge-outline badge-sm">{@ticket.status}</span>
   </div>
 
   <nav class="controls desk-customers" aria-label="Sample customers">
     <button
       :for={{id, name} <- @customers}
       type="button"
+      class={["btn btn-sm", id == @customer && "btn-primary", id != @customer && "btn-ghost"]}
       aria-pressed={to_string(id == @customer)}
       disabled={@pending != nil}
       phx-click="customer"
@@ -17,7 +18,7 @@
     </button>
   </nav>
 
-  <p :if={@read_error} role="alert" class="error">{@read_error}</p>
+  <p :if={@read_error} role="alert" class="error alert alert-error">{@read_error}</p>
 
   <div :if={@ticket} class="desk-layout">
     <section aria-labelledby="ticket-title">
@@ -33,14 +34,14 @@
         aria-label="Ticket messages"
       >
         <%= for exchange <- @ticket.messages do %>
-          <li class="outgoing">
-            <strong>{@customer_name}</strong>
-            <span>{exchange.customer}</span>
+          <li class="outgoing chat chat-end">
+            <strong class="chat-header">{@customer_name}</strong>
+            <span class="chat-bubble">{exchange.customer}</span>
           </li>
-          <li>
-            <strong>Support Desk</strong>
-            <span>{exchange.desk}</span>
-            <small :if={exchange.tools != []} class="desk-tools">
+          <li class="chat chat-start">
+            <strong class="chat-header">Support Desk</strong>
+            <span class="chat-bubble">{exchange.desk}</span>
+            <small :if={exchange.tools != []} class="desk-tools chat-footer">
               Tools used: <code>{Enum.join(exchange.tools, ", ")}</code>
             </small>
           </li>
@@ -50,6 +51,7 @@
       <.form for={@form} id={"support-chat-#{@customer}"} phx-submit="send">
         <label for={@form[:body].id}>Message</label>
         <textarea
+          class="textarea textarea-sm"
           id={@form[:body].id}
           name={@form[:body].name}
           rows="3"
@@ -57,14 +59,14 @@
           readonly={@pending != nil}
           required
         >{@form[:body].value}</textarea>
-        <button type="submit" class="primary" disabled={@pending != nil}>Send message</button>
+        <button type="submit" class="primary btn btn-primary btn-sm" disabled={@pending != nil}>Send message</button>
       </.form>
 
       <p :if={@pending in [:reply, :checking]} id="support-progress" role="status">
         {if @pending == :checking, do: "Checking the reply…", else: "Waiting for a reply…"}
       </p>
       <p :if={@pending == :status} role="status">Saving the ticket status…</p>
-      <p :if={@error} role="alert" class="error">{@error}</p>
+      <p :if={@error} role="alert" class="error alert alert-error">{@error}</p>
 
       <div
         :if={@ticket.messages != [] && @ticket.status != "Resolved"}
@@ -74,6 +76,7 @@
           :if={@ticket.status == "Open"}
           type="button"
           disabled={@pending != nil}
+          class="btn btn-ghost btn-sm"
           phx-click="status"
           phx-value-action="escalate"
         >
@@ -82,6 +85,7 @@
         <button
           type="button"
           disabled={@pending != nil}
+          class="btn btn-ghost btn-sm"
           phx-click="status"
           phx-value-action="resolve"
         >
@@ -90,9 +94,14 @@
       </div>
     </section>
 
-    <aside class="desk-detail" aria-label="Support desk evidence">
-      <section aria-labelledby="desk-runtime-title">
-        <h3 id="desk-runtime-title">Agent runtime</h3>
+    <aside class="desk-detail wb-inspector" aria-labelledby="desk-evidence-title">
+      <div class="wb-pane-heading">
+        <h2 id="desk-evidence-title">Evidence</h2>
+      </div>
+      <EvidenceView.block
+        title="Agent runtime"
+        source={%{file: "support_desk.ex", focus: "def runtime"}}
+      >
         <dl>
           <dt>Residency</dt>
           <dd id="support-residency" aria-live="polite">{@runtime.status}</dd>
@@ -106,14 +115,14 @@
         <p class="desk-note">
           The agent goes offline after {div(SupportDesk.idle_timeout(), 1000)} seconds of idle time. The next message loads the saved ticket.
         </p>
-      </section>
-      <section id="support-queue" aria-labelledby="desk-queue-title">
-        <h3 id="desk-queue-title">Human support queue</h3>
+      </EvidenceView.block>
+      <EvidenceView.block title="Human support queue" id="support-queue">
         <p :if={@queue == []} class="desk-note">No tickets are waiting.</p>
         <ul :if={@queue != []}>
           <li :for={{id, name} <- @queue}>
             <button
               type="button"
+              class="btn btn-outline btn-xs"
               phx-click="customer"
               phx-value-id={id}
               disabled={@pending != nil}
@@ -122,7 +131,7 @@
             </button>
           </li>
         </ul>
-      </section>
+      </EvidenceView.block>
     </aside>
   </div>
 </section>

@@ -29,9 +29,10 @@ defmodule JidoLab.Scenarios.AgentCopy do
   def definition do
     %{
       id: "agent-copy",
-      chapter: "Agent integrations",
-      group: "Workspace actions",
-      title: "Generate a report with an agent",
+      packages: ~w(jido jido_workspace),
+      chapter: "Workspace",
+      group: "Agent actions",
+      title: "Copy a workspace file with a Jido agent",
       description: "Send a signal to a Jido agent. Its action runs a virtual copy command.",
       guide: """
       The first step reads `/input.txt` from a temporary Workspace. The next step

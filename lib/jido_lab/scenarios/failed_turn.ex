@@ -26,6 +26,7 @@ defmodule JidoLab.Scenarios.FailedTurn do
   def definition do
     %{
       id: "old-jido-failed-turn",
+      packages: ~w(jido jido_signal),
       chapter: "Core",
       group: "Runtime",
       title: "Reject a turn before it commits",

@@ -5,7 +5,7 @@ defmodule JidoLabWeb.TurnMemoryLiveTest do
 
   test "compares the two histories and commits both replays", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/?chapter=Core&group=Durable+turns")
-    assert has_element?(view, "#result-count", "2 results")
+    assert has_element?(view, "#result-count", "2")
     view |> element("a.result", "Compare full and filtered turn history") |> render_click()
     view |> form("#run-config", config: %{turns: "1"}) |> render_submit()
 
@@ -18,7 +18,7 @@ defmodule JidoLabWeb.TurnMemoryLiveTest do
     assert has_element?(view, "#latest-evidence", "12 entries")
 
     next(view)
-    assert has_element?(view, ".status.passed")
+    assert has_element?(view, "#wb-run-status.badge-success")
     assert has_element?(view, "#latest-evidence", "Both replays committed")
     assert has_element?(view, "#latest-evidence", "7 in each replay")
   end
@@ -33,7 +33,7 @@ defmodule JidoLabWeb.TurnMemoryLiveTest do
     assert has_element?(view, "#latest-evidence", "Unavailable with default submission")
 
     next(view)
-    assert has_element?(view, ".status.passed")
+    assert has_element?(view, "#wb-run-status.badge-success")
     assert has_element?(view, "#latest-evidence", "The upstream connection pool is at capacity.")
 
     assert has_element?(

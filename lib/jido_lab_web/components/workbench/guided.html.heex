@@ -1,0 +1,143 @@
+<div class="wb-run" hidden={@hidden}>
+  <section class="wb-run-main" aria-labelledby="wb-run-title">
+    <div class="wb-pane-heading">
+      <h2 id="wb-run-title">
+        {if @entry[:live_view], do: "Guided checks", else: "Run"}
+      </h2>
+      <span
+        class={["badge badge-sm", badge(run_status(@run))]}
+        id="wb-run-status"
+        role="status"
+      >{run_status(@run)}</span>
+    </div>
+    <div class="wb-inset">
+      <p :if={@entry[:check_note]} class="wb-muted">{@entry.check_note}</p>
+      <.form
+        :if={!Run.running?(@run)}
+        for={@form}
+        id="run-config"
+        phx-submit="start"
+        class="wb-run-form"
+      >
+        <label :for={field <- @entry.fields} class="wb-field">
+          <span>{field.label}</span>
+          <select
+            :if={field[:choices]}
+            class="select select-sm"
+            name={@form[field.id].name}
+          >
+            <option
+              :for={choice <- field.choices}
+              value={choice}
+              selected={@form[field.id].value == choice}
+            >
+              {choice}
+            </option>
+          </select>
+          <input
+            :if={!field[:choices]}
+            class="input input-sm"
+            name={@form[field.id].name}
+            value={@form[field.id].value}
+            maxlength="240"
+            required
+          />
+        </label>
+        <button class="btn btn-primary btn-sm" phx-disable-with="Starting…">
+          {if @run, do: "Start new run", else: "Start run"}
+        </button>
+      </.form>
+
+      <p :if={@error} class="alert alert-error" role="alert">{@error}</p>
+      <div :if={Run.running?(@run)} class="wb-actions">
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          phx-click="step"
+          phx-disable-with="Running…"
+        >Run next step</button>
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          phx-click="run-all"
+          phx-disable-with="Running…"
+        >Run remaining steps</button>
+        <button type="button" class="btn btn-ghost btn-sm" phx-click="stop">Stop run</button>
+      </div>
+
+      <table class="table table-xs wb-step-table">
+        <thead>
+          <tr>
+            <th scope="col">Step</th><th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            :for={
+              {{label, status}, index} <-
+                Enum.with_index(step_rows(@entry.module, @run), 1)
+            }
+            aria-current={if status == "Ready", do: "step"}
+          >
+            <th scope="row"><span class="wb-step-number">{index}</span>{label}</th>
+            <td>
+              <span class={["badge badge-xs", badge(status)]}>{status}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div
+        :if={Run.running?(@run) && @entry.module.commands() != []}
+        class="wb-commands"
+      >
+        <h3>Commands</h3>
+        <button
+          :for={{id, label, _operation} <- @entry.module.commands()}
+          type="button"
+          class="btn btn-outline btn-xs"
+          phx-click="command"
+          phx-value-id={id}
+          phx-disable-with="Running…"
+        ><code>{label}</code></button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="wb-inspector" aria-labelledby="wb-output-title">
+    <div class="wb-pane-heading">
+      <h2 id="wb-output-title">Evidence</h2>
+      <span class="badge badge-ghost badge-xs">{if @run, do: length(@run.history), else: 0}</span>
+    </div>
+    <%= if @run && @run.history != [] do %>
+      <div id="latest-evidence" aria-live="polite">
+        <%= for {label, result} <- Enum.slice(@run.history, @evidence_index, 1) do %>
+          <% block = evidence(@entry, result) %>
+          <EvidenceView.block
+            title={label}
+            summary={block.summary}
+            values={block.values}
+            source={block.source}
+          />
+        <% end %>
+      </div>
+      <ul :if={length(@run.history) > 1} class="menu menu-xs wb-history" aria-label="Run history">
+        <li :for={{{label, _}, index} <- Enum.with_index(@run.history)}>
+          <button
+            type="button"
+            class={[@evidence_index == index && "menu-active"]}
+            phx-click="workbench-evidence"
+            phx-value-index={index}
+            aria-pressed={to_string(@evidence_index == index)}
+          >{label}</button>
+        </li>
+      </ul>
+    <% else %>
+      <p id="latest-evidence" class="wb-inset wb-muted" role="status">
+        {if Run.running?(@run),
+          do: "Run the next step to see its output.",
+          else: "Start a run to see its output here."}
+      </p>
+    <% end %>
+  </aside>
+</div>

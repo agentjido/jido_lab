@@ -8,6 +8,7 @@ defmodule JidoLab.Scenarios.SharedBoard do
   def definition do
     %{
       id: "workspace-shared-board",
+      packages: ~w(jido_workspace jido_vfs),
       chapter: "Workspace",
       group: "Local artifacts",
       title: "Coordinate workers through shared files",

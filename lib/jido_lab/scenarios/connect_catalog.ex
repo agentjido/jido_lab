@@ -7,6 +7,7 @@ defmodule JidoLab.Scenarios.ConnectCatalog do
   def definition do
     %{
       id: "connect-catalog",
+      packages: ~w(jido_connect),
       chapter: "Connect",
       group: "Tool discovery",
       title: "Discover and inspect a Connect tool",

@@ -9,6 +9,7 @@ defmodule JidoLab.Scenarios.ChatDelivery do
   def definition do
     %{
       id: "chat-delivery",
+      packages: ~w(jido_chat jido_signal),
       chapter: "Chat",
       group: "Delivery and dispatch",
       title: "Validate a chat delivery",

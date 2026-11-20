@@ -23,7 +23,8 @@
       "increment_action.ex",
       "counter_live.ex"
     ],
-    "successor": "marketplace-counter"
+    "successor": "marketplace-demand",
+    "coverage": "The demand scenario uses the same counter pattern and adds cooling and decay."
   },
   {
     "id": "archive-marketplace-folio",
@@ -145,7 +146,7 @@
       "failure_outcome.ex"
     ],
     "successor": "old-jido-failed-turn",
-    "coverage": "Failure before commit. See the planned example for failure after commit."
+    "coverage": "The runnable case covers rejection before commit. Its planned follow-up covers an effect that fails after commit."
   },
   {
     "id": "archive-old-causal-trace",

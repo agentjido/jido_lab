@@ -12,7 +12,8 @@ defmodule JidoLab.Run do
   def start(entry, params) do
     with {:ok, config} <- Scenario.validate(entry.fields, params),
          {:ok, state} <- entry.module.setup(config) do
-      {:ok, %__MODULE__{module: entry.module, state: state, status: :running}}
+      run = %__MODULE__{module: entry.module, state: state, status: :running}
+      {:ok, if(entry.module.steps() == [], do: finish(run, :passed), else: run)}
     end
   end
 
@@ -31,6 +32,9 @@ defmodule JidoLab.Run do
   end
 
   def step(run), do: run
+
+  def complete(%__MODULE__{status: :running} = run), do: run |> step() |> complete()
+  def complete(run), do: run
 
   def command(%__MODULE__{status: :running} = run, id) do
     case List.keyfind(run.module.commands(), id, 0) do

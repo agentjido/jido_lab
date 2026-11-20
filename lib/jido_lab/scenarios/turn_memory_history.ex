@@ -11,6 +11,7 @@ defmodule JidoLab.Scenarios.TurnMemoryHistory do
   def definition do
     %{
       id: "turn-memory-history",
+      packages: ~w(jido jido_ai),
       chapter: "Core",
       group: "Durable turns",
       title: "Compare full and filtered turn history",

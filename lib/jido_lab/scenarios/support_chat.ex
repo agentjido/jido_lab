@@ -21,11 +21,14 @@ defmodule JidoLab.Scenarios.SupportChat do
   def definition do
     %{
       id: "support-desk",
+      packages: ~w(jido jido_ai jido_chat jido_signal),
       chapter: "Chat",
       group: "Durable agents",
       title: "Support Desk chat",
       description:
         "Chat with a durable support agent, inspect the tools it used, and manage a local queue.",
+      fixture: "Local tickets and durable agents",
+      check_note: "These checks read the saved ticket for the selected customer.",
       live_view: JidoLabWeb.SupportDeskLive,
       fields: [
         %{

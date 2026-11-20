@@ -8,6 +8,7 @@ defmodule JidoLab.Scenarios.CompareCapture do
   def definition do
     %{
       id: "compare-capture",
+      packages: ~w(jido_workspace jido_vfs),
       chapter: "Workspace",
       group: "File state",
       title: "Compare a capture with a live file",

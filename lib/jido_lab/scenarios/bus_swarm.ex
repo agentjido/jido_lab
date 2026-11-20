@@ -8,6 +8,7 @@ defmodule JidoLab.Scenarios.BusSwarm do
   def definition do
     %{
       id: "lab-bus-swarm",
+      packages: ~w(jido_signal),
       chapter: "Core",
       group: "Signal delivery",
       title: "Fan out work on a local signal bus",

@@ -13,6 +13,7 @@ defmodule JidoLab.Scenarios.SourceIndex do
   def definition do
     %{
       id: "workspace-source-index",
+      packages: ~w(jido_workspace jido_vfs),
       chapter: "Workspace",
       group: "Local artifacts",
       title: "Index Elixir source in a workspace",

@@ -48,7 +48,7 @@ defmodule JidoLabWeb.SettingsLive do
        socket
        |> assign(current: settings, testing: true, status: nil)
        |> start_async(:test_model, fn ->
-         Inference.text(settings, "Reply with the single word Ready.")
+         Inference.probe(settings)
        end)}
     end
   end
@@ -70,21 +70,24 @@ defmodule JidoLabWeb.SettingsLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <header class="masthead">
-      <.link navigate={~p"/"} class="brand"><span aria-hidden="true">◈</span> Jido Lab</.link>
-      <span class="environment">Local development</span>
+    <header class="navbar wb-navbar">
+      <.link navigate={~p"/"} class="btn btn-ghost btn-sm wb-brand"><span aria-hidden="true">◈</span>
+      Jido Lab</.link>
+      <span class="wb-muted">Local development</span>
     </header>
 
-    <main class="settings-content">
-      <.link navigate={~p"/"} class="back">← Scenario catalog</.link>
-      <h1>Model settings</h1>
+    <main class="wb-settings">
+      <.link navigate={~p"/"} class="btn btn-ghost btn-xs">← Scenario catalog</.link>
+      <div class="wb-title">
+        <h1>Model settings</h1>
+      </div>
       <div class="panel settings-panel">
         <p id="active-model"><strong>Active model</strong> {Inference.label(@current)}</p>
 
         <.form for={@form} id="model-settings" phx-change="change" phx-submit="save">
-          <div class="field">
+          <div class="fieldset">
             <label for={@form[:mode].id}>Inference provider</label>
-            <select name={@form[:mode].name} id={@form[:mode].id}>
+            <select class="select select-sm" name={@form[:mode].name} id={@form[:mode].id}>
               <option value="offline" selected={@form[:mode].value == "offline"}>
                 Offline commands
               </option>
@@ -94,9 +97,10 @@ defmodule JidoLabWeb.SettingsLive do
               </option>
             </select>
           </div>
-          <div :if={@form[:mode].value != "offline"} class="field">
+          <div :if={@form[:mode].value != "offline"} class="fieldset">
             <label for={@form[:model].id}>Model ID</label>
             <input
+              class="input input-sm"
               name={@form[:model].name}
               id={@form[:model].id}
               value={@form[:model].value}
@@ -109,16 +113,17 @@ defmodule JidoLabWeb.SettingsLive do
               maxlength="200"
               required
             />
-            <p id="model-hint" class="muted">
+            <p id="model-hint" class="wb-muted">
               {if @form[:mode].value == "lmstudio",
                 do: "Use the model ID shown in LM Studio. Its default API runs on localhost:1234.",
                 else: "Enter a ReqLLM model such as openai:gpt-5-nano. Set the provider key in .env."}
             </p>
           </div>
-          <div class="controls">
-            <button type="submit" class="primary" disabled={@testing}>Save settings</button>
+          <div class="wb-actions">
+            <button type="submit" class="btn btn-primary btn-sm" disabled={@testing}>Save settings</button>
             <button
               type="button"
+              class="btn btn-outline btn-sm"
               phx-click="test-model"
               disabled={@testing || @current["mode"] == "offline"}
             >
@@ -129,7 +134,7 @@ defmodule JidoLabWeb.SettingsLive do
         <p
           :if={@status}
           id="model-status"
-          class={if elem(@status, 0) == :error, do: "error"}
+          class={if elem(@status, 0) == :error, do: "alert alert-error", else: "alert alert-success"}
           role="status"
         >
           {elem(@status, 1)}

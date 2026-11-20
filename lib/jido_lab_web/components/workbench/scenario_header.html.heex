@@ -1,0 +1,24 @@
+<header class="wb-editor-header">
+  <div class="breadcrumbs wb-path">
+    <ul>
+      <li>{@entry.chapter}</li><li>{@entry.group}</li>
+    </ul>
+  </div>
+  <div class="wb-title">
+    <h1>{@entry.title}</h1>
+    <span class="badge badge-outline badge-sm">{Catalog.entry_label(@entry)}</span>
+    <span :if={@entry[:fixture]} class="wb-fixture">{@entry.fixture}</span>
+  </div>
+  <p>{@entry.description}</p>
+</header>
+
+<nav class="tabs tabs-border wb-tabs" aria-label="Example views">
+  <button
+    :for={{tab, label} <- tabs(@entry)}
+    class={["tab", @tab == tab && "tab-active"]}
+    type="button"
+    phx-click="workbench-tab"
+    phx-value-tab={tab}
+    aria-pressed={to_string(@tab == tab)}
+  >{label}</button>
+</nav>

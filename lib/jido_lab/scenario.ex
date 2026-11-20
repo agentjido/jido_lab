@@ -7,7 +7,7 @@ defmodule JidoLab.Scenario do
           required(:default) => String.t(),
           optional(:choices) => [String.t()]
         }
-  @type evidence :: [{String.t(), String.t()}]
+  @type evidence :: [{String.t(), String.t()}] | JidoLab.Evidence.t()
   @type operation :: (term() -> {:ok, term(), evidence()} | {:error, term()})
   @type entry :: %{
           required(:id) => String.t(),
@@ -17,6 +17,9 @@ defmodule JidoLab.Scenario do
           required(:description) => String.t(),
           required(:fields) => [field()],
           optional(:guide) => String.t(),
+          optional(:packages) => [String.t()],
+          optional(:fixture) => String.t(),
+          optional(:check_note) => String.t(),
           optional(:live_view) => module()
         }
 

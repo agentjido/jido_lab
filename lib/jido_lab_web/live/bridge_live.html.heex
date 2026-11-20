@@ -1,0 +1,144 @@
+<div id="chat-bridge" class="wb-run">
+  <section class="wb-run-main" aria-labelledby="bridge-room-title">
+    <div class="wb-pane-heading">
+      <h2 id="bridge-room-title">Bridge room</h2>
+      <span
+        id="bridge-state"
+        class={["badge badge-sm", if(@room, do: "badge-success", else: "badge-ghost")]}
+        role="status"
+      >
+        {if @room, do: "Running", else: "Stopped"}
+      </span>
+    </div>
+    <div class="wb-inset">
+      <div class="wb-actions bridge-actions">
+        <button
+          :if={!@room}
+          class="btn btn-primary btn-sm"
+          phx-click="bridge-start"
+          phx-disable-with="Starting…"
+        >Start room</button>
+        <button
+          :if={@room}
+          class="btn btn-outline btn-sm"
+          phx-click="bridge-stop"
+          phx-disable-with="Stopping…"
+        >Stop room</button>
+        <button
+          class="btn btn-outline btn-sm"
+          phx-click="bridge-check"
+          disabled={!@room}
+          phx-disable-with="Checking…"
+        >Run checks</button>
+      </div>
+      <p :if={@error} class="alert alert-error" role="alert">{@error}</p>
+      <ol
+        id="bridge-messages"
+        class="chat-messages"
+        phx-hook="ChatMessages"
+        aria-label="Bridge chat"
+        aria-live="polite"
+      >
+        <li
+          :for={message <- (@snapshot && @snapshot.chat) || []}
+          class={["chat", if(message.origin == "Room agent", do: "chat-start", else: "chat-end")]}
+        >
+          <div class="chat-header">{message.origin}</div>
+          <div class="chat-bubble">{message.text}</div>
+        </li>
+      </ol>
+      <p :if={!@snapshot || @snapshot.chat == []} class="empty-evidence">
+        {if @room,
+          do: "Send a message from Discord or Telegram.",
+          else: "Start the room to send messages and run checks."}
+      </p>
+      <form
+        :if={@room}
+        id="bridge-chat-form"
+        phx-submit="bridge-message"
+        phx-hook="BridgeComposer"
+        class="wb-bridge-form"
+      >
+        <div class="wb-field">
+          <label for="bridge-origin">From</label>
+          <select id="bridge-origin" class="select select-sm" name="origin">
+            <option value="Discord" selected={@origin == "Discord"}>Discord</option>
+            <option value="Telegram" selected={@origin == "Telegram"}>Telegram</option>
+          </select>
+        </div>
+        <div class="wb-field">
+          <label for="bridge-message">Message</label>
+          <input id="bridge-message" class="input input-sm" name="text" maxlength="240" required />
+        </div>
+        <button class="btn btn-primary btn-sm" phx-disable-with="Sending…">Send</button>
+      </form>
+    </div>
+  </section>
+  <aside class="wb-inspector" aria-labelledby="bridge-evidence-title">
+    <div class="wb-pane-heading">
+      <h2 id="bridge-evidence-title">Evidence</h2>
+    </div>
+    <EvidenceView.block title="Processes" source={%{file: "room.ex", focus: "def init(owner)"}}>
+      <p :if={!@snapshot} class="wb-muted">The room is stopped.</p>
+      <table :if={@snapshot} id="bridge-processes" class="table table-xs">
+        <thead>
+          <tr>
+            <th scope="col">Process</th><th scope="col">PID</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr :for={{label, pid} <- @snapshot.processes}>
+            <th scope="row">{label}</th>
+            <td><code>{if @room, do: inspect(pid), else: "Stopped"}</code></td>
+          </tr>
+          <tr :for={{label, data} <- @snapshot.channels}>
+            <th scope="row">{label} endpoint</th>
+            <td><code>{if @room, do: inspect(data.pid), else: "Stopped"}</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </EvidenceView.block>
+    <EvidenceView.block
+      :if={@snapshot}
+      title="Endpoint writes"
+      source={%{file: "adapter.ex", focus: "def invoke"}}
+    >
+      <ul id="bridge-writes" class="wb-check-list">
+        <li :for={{label, data} <- @snapshot.channels}>
+          <span>{label}</span><span class="badge badge-ghost badge-xs">{length(data.messages)}</span>
+        </li>
+      </ul>
+    </EvidenceView.block>
+    <EvidenceView.block
+      :if={@results == []}
+      title="Checks"
+      summary="Run checks to see the results here."
+    />
+    <div id="bridge-checks" aria-live="polite">
+      <%= for {label, result, evidence} <- @results do %>
+        <EvidenceView.block
+          title={label}
+          source={if result == :passed, do: evidence.source}
+          summary={if result == :passed, do: evidence.summary}
+        >
+          <span class={[
+            "badge badge-sm",
+            result == :passed && "badge-success",
+            result == :failed && "badge-error"
+          ]}>
+            {result |> Atom.to_string() |> String.capitalize()}
+          </span>
+          <details :if={result == :passed} class="wb-check-output">
+            <summary>Check output</summary>
+            <dl class="evidence-values">
+              <div :for={{key, value} <- evidence.values}>
+                <dt>{key}</dt><dd><pre>{value}</pre></dd>
+              </div>
+            </dl>
+          </details>
+          <p :if={result == :failed} class="wb-muted">{inspect(evidence, limit: 6)}</p>
+        </EvidenceView.block>
+      <% end %>
+    </div>
+  </aside>
+</div>

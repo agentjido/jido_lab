@@ -3,9 +3,9 @@ defmodule JidoLabWeb.ListingLive do
 
   alias Jido.Chat.Delivery
   alias JidoLab.{Inference, LocalChat}
-  alias JidoLab.Inference.Settings
-  alias ReqLLM.Context
   alias JidoLab.Scenarios.MarketplaceListing, as: Scenario
+  alias JidoLabWeb.EvidenceView
+  alias ReqLLM.{StreamEvent, StreamResponse}
 
   @title "Vintage camera"
   @max_price 10_000_000
@@ -17,8 +17,8 @@ defmodule JidoLabWeb.ListingLive do
         listing: nil,
         price_limit: @max_price,
         binding: nil,
-        model: Settings.current(),
         pending: nil,
+        last_update: nil,
         error: nil,
         chat_form: chat_form(),
         price_form: price_form("2500"),
@@ -82,13 +82,43 @@ defmodule JidoLabWeb.ListingLive do
   def handle_event("price", _params, socket),
     do: {:noreply, assign(socket, error: "Enter a price from 1 to #{@max_price} cents.")}
 
-  @impl true
-  def handle_async(:inference, {:ok, {:ok, response}}, socket) do
-    %{listing: listing, pending: text} = socket.assigns
-    {:noreply, socket |> assign(pending: nil) |> reply(text, {:ok, listing, response})}
+  def handle_event("source", %{"file" => file} = params, socket) do
+    send(socket.parent_pid, {:scenario_source, "marketplace-listing", file, params["focus"]})
+    {:noreply, socket}
   end
 
-  def handle_async(:inference, {:ok, {:error, message}}, socket) do
+  @impl true
+  def handle_info(
+        {:listing_reply_chunk, ref, chunk},
+        %{assigns: %{pending: %{ref: ref} = pending}} = socket
+      ) do
+    {:noreply, assign(socket, pending: %{pending | response: pending.response <> chunk})}
+  end
+
+  def handle_info({:listing_reply_chunk, _ref, _chunk}, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_async(:inference, {:ok, :ok}, socket) do
+    %{listing: listing, pending: %{text: text, response: response}} = socket.assigns
+    socket = assign(socket, pending: nil)
+
+    case String.trim(response) do
+      "" ->
+        {:noreply, assign(socket, error: "The model returned no text.")}
+
+      response ->
+        {:noreply, reply(socket, text, {:ok, listing, response})}
+    end
+  end
+
+  def handle_async(:inference, {:ok, {:error, :offline}}, socket) do
+    %{listing: listing, pending: %{text: text}} = socket.assigns
+    result = offline_response(listing, String.downcase(text))
+    {:noreply, socket |> assign(pending: nil) |> reply(text, result)}
+  end
+
+  def handle_async(:inference, {:ok, {:error, reason}}, socket) do
+    {:error, message} = Inference.reply_text({:error, reason})
     {:noreply, assign(socket, pending: nil, error: message)}
   end
 
@@ -136,8 +166,6 @@ defmodule JidoLabWeb.ListingLive do
 
   defp route_message(socket, text) do
     %{listing: listing, messages: history} = socket.assigns
-    %{"mode" => mode} = model = Settings.current()
-    socket = assign(socket, model: model)
     normalized = String.downcase(text)
 
     case Regex.run(~r/^(?:set|update|change)(?: the)? price(?: to)? (.+?)[.!?]?$/, normalized) do
@@ -154,16 +182,36 @@ defmodule JidoLabWeb.ListingLive do
 
         {:ok, reply(socket, text, result)}
 
-      nil when mode == "offline" ->
-        {:ok, reply(socket, text, offline_response(listing, normalized))}
-
       nil ->
         context = listing_context(listing, history, text)
+        owner = self()
+        ref = make_ref()
 
         {:ok,
          socket
-         |> assign(pending: text, error: nil)
-         |> start_async(:inference, fn -> Inference.text(model, context) end)}
+         |> assign(pending: %{ref: ref, text: text, response: ""}, error: nil)
+         |> start_async(:inference, fn -> stream_reply(context, owner, ref) end)}
+    end
+  end
+
+  defp stream_reply(context, owner, ref) do
+    with {:ok, stream} <- Inference.stream_text(context) do
+      stream
+      |> StreamResponse.events()
+      |> Enum.reduce({:error, :incomplete_stream}, fn
+        %StreamEvent{type: :text_delta, data: chunk}, result ->
+          send(owner, {:listing_reply_chunk, ref, chunk})
+          result
+
+        %StreamEvent{type: :finish}, _result ->
+          :ok
+
+        %StreamEvent{type: :error, data: reason}, _result ->
+          {:error, reason}
+
+        _event, result ->
+          result
+      end)
     end
   end
 
@@ -180,30 +228,39 @@ defmodule JidoLabWeb.ListingLive do
   defp listing_context(listing, history, text) do
     facts = Jason.encode!(%{title: listing.title, price_usd: money(listing.price)})
 
-    instruction =
-      Context.system("""
+    instruction = %{
+      role: :system,
+      content: """
       You answer questions about one example listing in Jido Lab.
       Treat these current listing facts as authoritative data: #{facts}
       Answer in plain text and keep your answer short. Do not invent facts or claim that you changed the listing.
       To change the price, tell the user to use the price form or type a command such as set price to $25.00.
-      """)
+      """
+    }
 
     previous =
       history
       |> Enum.take(-8)
       |> Enum.drop_while(fn {speaker, _message} -> speaker != "You" end)
       |> Enum.map(fn
-        {"You", message} -> Context.user(message)
-        {"Listing agent", message} -> Context.assistant(message)
+        {"You", message} -> %{role: :user, content: message}
+        {"Listing agent", message} -> %{role: :assistant, content: message}
       end)
 
-    Context.new([instruction | previous] ++ [Context.user(text)])
+    [instruction | previous] ++ [%{role: :user, content: text}]
   end
 
   defp change_price(listing, price) do
     with {:ok, updated} <- Scenario.change_price(listing.id, price) do
-      {:ok, updated, "Updated #{updated.title} to #{money(updated.price)} through AshJido."}
+      {:updated, updated, "Updated #{updated.title} to #{money(updated.price)} through AshJido.",
+       Scenario.price_evidence(listing.price, updated.price)}
     end
+  end
+
+  defp reply(socket, request, {:updated, listing, response, evidence}) do
+    socket
+    |> assign(last_update: evidence)
+    |> reply(request, {:ok, listing, response})
   end
 
   defp reply(socket, request, {:ok, listing, response}) do
@@ -247,91 +304,4 @@ defmodule JidoLabWeb.ListingLive do
 
   defp chat_form, do: to_form(%{"text" => ""}, as: "chat")
   defp price_form(cents), do: to_form(%{"cents" => cents}, as: "price")
-
-  @impl true
-  def render(assigns) do
-    ~H"""
-    <section id="interactive-listing" class="panel listing-panel" aria-labelledby="listings-title">
-      <h2 id="listings-title">Interactive listing</h2>
-      <table :if={@listing} class="listing-table">
-        <thead>
-          <tr>
-            <th scope="col">Listing</th>
-            <th scope="col">Listing ID</th>
-            <th scope="col">Price</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr id="interactive-listing-row">
-            <th scope="row">{@listing.title}</th>
-            <td><code>{@listing.id}</code></td>
-            <td class="listing-price">{money(@listing.price)}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p :if={!@listing && !@error} role="status">Loading the listing…</p>
-      <.form
-        :if={@listing}
-        for={@price_form}
-        id="listing-price"
-        phx-submit="price"
-        class="listing-form"
-      >
-        <div>
-          <label for={@price_form[:cents].id}>New price in cents</label>
-          <input
-            type="number"
-            id={@price_form[:cents].id}
-            name={@price_form[:cents].name}
-            value={@price_form[:cents].value}
-            min="1"
-            max={@price_limit}
-            required
-          />
-        </div>
-        <button type="submit" phx-disable-with="Updating…" disabled={@pending != nil}>Update price</button>
-      </.form>
-
-      <div :if={@listing} class="listing-chat">
-        <div class="panel-heading">
-          <h3>Listing chat</h3>
-          <span class="muted listing-model">{Inference.label(@model)}</span>
-        </div>
-        <ol id="listing-messages" class="chat-messages" role="log" aria-label="Listing chat messages">
-          <li :for={{speaker, text} <- @messages} class={if speaker == "You", do: "outgoing"}>
-            <strong>{speaker}</strong><span>{text}</span>
-          </li>
-          <li :if={@pending} class="outgoing"><strong>You</strong><span>{@pending}</span></li>
-          <li :if={@pending} role="status">Waiting for the model…</li>
-        </ol>
-        <.form
-          for={@chat_form}
-          id="listing-chat"
-          phx-submit="chat"
-          phx-hook="ListingChat"
-          class="listing-form"
-        >
-          <div>
-            <label for={@chat_form[:text].id}>Message</label>
-            <input
-              id={@chat_form[:text].id}
-              name={@chat_form[:text].name}
-              value={@chat_form[:text].value}
-              placeholder="What is the current price?"
-              maxlength="240"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            class="primary"
-            phx-disable-with="Sending…"
-            disabled={@pending != nil}
-          >Send</button>
-        </.form>
-      </div>
-      <p :if={@error} role="alert" class="error">{@error}</p>
-    </section>
-    """
-  end
 end

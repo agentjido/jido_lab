@@ -1,6 +1,16 @@
 defmodule JidoLab.Plans do
   @moduledoc "Scenario outlines for the next Jido V3 ports and package examples."
 
+  @follow_up_to %{
+    "ash-actor-policy" => "marketplace-listing",
+    "chat-dispatch" => "chat-delivery",
+    "chat-replay" => "chat-delivery",
+    "connect-schema-drift" => "connect-catalog",
+    "v3-after-commit" => "old-jido-failed-turn",
+    "v3-causal-trace" => "lab-request-reply",
+    "workspace-repository-investigation" => "workspace-source-index"
+  }
+
   def all do
     [
       {"AshJido", "Relationships",
@@ -102,13 +112,6 @@ defmodule JidoLab.Plans do
             "Read matching files through Workspace.",
             "Write a short report with source references."
           ], "Each reported finding cites a file and line from the corpus."},
-         {"workspace-skill-package", "Load a complete skill package",
-          "A local skill folder with instructions, references, and a fixture.",
-          [
-            "List the package resources.",
-            "Read an instruction and its linked reference.",
-            "Capture the resource paths in the run evidence."
-          ], "The resource list includes the referenced file and its contents."},
          {"workspace-chat-transcript", "Capture a chat transcript as an artifact",
           "An ordered Chat delivery and an empty workspace.",
           [
@@ -130,6 +133,7 @@ defmodule JidoLab.Plans do
           outline: outline,
           expected: expected,
           kind: :planned,
+          follow_up_to: @follow_up_to[id],
           fields: [],
           files: []
         }

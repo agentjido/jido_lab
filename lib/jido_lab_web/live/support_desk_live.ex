@@ -1,6 +1,8 @@
 defmodule JidoLabWeb.SupportDeskLive do
   use JidoLabWeb, :live_view
 
+  alias JidoLabWeb.EvidenceView
+
   alias JidoLab.SupportDesk
   alias JidoLab.SupportDesk.Runtime
 
@@ -77,6 +79,11 @@ defmodule JidoLabWeb.SupportDeskLive do
      socket
      |> assign(pending: :status, error: nil)
      |> start_async(:status, fn -> SupportDesk.update_ticket(Runtime, customer, action) end)}
+  end
+
+  def handle_event("source", %{"file" => file} = params, socket) do
+    send(socket.parent_pid, {:scenario_source, "support-desk", file, params["focus"]})
+    {:noreply, socket}
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}

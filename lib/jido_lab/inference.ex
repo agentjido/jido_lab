@@ -1,11 +1,25 @@
 defmodule JidoLab.Inference do
-  @moduledoc "Shared ReqLLM text generation for interactive scenarios."
+  @moduledoc "Runs scenario prompts with the model selected in Lab Settings."
 
   alias JidoLab.Inference.Settings
 
   def label(%{"mode" => "offline"}), do: "Offline commands"
   def label(%{"mode" => "lmstudio", "model" => model}), do: "LM Studio · #{model}"
   def label(%{"mode" => "hosted", "model" => model}), do: model
+
+  @doc "Calls ReqLLM.generate_text/3 with the active model, or returns `{:error, :offline}`."
+  @spec generate_text(ReqLLM.Context.prompt(), keyword()) ::
+          {:ok, ReqLLM.Response.t()} | {:error, term()}
+  def generate_text(prompt, opts \\ []) do
+    request(Settings.current(), prompt, opts, &ReqLLM.generate_text/3)
+  end
+
+  @doc "Calls ReqLLM.stream_text/3 with the active model, or returns `{:error, :offline}`."
+  @spec stream_text(ReqLLM.Context.prompt(), keyword()) ::
+          {:ok, ReqLLM.StreamResponse.t()} | {:error, term()}
+  def stream_text(prompt, opts \\ []) do
+    request(Settings.current(), prompt, opts, &ReqLLM.stream_text/3)
+  end
 
   @doc "Returns the selected model and request options for one Jido AI turn."
   def agent_options(opts) do
@@ -19,17 +33,34 @@ defmodule JidoLab.Inference do
     end
   end
 
-  def text(%{"mode" => "offline"}, _context), do: {:error, "Choose an inference provider first."}
+  @doc false
+  def probe(selection) do
+    result = request(selection, "Reply with the single word Ready.", [], &ReqLLM.generate_text/3)
 
-  def text(%{"mode" => mode, "model" => model}, context) do
-    with {:ok, spec} <- Settings.model_spec(mode, model),
-         {:ok, response} <- ReqLLM.generate_text(spec, context, options(mode)),
-         text when is_binary(text) <- ReqLLM.Response.text(response),
+    case reply_text(result) do
+      {:error, :offline} -> {:error, "Choose an inference provider first."}
+      result -> result
+    end
+  end
+
+  @doc false
+  def reply_text({:ok, response}) do
+    with text when is_binary(text) <- ReqLLM.Response.text(response),
          trimmed when trimmed != "" <- String.trim(text) do
       {:ok, trimmed}
     else
-      {:error, reason} -> {:error, error_message(reason, mode)}
       _ -> {:error, "The model returned no text."}
+    end
+  end
+
+  def reply_text({:error, :offline} = result), do: result
+  def reply_text({:error, reason}), do: {:error, error_message(reason)}
+
+  defp request(%{"mode" => "offline"}, _prompt, _opts, _generate), do: {:error, :offline}
+
+  defp request(%{"mode" => mode, "model" => model}, prompt, opts, generate) do
+    with {:ok, spec} <- Settings.model_spec(mode, model) do
+      generate.(spec, prompt, Keyword.merge(options(mode), opts))
     end
   end
 
@@ -38,17 +69,14 @@ defmodule JidoLab.Inference do
     if mode == "lmstudio", do: [reasoning_effort: :none] ++ opts, else: opts
   end
 
-  defp error_message(%ReqLLM.Error.API.Request{status: status}, _mode)
+  defp error_message(%ReqLLM.Error.API.Request{status: status})
        when status in [401, 403],
        do: "The provider rejected authentication. Check the API key in .env and restart Jido Lab."
 
-  defp error_message(%ReqLLM.Error.API.Request{status: 429}, _mode),
+  defp error_message(%ReqLLM.Error.API.Request{status: 429}),
     do: "The provider reached its request or usage limit."
 
-  defp error_message(_reason, "lmstudio"),
+  defp error_message(_reason),
     do:
-      "LM Studio did not complete the request. Check its server, model ID, and optional API token."
-
-  defp error_message(_reason, _mode),
-    do: "ReqLLM could not complete the request. Check the provider, model ID, and API key."
+      "The model did not complete the request. Check the model ID, provider connection, and API key."
 end

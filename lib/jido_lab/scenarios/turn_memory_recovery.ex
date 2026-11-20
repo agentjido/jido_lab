@@ -13,6 +13,7 @@ defmodule JidoLab.Scenarios.TurnMemoryRecovery do
   def definition do
     %{
       id: "turn-memory-recovery",
+      packages: ~w(jido jido_ai),
       chapter: "Core",
       group: "Durable turns",
       title: "Recover a committed reply after caller loss",

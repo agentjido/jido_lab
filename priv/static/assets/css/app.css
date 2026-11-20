@@ -186,6 +186,7 @@ pre { background: #f0f5f4; padding: .65rem; margin: 0; border-radius: .25rem; wh
 }
 
 
+.masthead nav { display: flex; gap: .75rem; }
 .settings-link { text-underline-offset: .2rem; }
 .settings-content { max-width: 46rem; margin: 0 auto; padding: clamp(1rem, 4vw, 2.5rem); }
 .settings-panel { margin-top: 1.25rem; }
@@ -193,5 +194,3 @@ pre { background: #f0f5f4; padding: .65rem; margin: 0; border-radius: .25rem; wh
 .settings-panel .field { margin-bottom: .85rem; }
 .settings-panel .muted { margin: .35rem 0 0; }
 .settings-panel #active-model { overflow-wrap: anywhere; }
-
-.listing-model { overflow-wrap: anywhere; text-align: right; }

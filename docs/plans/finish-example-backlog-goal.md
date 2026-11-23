@@ -47,8 +47,8 @@ Use the Elixir ACP fixture for the release steward and harness comparison.
 Retire ranks 30, 31, 34–38, 42, 43, 53, 75, 77, 78, 84–88, 101,
 and 102. These ranks require the archived SQL, browser, Electron,
 JavaScript chess, Vega, or Python fixtures, or describe browser, desktop,
-and game automation outside this scope. The [archive](../archives/non-beam-examples/README.md)
-preserves the work already done. Keep simulations such as logistics and
+and game automation outside this scope. The [coverage record](example-backlog-coverage.md)
+points to the retired source in Git history. Keep simulations such as logistics and
 market allocation when the fixture runs on the BEAM.
 
 ## Execution order

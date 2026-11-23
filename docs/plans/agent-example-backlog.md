@@ -10,8 +10,8 @@ The checks below are proposed benchmarks.
 
 This backlog consolidates ideas from the research chat and adds related
 examples. The Eve outlines supply the original titles and pass conditions.
-See the [archived examples](../archives/non-beam-examples/README.md) for
-sources that left the active catalog.
+See the [coverage record](example-backlog-coverage.md) for retired examples
+and their source in Git history.
 
 
 ## Build first — Software Factory

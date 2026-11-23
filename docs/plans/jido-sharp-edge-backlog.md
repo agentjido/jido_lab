@@ -244,7 +244,7 @@ credentials and private data from evidence.
 
 - **Package and revision** — `jido_realm` at
   `1650ae2e966f493d815eb23dcce0e4e2dc77247b`.
-- **Found in** — Rank 34, [Browser form and screenshot QA](../../lib/jido_lab/scenarios/agents/browser_form_and_visual_qa/README.md).
+- **Found in** — Rank 34, [Browser form and screenshot QA](example-backlog-coverage.md#browser-form-and-screenshot-qa).
 - **Reproduction** — Start a Jido agent with a file Realm binding and
   `grants: [:read, :create]`. Call `Realm.file/5` with `:create`
   from an action after recording a successful form POST.
@@ -293,7 +293,7 @@ credentials and private data from evidence.
 
 - **Package and revision** — `jido` at
   `b9dd510ab80441d69d712f45911a53413933d601`.
-- **Found in** — Rank 53, [Python task service](../../lib/jido_lab/scenarios/eve_templates/eve_agent_python_template/README.md).
+- **Found in** — Rank 53, [Python task service](example-backlog-coverage.md#python-task-service).
 - **Reproduction** — Take an AI request that supplied
   `tool_context: %{account: "lab"}` in the V2 call options. Pass the
   same key in `TaskAgent.request_signal!(%{input: "Create a task", tool_context: %{account: "lab"}})`

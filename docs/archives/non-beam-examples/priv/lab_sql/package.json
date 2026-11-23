@@ -1,8 +1,0 @@
-{
-  "name": "jido-lab-sql-fixtures",
-  "private": true,
-  "dependencies": {
-    "@duckdb/node-api": "1.5.4-r.1",
-    "@electric-sql/pglite": "0.5.8"
-  }
-}

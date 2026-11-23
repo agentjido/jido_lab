@@ -3,7 +3,8 @@
 Started 2026-11-22. A row is complete when its linked proof tests its contract.
 Track package problems in the [sharp-edge backlog](jido-sharp-edge-backlog.md).
 The [curated plan](finish-example-backlog-goal.md) defines the active scope.
-Checks for retired ranks record historical results.
+Checks for retired ranks record historical results. Git commit `4573dbd`
+preserves their source and tests under `docs/archives/non-beam-examples/`.
 
 ## Integration entries
 
@@ -753,8 +754,6 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 - **Catalog decision** — Keep the original ID. This example tests
   model selection and read-only query grading. It shares the runner
   with the revenue chart example.
-  [Scenario](../archives/non-beam-examples/lib/jido_lab/scenarios/eve_templates/eve_data_agent_template/README.md)
-  · [ExUnit](../archives/non-beam-examples/lib/jido_lab/scenarios/eve_templates/eve_data_agent_template/scenario_test.exs)
 
 ### Verified revenue chart
 
@@ -772,8 +771,6 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 - **Catalog decision** — Keep the original ID. This example tests
   chart and explanation verification. It shares the runner with the
   dbt questions example.
-  [Scenario](../archives/non-beam-examples/lib/jido_lab/scenarios/eve_templates/eve_data_analyst_template/README.md)
-  · [ExUnit](../archives/non-beam-examples/lib/jido_lab/scenarios/eve_templates/eve_data_analyst_template/scenario_test.exs)
 
 ### Browser form and screenshot QA
 
@@ -793,8 +790,6 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 - **Catalog decision** — Combine both ranks in one workbench. Each proof
   has its own step and assertions. Both use the same local fixture and
   Playwright Chromium runner.
-  [Scenario](../archives/non-beam-examples/lib/jido_lab/scenarios/agents/browser_form_and_visual_qa/README.md)
-  · [ExUnit](../archives/non-beam-examples/lib/jido_lab/scenarios/agents/browser_form_and_visual_qa/scenario_test.exs)
   · [Browser compatibility](jido-sharp-edge-backlog.md#lab-edge-010--jido-browser-requires-jido-v2)
   · [Realm grants](jido-sharp-edge-backlog.md#lab-edge-011--a-realm-binding-accepts-a-file-operation-name-as-a-grant)
 
@@ -816,8 +811,6 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 - **Catalog decision** — Combine the two proofs in one workbench with
   separate steps and tests. Both use one desktop editor and file reader.
   Keep the spreadsheet analyst for its distinct cell citation proof.
-  [Scenario](../archives/non-beam-examples/lib/jido_lab/scenarios/agents/desktop_office_exports/README.md)
-  · [ExUnit](../archives/non-beam-examples/lib/jido_lab/scenarios/agents/desktop_office_exports/scenario_test.exs)
 
 ### Chess endgames
 
@@ -834,8 +827,6 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
   moves, scores, and both queen defenses.
 - **Catalog decision** — Keep this entry for legal move replay,
   adversarial defense, and scoring within a move limit.
-  [Scenario](../archives/non-beam-examples/lib/jido_lab/scenarios/agents/chess_endgames/README.md)
-  · [ExUnit](../archives/non-beam-examples/lib/jido_lab/scenarios/agents/chess_endgames/scenario_test.exs)
 
 ### Nonogram solver
 
@@ -910,8 +901,6 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
   client. The notebook executes the supplied script fixture with Vega.
 - **Catalog decision** — Combine the two proofs around one study. Keep
   separate checks for passage support and reproduction from saved files.
-  [Scenario](../archives/non-beam-examples/lib/jido_lab/scenarios/agents/research_reproducibility/README.md)
-  · [ExUnit](../archives/non-beam-examples/lib/jido_lab/scenarios/agents/research_reproducibility/scenario_test.exs)
 
 ### Weather briefing
 
@@ -1041,7 +1030,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 
 - **Status** — Retired. Required a Python service.
 - **Items** — R053.
-- **Scenario** — [eve-agent-python-template](../archives/non-beam-examples/lib/jido_lab/scenarios/eve_templates/eve_agent_python_template/README.md).
+- **Scenario** — `eve-agent-python-template`.
 - **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_agent_python_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests. The browser displayed the guide, HTTP client
   source, run evidence, and two passing scenario tests.

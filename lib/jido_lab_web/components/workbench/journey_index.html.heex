@@ -9,7 +9,9 @@
       {count} matching {if count == 1, do: "scenario", else: "scenarios"}
     </p>
   </header>
-  <p :if={@journeys == []} class="wb-muted">No scenarios match these filters.</p>
+  <p :if={@journeys == []} class="wb-muted">
+    {if @filters == %{}, do: "No journeys yet.", else: "No scenarios match these filters."}
+  </p>
   <ul :if={@filters == %{} && @journeys != []} class="wb-journey-destinations" role="list">
     <li :for={journey <- @journeys}>
       <.link patch={journey_path(journey, nil, @filters)} class="wb-journey-row">

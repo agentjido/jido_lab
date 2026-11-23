@@ -1,24 +1,24 @@
 # Jido Lab instructions
 
-Read the [scenario instructions](lib/jido_lab/scenarios/AGENTS.md) before you
+Read the [scenario instructions](lib/jido_lab/journeys/AGENTS.md) before you
 add or change a Lab scenario. Preserve IDs when you move a scenario or
 change the order of the catalog.
 
-Make a running Jido agent the entry point for runnable examples. Deliver the
-example inputs as Jido signals through the agent runtime or its package
-ingress API. Keep fixture setup, cleanup, and independent checks in the
-scenario harness.
+Use runnable scenarios to verify Jido integrations. Name the package boundary
+and the observable result. Send inputs as Jido signals to a running agent
+through its runtime or package ingress API. Keep fixture setup, cleanup, and
+independent checks in the scenario harness.
 
 Use `Jido.Lab` for Lab code and `Jido.Lab.Web` for Phoenix code. Keep shared
 code under `lib/jido_lab/` and shared Phoenix code under `lib/jido_lab_web/`.
 
 ## Journey code
 
-Use one code folder and one primary agent implementation per journey. Keep
-the journey agent, its routes, domain records, and workflow code in that
-folder. Give each scenario its own folder under the journey’s `examples/`.
-Each scenario defines the signals it sends and the outcomes it
-checks. Use cases group scenarios in the journey index.
+Use one folder per journey under `lib/jido_lab/journeys/`. Keep one primary
+agent in `<journey>/agent.ex`. Keep its tools, routes, shared fixtures, and
+workflow code in that journey. Put each scenario directly under
+`<journey>/cases/<scenario>/`. Assign Workbench use cases in
+[`journeys.exs`](lib/jido_lab/journeys.exs).
 
 Give each run its own agent instance and test data. Move existing examples
 into their journey folders as you migrate them. Preserve the scenario IDs,
@@ -45,8 +45,10 @@ or when Lab already owns the resource lifecycle. Put shared code under
 - Use `Jido.Lab.Runtime` for normal agents. Use `with_agent/3` for an agent
   that should stop at the end of an operation. Keep a separate instance when
   the example must control persistence, process lifetime, or isolation.
-- Use `Jido.Lab.Inference` for the model selected in the workbench. Use the
-  scenario's deterministic model fixture in ExUnit.
+- Use `Jido.Lab.Inference` for the model selected in the Workbench. Use
+  [`Jido.Lab.Inference.Fixture`](lib/jido_lab/inference/fixture.ex) when a
+  model must drive a repeatable sequence of tool calls. Check the effects
+  of the real tools and package integrations.
 - Reuse `Jido.Lab.LocalChat` and `Jido.Lab.Workspace` when they supply the
   fixture behavior the example needs.
 - Keep Ash domains and resources with the journeys that own them. Use

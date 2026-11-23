@@ -12,7 +12,9 @@
     class="wb-tree wb-journey-tree"
     aria-label="Journey explorer"
   >
-    <p :if={@journeys == []} class="wb-muted wb-inset">No matches.</p>
+    <p :if={@journeys == []} class="wb-muted wb-inset">
+      {if @filters == %{}, do: "No journeys yet.", else: "No matches."}
+    </p>
     <ul role="list">
       <li :for={journey <- @journeys}>
         <% current_journey? = @journey && @journey.id == journey.id

@@ -5,7 +5,9 @@ defmodule Jido.Lab.Verification do
   @timeout_ms 180_000
   @output_limit 32_000
 
-  def run([_ | _] = test_files) do
+  def run(test_files, tag \\ :lab_verification)
+
+  def run([_ | _] = test_files, tag) when tag in [:lab_verification, :stress] do
     mix = System.find_executable("mix")
 
     if mix && File.regular?(Path.join(@project_root, "mix.exs")) do
@@ -15,7 +17,8 @@ defmodule Jido.Lab.Verification do
           :exit_status,
           :stderr_to_stdout,
           args:
-            ~w(test --only lab_verification --no-color --formatter ExUnit.CLIFormatter --formatter Jido.Lab.VerificationFormatter) ++
+            ["test", "--only", Atom.to_string(tag)] ++
+              ~w(--no-color --formatter ExUnit.CLIFormatter --formatter Jido.Lab.VerificationFormatter) ++
               test_files,
           cd: @project_root,
           env: [{~c"MIX_ENV", ~c"test"}, {~c"MIX_TEST_PARTITION", false}, {~c"PHX_SERVER", false}]

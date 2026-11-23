@@ -40,9 +40,9 @@ A Lab reader explores the examples and checks the results. The scenarios represe
 
 | Journey | Use case | Existing scenario | Evidence the Lab can show |
 | --- | --- | --- | --- |
-| Support operations | Answer a support question in Telegram | [Look up a support case](../../lib/jido_lab/scenarios/support/examples/telegram_case_lookup/README.md) · `telegram-case-lookup` | The case owner sees the subject and status. A second account receives a generic reply in its own chat. |
-| Support operations | Answer a support question in Telegram | [Answer a help desk FAQ](../../lib/jido_lab/scenarios/support/examples/telegram_faq_bot/README.md) · `telegram-faq-bot` | The Chat plugin replies to the original message. Repeating the same update sends no second reply. |
-| Support operations | Send an escalated case to engineering | [Open a GitHub issue from an Ash case](../../lib/jido_lab/scenarios/support/examples/ash_case_issue/README.md) · `ash-case-issue` | The eligible case creates one fixture issue. Ash stores the issue number. A replacement agent reuses the link when it receives the same notification. |
+| Support operations | Answer a support question in Telegram | [Look up a support case](../../journey_old/lib/jido_lab/scenarios/support/examples/telegram_case_lookup/README.md) · `telegram-case-lookup` | The case owner sees the subject and status. A second account receives a generic reply in its own chat. |
+| Support operations | Answer a support question in Telegram | [Answer a help desk FAQ](../../journey_old/lib/jido_lab/scenarios/support/examples/telegram_faq_bot/README.md) · `telegram-faq-bot` | The Chat plugin replies to the original message. Repeating the same update sends no second reply. |
+| Support operations | Send an escalated case to engineering | [Open a GitHub issue from an Ash case](../../journey_old/lib/jido_lab/scenarios/support/examples/ash_case_issue/README.md) · `ash-case-issue` | The eligible case creates one fixture issue. Ash stores the issue number. A replacement agent reuses the link when it receives the same notification. |
 
 ### Acceptance Examples
 
@@ -78,7 +78,7 @@ None block the first slice.
 
 - [Lab workbench guide](../../README.md)
 - [Scenario authoring rules](../../lib/jido_lab/scenarios/AGENTS.md)
-- [Current journey index](../../lib/jido_lab/journeys.exs)
+- [Current journey index](../../journey_old/lib/jido_lab/journeys.exs)
 
 ## Planning Contract
 
@@ -90,7 +90,7 @@ This plan introduces a navigation path to existing scenarios. The scenario contr
 
 `Jido.Lab.Catalog` resolves scenario IDs and searches scenario titles, summaries, and package names. `Jido.Lab.Web.LabLive` owns the workbench, open scenario sessions, and verification results by ID. The Verify action runs the selected scenario's tagged tests in a separate Mix process. [Catalog](../../lib/jido_lab/catalog.ex) · [LabLive](../../lib/jido_lab_web/live/lab_live.ex) · [Verification](../../lib/jido_lab/verification.ex)
 
-Case lookup uses the Telegram adapter, host fixture identity mapping, and an Ash read policy through a generated AshJido action. The FAQ example uses the Chat plugin. The engineering example delivers an AshJido notification to the Support agent. The agent invokes Connect and records the link in Ash. The replay check starts after the first write and link have succeeded. [Support agent](../../lib/jido_lab/scenarios/support/agent.ex) · [Engineering handoff](../../lib/jido_lab/scenarios/support/examples/ash_case_issue/scenario.ex)
+Case lookup uses the Telegram adapter, host fixture identity mapping, and an Ash read policy through a generated AshJido action. The FAQ example uses the Chat plugin. The engineering example delivers an AshJido notification to the Support agent. The agent invokes Connect and records the link in Ash. The replay check starts after the first write and link have succeeded. [Support agent](../../journey_old/lib/jido_lab/scenarios/support/agent.ex) · [Engineering handoff](../../journey_old/lib/jido_lab/scenarios/support/examples/ash_case_issue/scenario.ex)
 
 ### Target System
 
@@ -163,10 +163,10 @@ A reader can find all three real examples in the new hierarchy, run each example
 ### Planning Sources
 
 - [Earlier scenario layout plan](2026-11-22-1322-scenario-layout-plan.md)
-- [Case lookup tests](../../lib/jido_lab/scenarios/support/examples/telegram_case_lookup/scenario_test.exs)
-- [FAQ tests](../../lib/jido_lab/scenarios/support/examples/telegram_faq_bot/scenario_test.exs)
-- [Engineering handoff test](../../lib/jido_lab/scenarios/support/examples/ash_case_issue/scenario_test.exs)
-- [Catalog and verification tests](../../test/jido_lab_web/catalog_workbench_test.exs)
+- [Case lookup tests](../../journey_old/lib/jido_lab/scenarios/support/examples/telegram_case_lookup/scenario_test.exs)
+- [FAQ tests](../../journey_old/lib/jido_lab/scenarios/support/examples/telegram_faq_bot/scenario_test.exs)
+- [Engineering handoff test](../../journey_old/lib/jido_lab/scenarios/support/examples/ash_case_issue/scenario_test.exs)
+- [Catalog and verification tests](../../journey_old/test/jido_lab_web/catalog_workbench_test.exs)
 
 ## Adapter Results
 

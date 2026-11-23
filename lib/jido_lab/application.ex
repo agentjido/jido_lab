@@ -11,10 +11,7 @@ defmodule Jido.Lab.Application do
       Jido.Lab.Web.Telemetry,
       {Phoenix.PubSub, name: Jido.Lab.PubSub},
       {Jido, name: Jido.Lab.Runtime, namespace: "jido-lab/runtime"},
-      Jido.Lab.DurableGoalsCoach.runtime_child(),
-      Jido.Lab.TurnMemory.runtime_child(),
       Jido.Lab.Inference.Settings,
-      Jido.Lab.SupportDesk.runtime_child(),
       {Task.Supervisor, name: Jido.Lab.FixtureTasks},
       # Start to serve requests, typically the last entry
       Jido.Lab.Web.Endpoint

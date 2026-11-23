@@ -1,0 +1,23 @@
+ExUnit.start(autorun: false, seed: 0, colors: [enabled: false])
+
+defmodule MapAccessRegressionTest do
+  use ExUnit.Case
+
+  alias ReqLLM.MapAccess
+
+  test "preserves an explicit false for atom keys" do
+    assert MapAccess.get_raw(%{flag: false}, :flag, :fallback) === false
+  end
+
+  test "falls back to the string key when the atom key is nil" do
+    assert MapAccess.get_raw(%{:flag => nil, "flag" => :found}, :flag, :fallback) === :found
+  end
+
+  test "honors an explicit false for string keys" do
+    assert MapAccess.get_raw(%{"flag" => false}, "flag", :fallback) === false
+  end
+end
+
+%{total: total, failures: failures} = ExUnit.run()
+IO.puts("Regression checks: #{total - failures}/#{total} passed")
+if failures > 0, do: System.halt(2)

@@ -16,7 +16,7 @@ Give Claude Code this task in a fresh session:
 
 ## Codex checks the behavior
 
-From a clean copy of Claude Code's result, run `mix deps.get` and `mix test`. Record the resolved dependencies. Verify that the fixture enters through the public Chat adapter and plugin on a running agent. Use the [Lab Telegram FAQ example](../../lib/jido_lab/scenarios/support/examples/telegram_faq_bot/README.md) as a maintainer reference for local input and replay.
+From a clean copy of Claude Code's result, run `mix deps.get` and `mix test`. Record the resolved dependencies. Verify that the fixture enters through the public Chat adapter and plugin on a running agent. Use the [Lab Telegram FAQ example](../../journey_old/lib/jido_lab/scenarios/support/examples/telegram_faq_bot/README.md) as a maintainer reference for local input and replay.
 
 Use one live agent. Make job recording synchronous, or wait for all effects from each input to finish. Read the independent recorder before sending the next input. Use the same completion check for the final rejection.
 

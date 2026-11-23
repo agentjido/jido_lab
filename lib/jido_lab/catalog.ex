@@ -1,8 +1,6 @@
 defmodule Jido.Lab.Catalog do
   @moduledoc "Discover runnable scenarios, planned examples, and archived source."
 
-  @retired_ids %{"marketplace-counter" => "marketplace-demand"}
-
   def all do
     references = Jido.Lab.References.all()
     scenarios = scenarios()
@@ -27,7 +25,6 @@ defmodule Jido.Lab.Catalog do
   def entry_label(%{kind: kind}), do: kind_label(kind)
 
   def fetch(entries, id) do
-    id = Map.get(@retired_ids, id, id)
     Enum.find(entries, &(&1.id == id))
   end
 

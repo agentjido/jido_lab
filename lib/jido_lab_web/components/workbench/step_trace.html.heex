@@ -1,0 +1,83 @@
+<% call_count = length(@trace.calls) %>
+<% reply = @trace.turn.reply %>
+<% check_output = trace_check_output(reply) %>
+<details id={@id} class="wb-step-trace" open={@open}>
+  <summary>
+    Trace
+    <span class="wb-trace-meta">
+      <span :if={@trace.turn.status != :committed}>{trace_status(@trace.turn.status)} ·</span>
+      {call_count} {if call_count == 1, do: "call", else: "calls"} · {trace_time(
+        @trace.duration_us
+      )}
+    </span>
+  </summary>
+  <div class="wb-trace-body">
+    <div :if={@trace.turn.error} class="wb-trace-error">
+      <h3>Turn error</h3>
+      <pre><code>{trace_value(@trace.turn.error)}</code></pre>
+    </div>
+    <ul :if={@trace.actions != []} class="wb-trace-actions" aria-label="Actions">
+      <li :for={action <- @trace.actions}>
+        <code>{action.name}</code>
+        <span class="wb-trace-meta">{trace_status(action.status)} · {trace_time(
+          action.duration_us
+        )}</span>
+      </li>
+    </ul>
+
+    <div :if={call_count > 0} class="wb-trace-calls">
+      <h3>Integration calls</h3>
+      <details :for={call <- @trace.calls} class="wb-trace-call">
+        <summary>
+          <code>{call.name}</code>
+          <span class="wb-trace-meta">{trace_status(call.status)} · {trace_time(call.duration_us)}</span>
+          <code :if={call.input[:path]} class="wb-trace-target">{call.input.path}</code>
+        </summary>
+        <h4>Input</h4>
+        <pre><code>{trace_value(call.input)}</code></pre>
+        <h4>Result</h4>
+        <pre><code>{trace_value(call.output)}</code></pre>
+      </details>
+    </div>
+
+    <div class="wb-trace-inspect">
+      <details :if={reply} class="wb-trace-reply">
+        <summary>
+          Agent reply <span class="wb-trace-meta">{trace_reply_status(reply)}</span>
+        </summary>
+        <h4 :if={check_output}>Check output</h4>
+        <pre :if={check_output}>{check_output}</pre>
+        <h4><code>{reply.type}</code></h4>
+        <pre><code>{trace_value(reply.data)}</code></pre>
+      </details>
+      <details>
+        <summary>Signal input</summary>
+        <h4><code>{@trace.signal_type}</code></h4>
+        <pre><code>{trace_value(@trace.input)}</code></pre>
+      </details>
+      <details>
+        <summary>Trace IDs</summary>
+        <dl class="wb-trace-ids">
+          <div>
+            <dt>Trace ID</dt><dd><code>{@trace.trace_id}</code></dd>
+          </div>
+          <div :if={@trace.turn.id}>
+            <dt>Turn ID</dt><dd><code>{@trace.turn.id}</code></dd>
+          </div>
+          <div>
+            <dt>Turn status</dt><dd>{trace_status(@trace.turn.status)}</dd>
+          </div>
+          <div :if={@trace.turn.agent}>
+            <dt>Agent ID</dt><dd><code>{@trace.turn.agent}</code></dd>
+          </div>
+          <div :if={@trace.turn.activation}>
+            <dt>Activation ID</dt><dd><code>{@trace.turn.activation}</code></dd>
+          </div>
+          <div>
+            <dt>Signal ID</dt><dd><code>{@trace.signal_id}</code></dd>
+          </div>
+        </dl>
+      </details>
+    </div>
+  </div>
+</details>

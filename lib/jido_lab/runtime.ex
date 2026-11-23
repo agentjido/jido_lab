@@ -13,10 +13,11 @@ defmodule Jido.Lab.Runtime do
   end
 
   @doc "Starts a ready agent that the caller stops at the end of the run."
-  def start_agent(module, opts \\ []) do
-    opts = Keyword.put_new_lazy(opts, :id, &Jido.Id.uuid7/0)
+  def start_agent(definition, opts \\ []) do
+    opts =
+      if is_atom(definition), do: Keyword.put_new_lazy(opts, :id, &Jido.Id.uuid7/0), else: opts
 
-    with {:ok, agent} <- Jido.start_agent(__MODULE__, module, opts) do
+    with {:ok, agent} <- Jido.start_agent(__MODULE__, definition, opts) do
       case Jido.AgentServer.await_ready(agent) do
         :ok ->
           {:ok, agent}
@@ -38,11 +39,11 @@ defmodule Jido.Lab.Runtime do
 
   @doc "Calls a ready agent with a signal and returns the committed reply data."
   def call(agent, %Jido.Signal{} = signal, opts \\ []) do
-    case Jido.AgentServer.call(agent, signal, opts) do
-      {:ok, %{status: :committed, reply: %Jido.Signal{data: data}}} -> {:ok, data}
-      {:ok, %{status: :failed, error: reason}} -> {:error, reason}
-      {:ok, turn} -> {:error, {:unexpected_turn, turn}}
-      {:error, _reason} = error -> error
-    end
+    agent |> Jido.AgentServer.call(signal, opts) |> reply()
   end
+
+  def reply({:ok, %{status: :committed, reply: %Jido.Signal{data: data}}}), do: {:ok, data}
+  def reply({:ok, %{status: :failed, error: reason}}), do: {:error, reason}
+  def reply({:ok, turn}), do: {:error, {:unexpected_turn, turn}}
+  def reply({:error, _reason} = error), do: error
 end

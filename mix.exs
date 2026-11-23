@@ -1,14 +1,12 @@
 defmodule Jido.Lab.MixProject do
   use Mix.Project
 
-  @spike_sources ~w(spikes/jarvis/shared spikes/jido_work/shared spikes/jido_work_system/shared spikes/section9/shared)
-
   def project do
     [
       app: :jido_lab,
       version: "0.1.0",
       elixir: "~> 1.19",
-      test_paths: ["test", "lib/jido_lab/scenarios"],
+      test_paths: ["test", "lib/jido_lab/journeys"],
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       consolidate_protocols: Mix.env() == :prod,
@@ -36,8 +34,8 @@ defmodule Jido.Lab.MixProject do
   end
 
   # Specifies which paths to compile per environment.
-  defp elixirc_paths(:test), do: ["lib", "test/support" | @spike_sources]
-  defp elixirc_paths(_), do: ["lib" | @spike_sources]
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
 
   # Specifies your project dependencies.
   #

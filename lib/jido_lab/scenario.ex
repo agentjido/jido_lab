@@ -2,6 +2,10 @@ defmodule Jido.Lab.Scenario do
   @moduledoc """
   A Lab exercise or planned outline. Runnable callbacks execute in the process
   that owns the run.
+
+  Supply catalog metadata with the `definition:` option or a
+  `definition/0` callback. Use `Jido.Lab.Scenario.Step` to declare a signal and
+  an observation for one step.
   """
 
   @type field :: %{
@@ -24,13 +28,17 @@ defmodule Jido.Lab.Scenario do
           optional(:packages) => [String.t()],
           optional(:fixture) => String.t(),
           optional(:check_note) => String.t(),
+          optional(:trace) => boolean(),
           optional(:verification_note) => String.t(),
+          optional(:verification_tag) => :lab_verification | :stress,
           optional(:live_view) => module()
         }
 
   @callback definition() :: entry()
   @callback setup(%{String.t() => String.t()}) :: {:ok, term()} | {:error, term()}
-  @callback steps() :: [{String.t(), operation() | Jido.Lab.SignalStep.t()}]
+  @type step :: (term() -> {:ok, term(), evidence()} | :await_command | {:error, term()})
+  @callback steps() ::
+              [Jido.Lab.Scenario.Step.t() | {String.t(), step() | Jido.Lab.SignalStep.t()}]
   @callback commands() :: [{String.t(), String.t(), operation()}]
   @callback close(term()) :: :ok | {:error, term()}
 
@@ -41,7 +49,7 @@ defmodule Jido.Lab.Scenario do
     primary = __CALLER__.file
     directory = Path.dirname(primary)
     relative = Path.relative_to(directory, @project_root)
-    ["lib", "jido_lab", "scenarios", _journey, "examples", _example] = Path.split(relative)
+    ["lib", "jido_lab", "journeys", _journey, "cases", _scenario] = Path.split(relative)
     true = Path.basename(primary) == "scenario.ex"
 
     readme = Path.join(directory, "README.md")
@@ -73,6 +81,7 @@ defmodule Jido.Lab.Scenario do
 
     kind = Keyword.get(opts, :status, :runnable)
     runtime = runtime_callbacks(kind, tests, primary)
+    definition = definition_callback(opts, kind)
 
     example = %{
       kind: kind,
@@ -101,6 +110,23 @@ defmodule Jido.Lab.Scenario do
       end
 
       unquote(runtime)
+      unquote(definition)
+    end
+  end
+
+  defp definition_callback(opts, kind) do
+    case Keyword.fetch(opts, :definition) do
+      {:ok, definition} ->
+        impl = if kind == :runnable, do: quote(do: @impl(true))
+
+        quote do
+          @lab_definition unquote(definition)
+          unquote(impl)
+          def definition, do: @lab_definition
+        end
+
+      :error ->
+        nil
     end
   end
 

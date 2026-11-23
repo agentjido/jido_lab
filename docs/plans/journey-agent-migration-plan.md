@@ -10,7 +10,7 @@ scenario test selection stay stable during a move.
 Each run starts its own agent instance and loads its own data. When a run
 shows a handoff across routes, keep the same agent and record for the steps
 that need continuity. The Support lookup-to-escalation example uses this
-pattern. [Support example](../../lib/jido_lab/scenarios/support/examples/lookup_to_escalation/scenario.ex)
+pattern. [Support example](../../journey_old/lib/jido_lab/scenarios/support/examples/lookup_to_escalation/scenario.ex)
 
 ## Support Operations layout
 
@@ -51,7 +51,7 @@ link to supporting journey files. The existing catalog discovers a scenario
 by its module and ID, and the scenario macro accepts shared source paths.
 Keep the journey as the first folder below `scenarios/`. This fits the
 existing discovery and test layout. [Scenario macro](../../lib/jido_lab/scenario.ex)
-· [Journey index](../../lib/jido_lab/journeys.exs)
+· [Journey index](../../journey_old/lib/jido_lab/journeys.exs)
 
 ## Support migration
 

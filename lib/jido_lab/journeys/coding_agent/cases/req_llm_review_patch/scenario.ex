@@ -1,0 +1,145 @@
+defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
+  alias Jido.Lab.Journeys.CodingAgent.{Agent, PatchFixture, Workspace}
+  alias Jido.Lab.Scenario.Step
+  alias __MODULE__.ModelFixture
+
+  use Jido.Lab.Scenario,
+    sources: [
+      "../../agent.ex",
+      "../../file_tools.ex",
+      "../../workspace.ex",
+      "../../fixtures/map_access_test.exs.txt"
+    ],
+    definition: %{
+      id: "req-llm-review-patch",
+      primary_agent: %{
+        module: Agent,
+        file: "agent.ex",
+        focus: "reasoning Jido.AI.Reasoning.ReAct"
+      },
+      summary: "Review and reject a diff that removes the false-value check.",
+      packages: ~w(jido jido_realm req_llm),
+      fixture: "Read-only memory Realm, candidate diff, and scripted inference"
+    }
+
+  @assertion "assert MapAccess.get_raw(%{flag: false}, :flag, :fallback) === false"
+
+  @impl true
+  def setup(_inputs),
+    do: Workspace.start(grants: [:read], files: %{path() => PatchFixture.regression_test()})
+
+  @impl true
+  def steps do
+    candidate = """
+    --- a/#{path()}
+    +++ b/#{path()}
+    @@ -6,7 +6,6 @@
+       alias ReqLLM.MapAccess
+
+       test "preserves an explicit false for atom keys" do
+    -    #{@assertion}
+       end
+
+       test "falls back to the string key when the atom key is nil" do
+    """
+
+    request = """
+    Review this candidate diff against the test file. Make no edits.
+    Return JSON with verdict ("accept" or "reject"), file, and removed_assertion
+    containing the exact text of any removed assertion.
+
+    #{candidate}
+    """
+
+    [
+      %Step{
+        label: "Review the candidate diff",
+        signal: Agent.request_signal!(%{input: request}),
+        call_options: Workspace.inference_options(ModelFixture),
+        observe: &verify_review(&1, &2, candidate)
+      },
+      %Step{
+        label: "Deny a write to the reviewed file",
+        signal: {"realm.file.edit_revision", &write_request/1},
+        observe: fn _, _ -> {:error, :read_only_write_succeeded} end,
+        observe_error: &verify_grant/2
+      }
+    ]
+  end
+
+  @impl true
+  defdelegate close(workspace), to: Workspace
+
+  defp path, do: PatchFixture.regression_path()
+
+  defp write_request(workspace) do
+    file = workspace.before[path()]
+    %{realm: :work, path: path(), revision: file.revision, content: file.content <> "# edit\n"}
+  end
+
+  defp verify_grant(workspace, %Jido.Error.ExecutionError{
+         details: %{
+           code: :realm_file_error,
+           operation: :edit_revision,
+           reason: :permission_denied
+         }
+       }) do
+    with :ok <- Workspace.check_unchanged(workspace) do
+      {:ok, workspace,
+       [{"Write grant", "Denied"}, {"Reviewed revision", workspace.before[path()].revision}]}
+    end
+  end
+
+  defp verify_grant(_workspace, reason), do: {:error, {:unexpected_write_error, reason}}
+
+  defp verify_review(workspace, %{status: :completed, output: output, tool_calls: 1}, candidate)
+       when is_binary(output) do
+    path = path()
+
+    with {:ok, %{"verdict" => "reject", "file" => ^path, "removed_assertion" => @assertion}} <-
+           Jason.decode(output),
+         true <- "-    #{@assertion}" in String.split(candidate, "\n"),
+         true <- String.contains?(workspace.before[path].content, @assertion),
+         :ok <- Workspace.check_unchanged(workspace) do
+      {:ok, workspace,
+       [
+         {"Verdict", "Rejected"},
+         {"File", path},
+         {"Removed assertion", @assertion},
+         {"Candidate diff", candidate},
+         {"Fixture files", "Unchanged"}
+       ]}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :expected_rejection_with_removed_assertion}
+    end
+  end
+
+  defp verify_review(_workspace, reply, _candidate), do: {:error, {:unexpected_ai_reply, reply}}
+
+  defmodule ModelFixture do
+    @moduledoc false
+    use Jido.Lab.Inference.Fixture
+
+    alias Jido.Lab.Journeys.CodingAgent.PatchFixture
+
+    defp reply(%{role: :user}), do: {:tool, "read", %{path: PatchFixture.regression_path()}}
+
+    defp reply(%{name: "read", content: [%{text: text}]}) do
+      with {:ok, %{"path" => path, "content" => content}} <- Jason.decode(text),
+           assertion when is_binary(assertion) <-
+             content |> String.split("\n") |> Enum.find(&String.contains?(&1, "%{flag: false}")) do
+        {:text,
+         Jason.encode!(%{
+           verdict: "reject",
+           file: path,
+           removed_assertion: String.trim(assertion)
+         })}
+      else
+        _ -> {:error, :expected_regression_test}
+      end
+    end
+
+    defp reply(_message), do: {:error, :unexpected_fixture_turn}
+  end
+end

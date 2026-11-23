@@ -31,9 +31,6 @@ The Lab overrides the transitive Core pin and keeps JSV at 0.28, which
 uses IDNA 8. The lockfile records the resolved versions of the remote
 dependencies.
 
-The current examples use local fixtures, including Ash ETS storage, a
-local Chat adapter, and Connect catalog metadata.
-
 ## Set the default model
 
 Open **Settings** in the Lab. Choose **LM Studio** and enter the model ID
@@ -60,114 +57,24 @@ ReqLLM.Response.text(response)
 Enum.each(ReqLLM.StreamResponse.tokens(stream), &IO.write/1)
 ```
 
-The listing chat sends the current title, price, and recent messages to the
-selected model. Price changes use the form or a command such as
-`set price to $25.00`. Choose **Offline commands** to use the example locally
-without an inference request.
+## Journeys
 
-## Browse and run examples
-
-The home page lists journeys by user goal. Open a journey, choose a use case,
-and open a scenario. The Journey explorer follows you through those pages.
-Use the chevrons to expand or collapse branches. A direct scenario link opens
-its parent branches.
-
-Search from the explorer by journey, use case, scenario, or package name.
-Enter two package names to find scenarios that match both. Use the scenario
-type filter to narrow the results. The URL retains the search and type.
-The home page groups matching scenarios under their journeys and use cases.
-
-The selected scenario shows its packages and source files in the explorer.
-Use the middle pane to run the scenario or read its guide. The **Evidence**
-pane shows recorded results. Open a source file beside the result, or select
-**Source** for a full-width view. Evidence can link to a line of source.
-
-Use the **Interactive** type filter to find scenarios with their own LiveView.
-In the Ash listing example, ask for the current price or send
-`set price to $25.00`. You can also use the price form. Both controls update
-the listing in the table. The guided run creates its own fixture.
-
-Open **Support operations → Hand off a support conversation → Support Desk chat**.
-Select a sample customer and describe a support issue. The page shows the
-checked reply, any tools the agent used, and the saved revision. The agent
-goes offline after eight seconds of idle time. Send a follow-up to load the
-same ticket into a new process. Use **Request human support** to add the ticket
-to the local queue and **Mark resolved** to remove it.
-
-The desk uses the model in **Settings** for scope checks, replies, and output
-checks. The model must support structured output and tool calls. The desk saves
-approved exchanges and ticket status under `.jido_lab/support_desk`. Set
-`JIDO_LAB_SUPPORT_DESK_STORE` to use a different Lab store. The guided run
-reads these records without starting an agent. The Lab starts with its own
-sample tickets. Saved tickets from an earlier agent namespace need an export
-and import to appear under the renamed agent.
-
-Open **Discord–Telegram bridge** to start a room with a resident Jido agent
-and two local Chat endpoints. Send from either endpoint, inspect the agent
-reply, and run checks for both routes and duplicate delivery. Stop the room
-when you finish. The fixture uses the Jido and Jido Chat APIs with local
-endpoints for Discord and Telegram.
-
-For a **Runnable** entry, set the inputs in **Run** or **Guided checks**.
-Select **Run scenario** to execute a single step. If the example has multiple
-steps or provides commands, select **Start run**, then step through the
-example or use **Run remaining steps** when available.
-Use **Commands** to inspect state between steps when the scenario provides
-them. Select an item in the run history to view earlier evidence.
-
-The workbench keeps live sessions, guided runs, and open files when you switch
-examples within the same browser session. Reloading starts a new session.
-Source archives open their first file automatically. Select **Pin preview**
-in **Source** to keep the selected file in view when you change tabs.
-
-Open **Agent operations** to find the Turn Memory examples. **Restore the
-context for a turn** compares full and filtered caller history. **Recover
-work after an interruption** includes recovery of a committed reply after the
-caller exits. Both examples use scripted inference in an isolated fixture store.
-
-## Migrated spikes
-
-The Lab uses the shared scenario code from these projects with its own dependency set.
-
-| Project | Journey | Guided examples |
-| --- | --- | --- |
-| [Jarvis](spikes/jarvis/shared/) | Agent operations | Accept a complete Alice proposal and reject an incomplete one. |
-| [Jido Work](spikes/jido_work/shared/) | Software delivery and operations, Workspace work | Repair the calculator through Jido Shell. Load the full Jido or Tutor skill and one reference. |
-| [Jido Work System](spikes/jido_work_system/shared/) | Review and approval | Follow the failed review and choose to revise the note or end the run. |
-| [Section 9](spikes/section9/shared/) | Review and approval | Check which actions the evaluator can propose. |
-
-The complete Jido and Tutor skill files for these examples are in
-[`priv/spike_skills/`](priv/spike_skills/).
-
-## Find planned scenarios and source archives
-
-A **Planned** entry shows the proposed inputs, steps, and expected evidence.
-Choose **Planned** in the type filter to find outlines. You can also open
-**Planned follow-ups** in the guide on a related runnable scenario.
-
-Scenarios based on the Eve templates are grouped with the other scenarios
-for the same task. Look for the source template in the guide or the **Outline** tab.
-
-See the [standalone agent example backlog](docs/plans/agent-example-backlog.md)
-for ideas and pass conditions ranked from easy to hard.
-See the [agent integration backlog](docs/plans/agent-integration-backlog.md)
-for standalone examples that combine Jido packages.
-
-Open the **Source archives** journey or use the type filter to browse the original files
-and checkout paths. Each archive links to its runnable V3 counterpart or a planned
-port. The V3 entry links back to its archive. The archive page describes
-coverage when a port demonstrates a smaller part of the original behavior.
+The Coding Agent journey starts with a [ReqLLM patch example](lib/jido_lab/journeys/coding_agent/cases/req_llm_verified_patch/README.md).
+Run it to verify an edit made by the coding agent in a memory Realm.
+See [next scenario ideas](docs/plans/next-scenario-wave.md) for proposed
+Jido integration cases and their pass conditions.
+See the [journey archive](journey_old/README.md) for the previous examples.
 
 ## Add a runnable scenario
 
-Follow the [scenario instructions](lib/jido_lab/scenarios/AGENTS.md).
+Follow the [scenario instructions](lib/jido_lab/journeys/AGENTS.md).
 Use [`$lab-proof`](.agents/skills/lab-proof/SKILL.md) when you need to prove
 a new package integration.
 Use [`$kata-lab-agent-design`](.agents/skills/kata-lab-agent-design/SKILL.md)
 to design or refine the agents in runnable scenarios.
 
 1. Add an unnumbered folder under
-   `lib/jido_lab/scenarios/<journey>/examples/<example>/`. Add a `README.md`,
+   `lib/jido_lab/journeys/<journey>/cases/<scenario>/`. Add a `README.md`,
    `scenario.ex`, the example inputs, and at least one `*_test.exs`.
    Put the shared agent and its business logic in the journey folder.
 2. Use [`Jido.Lab.Scenario`](lib/jido_lab/scenario.ex) in the entry module.
@@ -187,8 +94,8 @@ to design or refine the agents in runnable scenarios.
    checkout and Mix must be available to the web app.
 
 ```sh
-mix test lib/jido_lab/scenarios/support/examples/telegram_case_lookup
-mix test lib/jido_lab/scenarios/support/examples/telegram_case_lookup --only lab_verification
+mix test lib/jido_lab/journeys/<journey>/cases/<scenario>
+mix test lib/jido_lab/journeys/<journey>/cases/<scenario> --only lab_verification
 ```
 
 Use `mix test` for the full suite. Add `--include stress` or `--include live`
@@ -200,8 +107,6 @@ Use [`Jido.Lab.Runtime`](lib/jido_lab/runtime.ex) to start normal scenario
 agents. Use [`Jido.Lab.Inference`](lib/jido_lab/inference.ex) for the active
 model. Reuse the local Chat and Workspace helpers for compatible fixtures.
 Keep Ash domains with their journeys and use ETS for repeatable local tests.
-Turn Memory and Support Desk use dedicated Jido instances to demonstrate
-different persistence and lifecycle behavior.
 
 ### Planned examples and source archives
 

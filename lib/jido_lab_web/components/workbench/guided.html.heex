@@ -77,19 +77,31 @@
           </tr>
         </thead>
         <tbody>
-          <tr
-            :for={{{label, status}, index} <- Enum.with_index(steps, 1)}
-            aria-current={if status == "Ready", do: "step"}
-          >
-            <th scope="row">
-              <span class="wb-step-label">
-                <span class="wb-step-number">{index}</span>{label}
-              </span>
-            </th>
-            <td>
-              <span class={["badge badge-sm", badge(status)]}>{status}</span>
-            </td>
-          </tr>
+          <%= for {{label, signal, status, trace}, index} <- Enum.with_index(steps, 1) do %>
+            <tr
+              class={trace && "wb-step-with-trace"}
+              aria-current={if status == "Ready", do: "step"}
+            >
+              <th scope="row">
+                <span class="wb-step-label">
+                  <span class="wb-step-number">{index}</span>{label}
+                </span>
+                <code :if={signal}>{signal}</code>
+              </th>
+              <td>
+                <span class={["badge badge-sm", badge(status)]}>{status}</span>
+              </td>
+            </tr>
+            <tr :if={trace} class="wb-trace-row">
+              <td colspan="2">
+                <.step_trace
+                  id={"wb-step-trace-#{index}"}
+                  trace={trace}
+                  open={status == "Failed"}
+                />
+              </td>
+            </tr>
+          <% end %>
         </tbody>
       </table>
 

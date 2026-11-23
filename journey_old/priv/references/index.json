@@ -1,0 +1,194 @@
+[
+  {
+    "id": "archive-marketplace-listing",
+    "title": "Original Marketplace listing resource",
+    "description": "AshJido actions expose listing creation, price updates, publishing, and authorization policies.",
+    "origin": "_ArchivedJido/jido_marketplace",
+    "files": [
+      "listing.ex"
+    ],
+    "successor": "marketplace-listing",
+    "coverage": "Price update through an AshJido-generated action."
+  },
+  {
+    "id": "archive-marketplace-counter",
+    "title": "Original Marketplace counter",
+    "description": "A counter action adds an amount to the current agent state.",
+    "origin": "_ArchivedJido/jido_marketplace",
+    "files": [
+      "increment_action.ex",
+      "counter_live.ex"
+    ],
+    "successor": "marketplace-demand",
+    "coverage": "The demand scenario uses the same counter pattern and adds cooling and decay."
+  },
+  {
+    "id": "archive-marketplace-folio",
+    "title": "Folio inbox and projects",
+    "description": "Folio models inbox items, projects, and actions as Ash resources.",
+    "origin": "_ArchivedJido/jido_marketplace",
+    "files": [
+      "inbox_item.ex",
+      "project.ex",
+      "action.ex"
+    ],
+    "successor": "ash-folio",
+    "coverage": "Assign an inbox item and read the project relationship. The original separate action resource remains available in the archive."
+  },
+  {
+    "id": "archive-marketplace-weekend-sale",
+    "title": "Weekend sale",
+    "description": "A LiveView demo coordinates Marketplace specialists around a sale.",
+    "origin": "_Archive/CollX/jido_marketplace",
+    "files": [
+      "weekend_sale_live.ex",
+      "orchestrator_agent.ex"
+    ],
+    "successor": "marketplace-sale"
+  },
+  {
+    "id": "archive-lab-bus-swarm",
+    "title": "Bus swarm",
+    "description": "A work bus sends signals to a group of agents and records delivery.",
+    "origin": "_ArchivedJido/proj_jido_core/examples/jido_lab",
+    "files": [
+      "scenario.ex",
+      "topology.ex"
+    ],
+    "successor": "lab-bus-swarm",
+    "coverage": "Signal delivery to matching subscribers."
+  },
+  {
+    "id": "archive-lab-round-trip",
+    "title": "Request and reply topology",
+    "description": "A leader and worker group exchange correlated signals through a bus.",
+    "origin": "_ArchivedJido/proj_jido_core/examples/jido_lab",
+    "files": [
+      "scenario.ex",
+      "topology.ex"
+    ],
+    "successor": "lab-request-reply",
+    "coverage": "One worker, with request and reply correlation."
+  },
+  {
+    "id": "archive-lab-stigmergy",
+    "title": "Stigmergy",
+    "description": "Workers coordinate through changes in a shared environment.",
+    "origin": "_ArchivedJido/proj_jido_core/examples/jido_lab",
+    "files": [
+      "scenario.ex",
+      "topology.ex"
+    ],
+    "successor": "workspace-shared-board",
+    "coverage": "Two local tasks share one workspace and coordinate through files."
+  },
+  {
+    "id": "archive-lab-repository-investigation",
+    "title": "Repository investigation",
+    "description": "Agents investigate a prepared repository corpus.",
+    "origin": "_ArchivedJido/proj_jido_core/examples/jido_lab",
+    "files": [
+      "scenario.ex",
+      "topology.ex"
+    ],
+    "successor": "workspace-repository-investigation"
+  },
+  {
+    "id": "archive-lab-source-index",
+    "title": "Source indexing",
+    "description": "A topology reads and indexes source code.",
+    "origin": "_ArchivedJido/proj_jido_core/examples/jido_lab",
+    "files": [
+      "scenario.ex",
+      "topology.ex"
+    ],
+    "successor": "workspace-source-index",
+    "coverage": "Index a fixed Elixir corpus in one workspace."
+  },
+  {
+    "id": "archive-old-turn-control",
+    "title": "Turn control",
+    "description": "Inspect cancellation and admission behavior.",
+    "origin": "_Archive/old_jido",
+    "files": [
+      "turn_control.ex"
+    ],
+    "successor": "v3-turn-control"
+  },
+  {
+    "id": "archive-old-failure-outcome",
+    "title": "Failure outcomes and directives",
+    "description": "Compare rejection before commit with an error after commit.",
+    "origin": "_Archive/old_jido",
+    "files": [
+      "failure_outcome.ex"
+    ],
+    "successor": "old-jido-failed-turn",
+    "coverage": "The runnable case covers rejection before commit. Its planned follow-up covers an effect that fails after commit."
+  },
+  {
+    "id": "archive-old-causal-trace",
+    "title": "Causal trace",
+    "description": "Trace related runtime events across a turn.",
+    "origin": "_Archive/old_jido",
+    "files": [
+      "causal_trace.ex",
+      "worker.ex"
+    ],
+    "successor": "v3-causal-trace"
+  },
+  {
+    "id": "archive-old-pending-job-recovery",
+    "title": "Pending job recovery",
+    "description": "Recover managed work across a runtime restart.",
+    "origin": "_Archive/old_jido",
+    "files": [
+      "job_runtime.ex",
+      "pending_job_recovery.ex"
+    ],
+    "successor": "v3-job-recovery"
+  },
+  {
+    "id": "archive-marketplace-demand",
+    "title": "Demand tracker",
+    "description": "Update a demand score with boost, cooling, and decay actions.",
+    "origin": "_ArchivedJido/jido_marketplace",
+    "files": [
+      "demand_tracker_agent.ex",
+      "decay_action.ex"
+    ],
+    "successor": "marketplace-demand",
+    "coverage": "Boost, cooling, and one manual decay tick."
+  },
+  {
+    "id": "archive-marketplace-bob",
+    "title": "Bob the Action Builder",
+    "description": "A Marketplace agent coordinates action generation, validation, and storage.",
+    "origin": "BeamWeaver/archive/references/bob_the_builder",
+    "files": [
+      "bob.ex"
+    ],
+    "successor": "v3-action-builder"
+  },
+  {
+    "id": "archive-spike-skill-loading",
+    "title": "Load complete skill packages",
+    "description": "A resource adapter supplies skill files and references to a ReAct agent.",
+    "origin": "Jido/spikes/jido_work",
+    "files": [
+      "full_skill_source.ex"
+    ],
+    "successor": "workspace-skill-package"
+  },
+  {
+    "id": "archive-spike-missing-risk",
+    "title": "The missing risk section",
+    "description": "A scenario describes failed verification and a human decision to revise or stop.",
+    "origin": "Jido/spikes/jido_work_system",
+    "files": [
+      "missing_risk_section.ex"
+    ],
+    "successor": "v3-review-risk",
+    "coverage": "Check one missing section and record a revise or stop decision."
+  }
+]

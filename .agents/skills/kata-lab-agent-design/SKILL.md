@@ -6,7 +6,7 @@ description: Design or refine runnable Jido Lab agents using the current Jido V3
 # Jido Lab agent design
 
 Read the [Lab instructions](../../../AGENTS.md), the
-[scenario instructions](../../../lib/jido_lab/scenarios/AGENTS.md), and the
+[scenario instructions](../../../lib/jido_lab/journeys/AGENTS.md), and the
 target scenario's code, guide, and tests. Check the Jido APIs that the Lab
 resolves. Follow the user goal in the [journey index](../../../lib/jido_lab/journeys.exs).
 Keep the stable scenario ID and its public Signal types. Keep the public
@@ -62,11 +62,11 @@ package integration.
 
 ## Examples to read first
 
-- [Request and Reply](../../../lib/jido_lab/scenarios/agent_operations/examples/request_reply/scenario.ex)
+- [Request and Reply](../../../journey_old/lib/jido_lab/scenarios/agent_operations/examples/request_reply/scenario.ex)
   shows a typed inline Action and a correlated reply.
-- [Ticket Sorter](../../../lib/jido_lab/scenarios/support/agent.ex)
+- [Ticket Sorter](../../../journey_old/lib/jido_lab/scenarios/support/agent.ex)
   validates a UI intent at the route and updates domain state.
-- [Telegram file intake](../../../lib/jido_lab/scenarios/document_work/examples/telegram_file_intake/README.md)
+- [Telegram file intake](../../../journey_old/lib/jido_lab/scenarios/document_work/examples/telegram_file_intake/README.md)
   recovers a delivery and checks the retained file and receipt.
-- [Support Desk chat](../../../lib/jido_lab/scenarios/support/examples/support_chat/support_desk_live_test.exs)
+- [Support Desk chat](../../../journey_old/lib/jido_lab/scenarios/support/examples/support_chat/support_desk_live_test.exs)
   exercises the model path, explicit ticket controls, and restart.

@@ -29,17 +29,6 @@ defmodule Jido.Lab.Web.SettingsLiveTest do
 
     assert has_element?(settings, "#active-model", "openai:gpt-5-nano")
 
-    {:ok, listing, _html} = live(recycle(conn), "/scenarios/marketplace-listing")
-    chat = find_live_child(listing, "interaction-marketplace-listing")
-    refute render(chat) =~ "openai:gpt-5-nano"
-    refute has_element?(listing, "#source-preview button", "inference.ex")
-
-    chat
-    |> form("#listing-chat", chat: %{text: "set price to $12.50"})
-    |> render_submit()
-
-    assert has_element?(chat, ".listing-price", "$12.50")
-
     settings
     |> form("#model-settings", settings: %{mode: "lmstudio"})
     |> render_change()

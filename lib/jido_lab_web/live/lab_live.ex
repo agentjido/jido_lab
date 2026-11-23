@@ -41,7 +41,6 @@ defmodule Jido.Lab.Web.LabLive do
 
     id =
       case route do
-        :workbench -> "support-desk"
         :scenario -> params["id"]
         _route -> nil
       end
@@ -210,13 +209,16 @@ defmodule Jido.Lab.Web.LabLive do
   def handle_event(
         "verify-example",
         _params,
-        %{assigns: %{entry: %{kind: :runnable, id: id, tests: tests}, verifying: nil}} = socket
+        %{assigns: %{entry: %{kind: :runnable, id: id, tests: tests} = entry, verifying: nil}} =
+          socket
       ) do
+    tag = Map.get(entry, :verification_tag, :lab_verification)
+
     {:noreply,
      socket
      |> assign(:verifying, id)
      |> update(:verification_results, &Map.delete(&1, id))
-     |> start_async({:verify_example, id}, fn -> Verification.run(tests) end)
+     |> start_async({:verify_example, id}, fn -> Verification.run(tests, tag) end)
      |> focus("verification-status")}
   end
 

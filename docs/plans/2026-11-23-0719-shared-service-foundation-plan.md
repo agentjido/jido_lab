@@ -94,7 +94,7 @@ Product Contract unchanged. It records the request for a small foundation and se
 
 - `Jido.Lab.Inference.Settings` validates and saves the active inference mode and model. It has its own supervised process and settings file. [Inference settings](../../lib/jido_lab/inference/settings.ex)
 - ExUnit excludes `:live` and `:stress` by default. Workbench verification launches a separate Mix process for the selected scenario with `--only lab_verification`. [Test configuration](../../test/test_helper.exs) · [Verification runner](../../lib/jido_lab/verification.ex)
-- The FAQ bot, case lookup, notes, invoice approval, and the Eve commerce template import the shared Telegram fixture. The fixture registers a run-specific observer, builds updates, and captures replies by delivery ID. Case lookup already uses `SignalStep` to check the actual exchange. [Fixture](../../lib/jido_lab/chat/telegram/fixture.ex) · [Case lookup](../../lib/jido_lab/scenarios/support/examples/telegram_case_lookup/scenario.ex) · [Notes assistant](../../lib/jido_lab/scenarios/team_communication/examples/telegram_notes_assistant/scenario.ex) · [Invoice approval](../../lib/jido_lab/scenarios/review_and_approval/examples/invoice_approval/linked_approval.ex) · [Eve commerce](../../lib/jido_lab/scenarios/commerce/examples/eve_commerce_platform_template/fixture.ex)
+- The FAQ bot, case lookup, notes, invoice approval, and the Eve commerce template import the shared Telegram fixture. The fixture registers a run-specific observer, builds updates, and captures replies by delivery ID. Case lookup already uses `SignalStep` to check the actual exchange. [Fixture](../../lib/jido_lab/chat/telegram/fixture.ex) · [Case lookup](../../journey_old/lib/jido_lab/scenarios/support/examples/telegram_case_lookup/scenario.ex) · [Notes assistant](../../journey_old/lib/jido_lab/scenarios/team_communication/examples/telegram_notes_assistant/scenario.ex) · [Invoice approval](../../journey_old/lib/jido_lab/scenarios/review_and_approval/examples/invoice_approval/linked_approval.ex) · [Eve commerce](../../journey_old/lib/jido_lab/scenarios/commerce/examples/eve_commerce_platform_template/fixture.ex)
 
 ### Target System
 
@@ -187,8 +187,8 @@ U1 and U2 are complete. Focused tests, the full default suite, and formatting pa
 ### Planning Sources
 
 - [Signal step runner](../../lib/jido_lab/signal_step.ex)
-- [Case lookup checks](../../lib/jido_lab/scenarios/support/examples/telegram_case_lookup/scenario_test.exs)
-- [Workbench checks](../../test/jido_lab_web/workbench_live_test.exs)
+- [Case lookup checks](../../journey_old/lib/jido_lab/scenarios/support/examples/telegram_case_lookup/scenario_test.exs)
+- [Workbench checks](../../journey_old/test/jido_lab_web/workbench_live_test.exs)
 
 ## Adapter Results
 

@@ -72,7 +72,7 @@ if config_env() == :dev do
         # Router, Controllers, LiveViews and LiveComponents
         ~r"lib/jido_lab_web/router\.ex$"E,
         ~r"lib/jido_lab_web/(controllers|live|components)/.*\.(ex|heex)$"E,
-        ~r"lib/jido_lab/scenarios/.*\.(ex|exs|heex|md)$"E
+        ~r"lib/jido_lab/journeys/.*\.(ex|exs|heex|md)$"E
       ]
     ]
 end

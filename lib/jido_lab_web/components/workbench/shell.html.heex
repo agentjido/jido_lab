@@ -17,7 +17,7 @@
       <.link
         patch={~p"/journeys?#{@filters}"}
         class="btn btn-ghost btn-xs"
-        aria-current={if @route == :journeys, do: "page"}
+        aria-current={if @route in [:journeys, :workbench], do: "page"}
       >Journeys</.link>
       <.link href={~p"/settings"} class="btn btn-ghost btn-xs">Settings</.link>
     </nav>
@@ -35,7 +35,7 @@
       data-journey-location={@journey_location}
     >
       <.journey_index
-        :if={@route == :journeys}
+        :if={@route in [:journeys, :workbench]}
         journeys={@journeys}
         filters={@filters}
       />

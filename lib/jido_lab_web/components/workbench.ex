@@ -4,6 +4,7 @@ defmodule Jido.Lab.Web.Workbench do
   use Jido.Lab.Web, :html
 
   alias Jido.Lab.{Catalog, Evidence, Run, SignalStep}
+  alias Jido.Lab.Scenario.Step
   alias Jido.Lab.Web.{EvidenceView, Preview}
 
   embed_templates "workbench/*"
@@ -133,10 +134,28 @@ defmodule Jido.Lab.Web.Workbench do
   def badge(_status), do: "badge-ghost"
 
   defp step_rows(module, run) do
-    for {{label, _operation}, index} <- Enum.with_index(module.steps()) do
-      {label, step_status(run, index)}
+    for {step, index} <- Enum.with_index(module.steps()) do
+      trace = if run, do: Map.get(run.traces, index)
+      {Step.label(step), Step.signal_type(step), step_status(run, index), trace}
     end
   end
+
+  defp trace_value(value),
+    do: inspect(value, pretty: true, width: 76, limit: :infinity, printable_limit: :infinity)
+
+  defp trace_time(microseconds) when microseconds < 1_000, do: "#{microseconds} µs"
+  defp trace_time(microseconds), do: "#{Float.round(microseconds / 1_000, 1)} ms"
+
+  defp trace_status(nil), do: nil
+
+  defp trace_status(status) when is_atom(status) or is_binary(status),
+    do: status |> to_string() |> String.replace("_", " ") |> String.capitalize()
+
+  defp trace_reply_status(%{data: %{status: status}}), do: trace_status(status)
+  defp trace_reply_status(_reply), do: nil
+
+  defp trace_check_output(%{data: %{check: %{output: output}}}) when is_binary(output), do: output
+  defp trace_check_output(_reply), do: nil
 
   defp signal_steps(module) do
     for {_label, %SignalStep{} = step} <- module.steps(), do: step

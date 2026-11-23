@@ -1,7 +1,7 @@
-defmodule JidoLab.Run do
+defmodule Jido.Lab.Run do
   @moduledoc "Progress and evidence for a single manually driven scenario."
 
-  alias JidoLab.Scenario
+  alias Jido.Lab.{Scenario, SignalStep}
 
   @history_limit 50
   defstruct [:module, :state, :status, next: 0, history: []]
@@ -21,7 +21,7 @@ defmodule JidoLab.Run do
     steps = run.module.steps()
     {label, operation} = Enum.fetch!(steps, run.next)
 
-    case operation.(run.state) do
+    case perform(operation, run.state) do
       {:ok, state, evidence} ->
         advanced = record(%{run | state: state, next: run.next + 1}, label, evidence)
         if advanced.next == length(steps), do: finish(advanced, :passed), else: advanced
@@ -53,6 +53,9 @@ defmodule JidoLab.Run do
 
   def stop(%__MODULE__{status: :running} = run), do: finish(run, :stopped)
   def stop(run), do: run
+
+  defp perform(%SignalStep{} = step, state), do: SignalStep.run(step, state)
+  defp perform(operation, state), do: operation.(state)
 
   defp finish(run, status) do
     case run.module.close(run.state) do

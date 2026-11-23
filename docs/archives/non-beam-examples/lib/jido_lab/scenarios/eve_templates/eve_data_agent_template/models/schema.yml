@@ -1,0 +1,8 @@
+version: 2
+models:
+  - name: dim_customers
+    description: One row per customer. Use region and is_active for customer counts.
+  - name: fct_orders
+    description: One row per order. Order cents include all statuses unless filtered.
+  - name: fct_payments
+    description: One row per payment event. Net cents include captures and subtract refunds.

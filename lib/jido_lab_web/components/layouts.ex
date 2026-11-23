@@ -1,9 +1,9 @@
-defmodule JidoLabWeb.Layouts do
+defmodule Jido.Lab.Web.Layouts do
   @moduledoc """
   This module holds layouts and related functionality
   used by your application.
   """
-  use JidoLabWeb, :html
+  use Jido.Lab.Web, :html
 
   # Embed all files in layouts/* within this module.
   # The default root.html.heex file contains the HTML

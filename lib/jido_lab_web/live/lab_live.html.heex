@@ -1,11 +1,17 @@
 <Workbench.shell
   entry={@entry}
+  journeys={@visible_journeys}
+  journey={@journey}
+  use_case={@use_case}
+  expanded_branches={@expanded_branches}
+  journey_location={@journey_location}
   socket={@socket}
-  page={@page}
-  missing={@missing}
+  filters={@filters}
   route={@live_action}
   selected_file={@selected_file}
-  source_html={@source_html}
+  source_preview={@source_preview}
+  show_inline_source={@source_inline || @source_pinned}
+  source_pinned={@source_pinned}
   interactive_entries={@interactive_entries}
   guide={@guide}
   form={@form}
@@ -13,4 +19,6 @@
   run={@run}
   tab={@workbench_tab}
   evidence_index={@evidence_index}
+  verification={@entry && @verification_results[@entry.id]}
+  verifying={@verifying}
 />

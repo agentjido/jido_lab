@@ -1,4 +1,4 @@
-defmodule JidoLabWeb.Endpoint do
+defmodule Jido.Lab.Web.Endpoint do
   use Phoenix.Endpoint, otp_app: :jido_lab
 
   # The session will be stored in the cookie and signed,
@@ -24,7 +24,7 @@ defmodule JidoLabWeb.Endpoint do
     at: "/",
     from: :jido_lab,
     gzip: not code_reloading?,
-    only: JidoLabWeb.static_paths(),
+    only: Jido.Lab.Web.static_paths(),
     raise_on_missing_only: code_reloading?
 
   plug Plug.Static,
@@ -56,5 +56,5 @@ defmodule JidoLabWeb.Endpoint do
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
-  plug JidoLabWeb.Router
+  plug Jido.Lab.Web.Router
 end

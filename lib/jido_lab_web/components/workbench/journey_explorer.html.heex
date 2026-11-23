@@ -1,0 +1,68 @@
+<aside
+  id="workbench-explorer-pane"
+  class="wb-explorer"
+  aria-labelledby="wb-explorer-title"
+>
+  <div class="wb-pane-heading">
+    <h2 id="wb-explorer-title">Journey explorer</h2>
+  </div>
+  <nav
+    id="journey-tree"
+    phx-hook="WorkbenchExplorer"
+    class="wb-tree wb-journey-tree"
+    aria-label="Journey explorer"
+  >
+    <p :if={@journeys == []} class="wb-muted wb-inset">No matches.</p>
+    <ul role="list">
+      <li :for={journey <- @journeys}>
+        <% current_journey? = @journey && @journey.id == journey.id
+        expanded? = Map.get(@expanded_branches, {journey.id, nil}, @filters != %{})
+        children_id = "journey-children-#{journey.id}" %>
+        <.journey_branch_row
+          title={journey.title}
+          level={:journey}
+          path={journey_path(journey, nil, @filters)}
+          current={current_journey? && !@use_case}
+          expanded={expanded?}
+          controls={children_id}
+          journey_id={journey.id}
+          use_case_id={nil}
+        />
+        <ul id={children_id} role="list" hidden={!expanded?}>
+          <li :for={use_case <- if(expanded?, do: journey.use_cases, else: [])}>
+            <% current_case? = current_journey? && @use_case && @use_case.id == use_case.id
+
+            case_expanded? =
+              Map.get(@expanded_branches, {journey.id, use_case.id}, @filters != %{})
+
+            case_children_id = "journey-children-#{journey.id}/#{use_case.id}" %>
+            <.journey_branch_row
+              title={use_case.title}
+              level={:use_case}
+              path={journey_path(journey, use_case, @filters)}
+              current={current_case? && !@entry}
+              expanded={case_expanded?}
+              controls={case_children_id}
+              journey_id={journey.id}
+              use_case_id={use_case.id}
+            />
+            <ul id={case_children_id} role="list" hidden={!case_expanded?}>
+              <li :for={scenario <- if(case_expanded?, do: use_case.scenarios, else: [])}>
+                <.link
+                  patch={entry_path(scenario.entry.id, @filters)}
+                  class="wb-journey-leaf"
+                  aria-current={
+                    if current_case? && @entry && @entry.id == scenario.entry.id, do: "page"
+                  }
+                >
+                  <.journey_icon name={:scenario} /><span>{scenario.entry.title}</span>
+                </.link>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </li>
+    </ul>
+  </nav>
+  <.explorer_context entry={@entry} selected_file={@selected_file} />
+</aside>

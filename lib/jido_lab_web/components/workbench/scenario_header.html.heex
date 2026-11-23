@@ -1,21 +1,24 @@
-<header class="wb-editor-header">
-  <div class="breadcrumbs wb-path">
-    <ul>
-      <li>{@entry.chapter}</li><li>{@entry.group}</li>
-    </ul>
-  </div>
+<header class="wb-editor-header wb-journey-scenario-header">
+  <.journey_levels
+    journey={@journey}
+    use_case={@use_case}
+    filters={@filters}
+    current={:scenario}
+  />
   <div class="wb-title">
-    <h1>{@entry.title}</h1>
-    <span class="badge badge-outline badge-sm">{Catalog.entry_label(@entry)}</span>
-    <span :if={@entry[:fixture]} class="wb-fixture">{@entry.fixture}</span>
+    <h1 tabindex="-1">{@entry.title}</h1>
+    <span :if={@entry.kind != :runnable} class="badge badge-outline badge-sm">
+      {Catalog.entry_label(@entry)}
+    </span>
   </div>
-  <p>{@entry.description}</p>
+  <p class="wb-scenario-description">{@entry.description}</p>
+  <p :if={@entry[:fixture]} class="wb-fixture">{@entry.fixture}</p>
 </header>
 
-<nav class="tabs tabs-border wb-tabs" aria-label="Example views">
+<nav class="wb-tabs" aria-label="Example views">
   <button
     :for={{tab, label} <- tabs(@entry)}
-    class={["tab", @tab == tab && "tab-active"]}
+    id={"wb-tab-#{tab}"}
     type="button"
     phx-click="workbench-tab"
     phx-value-tab={tab}

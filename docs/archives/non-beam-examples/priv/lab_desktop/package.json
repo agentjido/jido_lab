@@ -1,0 +1,14 @@
+{
+  "name": "jido-lab-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "install-desktop": "node -e \"require('electron')\""
+  },
+  "dependencies": {
+    "docx": "9.16.0",
+    "electron": "45.4.1",
+    "exceljs": "4.4.0",
+    "playwright": "1.65.1"
+  }
+}

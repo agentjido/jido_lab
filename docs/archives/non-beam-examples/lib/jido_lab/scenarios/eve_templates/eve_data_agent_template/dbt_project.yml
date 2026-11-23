@@ -1,0 +1,8 @@
+name: lab_data
+version: "1.0.0"
+config-version: 2
+profile: lab_data
+model-paths: ["models"]
+models:
+  lab_data:
+    +materialized: view

@@ -10,7 +10,7 @@ if config_env() != :test do
   end
 end
 
-config :jido_lab, JidoLab.Inference.Settings,
+config :jido_lab, Jido.Lab.Inference.Settings,
   path:
     if(config_env() != :test,
       do: System.get_env("JIDO_LAB_SETTINGS_PATH", ".jido_lab/inference.json")
@@ -53,15 +53,15 @@ end
 # Alternatively, you can use `mix phx.gen.release` to generate a `bin/server`
 # script that automatically sets the env var above.
 if System.get_env("PHX_SERVER") do
-  config :jido_lab, JidoLabWeb.Endpoint, server: true
+  config :jido_lab, Jido.Lab.Web.Endpoint, server: true
 end
 
-config :jido_lab, JidoLabWeb.Endpoint,
+config :jido_lab, Jido.Lab.Web.Endpoint,
   http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
 if config_env() == :dev do
   # Reload browser tabs when matching files change.
-  config :jido_lab, JidoLabWeb.Endpoint,
+  config :jido_lab, Jido.Lab.Web.Endpoint,
     live_reload: [
       web_console_logger: true,
       patterns: [
@@ -71,7 +71,8 @@ if config_env() == :dev do
         ~r"priv/gettext/.*\.po$"E,
         # Router, Controllers, LiveViews and LiveComponents
         ~r"lib/jido_lab_web/router\.ex$"E,
-        ~r"lib/jido_lab_web/(controllers|live|components)/.*\.(ex|heex)$"E
+        ~r"lib/jido_lab_web/(controllers|live|components)/.*\.(ex|heex)$"E,
+        ~r"lib/jido_lab/scenarios/.*\.(ex|exs|heex|md)$"E
       ]
     ]
 end
@@ -91,7 +92,7 @@ if config_env() == :prod do
 
   host = System.get_env("PHX_HOST") || "example.com"
 
-  config :jido_lab, JidoLabWeb.Endpoint,
+  config :jido_lab, Jido.Lab.Web.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     http: [
       ip: {127, 0, 0, 1}
@@ -103,7 +104,7 @@ if config_env() == :prod do
   # To get SSL working, you will need to add the `https` key
   # to your endpoint configuration:
   #
-  #     config :jido_lab, JidoLabWeb.Endpoint,
+  #     config :jido_lab, Jido.Lab.Web.Endpoint,
   #       https: [
   #         ...,
   #         port: 443,
@@ -125,7 +126,7 @@ if config_env() == :prod do
   # We also recommend setting `force_ssl` in your config/prod.exs,
   # ensuring no data is ever sent via http, always redirecting to https:
   #
-  #     config :jido_lab, JidoLabWeb.Endpoint,
+  #     config :jido_lab, Jido.Lab.Web.Endpoint,
   #       force_ssl: [hsts: true]
   #
   # Check `Plug.SSL` for all available options in `force_ssl`.

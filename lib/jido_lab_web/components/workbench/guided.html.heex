@@ -1,8 +1,9 @@
+<% steps = step_rows(@entry.module, @run) %>
 <div class="wb-run" hidden={@hidden}>
   <section class="wb-run-main" aria-labelledby="wb-run-title">
     <div class="wb-pane-heading">
       <h2 id="wb-run-title">
-        {if @entry[:live_view], do: "Guided checks", else: "Run"}
+        {if @entry[:live_view], do: "Guided checks", else: "Steps"}
       </h2>
       <span
         class={["badge badge-sm", badge(run_status(@run))]}
@@ -10,8 +11,8 @@
         role="status"
       >{run_status(@run)}</span>
     </div>
-    <div class="wb-inset">
-      <p :if={@entry[:check_note]} class="wb-muted">{@entry.check_note}</p>
+    <div class="wb-run-content">
+      <p :if={@entry[:check_note]} class="wb-run-note wb-muted">{@entry.check_note}</p>
       <.form
         :if={!Run.running?(@run)}
         for={@form}
@@ -43,20 +44,24 @@
             required
           />
         </label>
-        <button class="btn btn-primary btn-sm" phx-disable-with="Starting…">
-          {if @run, do: "Start new run", else: "Start run"}
+        <button id="wb-start-run" class="btn btn-primary btn-sm" phx-disable-with="Running…">
+          {run_action(@entry, @run)}
         </button>
       </.form>
 
-      <p :if={@error} class="alert alert-error" role="alert">{@error}</p>
+      <p :if={@error} id="wb-run-error" class="alert alert-error" role="alert" tabindex="-1">
+        {@error}
+      </p>
       <div :if={Run.running?(@run)} class="wb-actions">
         <button
+          id="wb-next-step"
           type="button"
           class="btn btn-primary btn-sm"
           phx-click="step"
           phx-disable-with="Running…"
         >Run next step</button>
         <button
+          :if={length(steps) > 1}
           type="button"
           class="btn btn-outline btn-sm"
           phx-click="run-all"
@@ -73,19 +78,33 @@
         </thead>
         <tbody>
           <tr
-            :for={
-              {{label, status}, index} <-
-                Enum.with_index(step_rows(@entry.module, @run), 1)
-            }
+            :for={{{label, status}, index} <- Enum.with_index(steps, 1)}
             aria-current={if status == "Ready", do: "step"}
           >
-            <th scope="row"><span class="wb-step-number">{index}</span>{label}</th>
+            <th scope="row">
+              <span class="wb-step-label">
+                <span class="wb-step-number">{index}</span>{label}
+              </span>
+            </th>
             <td>
-              <span class={["badge badge-xs", badge(status)]}>{status}</span>
+              <span class={["badge badge-sm", badge(status)]}>{status}</span>
             </td>
           </tr>
         </tbody>
       </table>
+
+      <section
+        :for={step <- signal_steps(@entry.module)}
+        class="wb-inset"
+        aria-label="Signal exchanges"
+      >
+        <p>{step.via}</p>
+        <ul>
+          <li :for={exchange <- step.exchanges}>
+            <strong>{exchange.label}</strong> <code>{exchange.signal}</code>
+          </li>
+        </ul>
+      </section>
 
       <div
         :if={Run.running?(@run) && @entry.module.commands() != []}
@@ -106,11 +125,10 @@
 
   <aside class="wb-inspector" aria-labelledby="wb-output-title">
     <div class="wb-pane-heading">
-      <h2 id="wb-output-title">Evidence</h2>
-      <span class="badge badge-ghost badge-xs">{if @run, do: length(@run.history), else: 0}</span>
+      <h2 id="wb-output-title" tabindex="-1">Evidence</h2>
     </div>
-    <%= if @run && @run.history != [] do %>
-      <div id="latest-evidence" aria-live="polite">
+    <div id="latest-evidence" aria-live="polite">
+      <%= if @run && @run.history != [] do %>
         <%= for {label, result} <- Enum.slice(@run.history, @evidence_index, 1) do %>
           <% block = evidence(@entry, result) %>
           <EvidenceView.block
@@ -120,24 +138,31 @@
             source={block.source}
           />
         <% end %>
-      </div>
-      <ul :if={length(@run.history) > 1} class="menu menu-xs wb-history" aria-label="Run history">
-        <li :for={{{label, _}, index} <- Enum.with_index(@run.history)}>
-          <button
-            type="button"
-            class={[@evidence_index == index && "menu-active"]}
-            phx-click="workbench-evidence"
-            phx-value-index={index}
-            aria-pressed={to_string(@evidence_index == index)}
-          >{label}</button>
-        </li>
-      </ul>
-    <% else %>
-      <p id="latest-evidence" class="wb-inset wb-muted" role="status">
-        {if Run.running?(@run),
-          do: "Run the next step to see its output.",
-          else: "Start a run to see its output here."}
-      </p>
-    <% end %>
+      <% else %>
+        <p class="wb-evidence-empty wb-muted">
+          {if Run.running?(@run),
+            do: "Run the next step to see its output.",
+            else: "Start a run to see its output here."}
+        </p>
+      <% end %>
+    </div>
+    <ul
+      :if={@run && length(@run.history) > 1}
+      class="menu menu-xs wb-history"
+      aria-label="Run history"
+    >
+      <li :for={{{label, _}, index} <- Enum.with_index(@run.history)}>
+        <button
+          type="button"
+          class={[@evidence_index == index && "menu-active"]}
+          phx-click="workbench-evidence"
+          phx-value-index={index}
+          aria-pressed={to_string(@evidence_index == index)}
+        >{label}</button>
+      </li>
+    </ul>
   </aside>
+  <div :if={@guide != []} class="wb-run-guide">
+    {render_slot(@guide)}
+  </div>
 </div>

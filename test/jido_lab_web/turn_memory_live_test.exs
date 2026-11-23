@@ -1,12 +1,16 @@
-defmodule JidoLabWeb.TurnMemoryLiveTest do
-  use JidoLabWeb.ConnCase, async: true
+defmodule Jido.Lab.Web.TurnMemoryLiveTest do
+  use Jido.Lab.Web.ConnCase, async: false
 
   import Phoenix.LiveViewTest
 
   test "compares the two histories and commits both replays", %{conn: conn} do
-    {:ok, view, _html} = live(conn, "/?chapter=Core&group=Durable+turns")
-    assert has_element?(view, "#result-count", "2")
-    view |> element("a.result", "Compare full and filtered turn history") |> render_click()
+    {:ok, view, _html} = live(conn, "/journeys/agent-operations/restore-turn-context")
+    assert has_element?(view, "#journey-title", "Restore the context for a turn")
+
+    view
+    |> element("#journey-page a.wb-journey-row", "Compare full and filtered turn history")
+    |> render_click()
+
     view |> form("#run-config", config: %{turns: "1"}) |> render_submit()
 
     next(view)

@@ -14,28 +14,56 @@
       Jido Lab
     </.link>
     <nav aria-label="Lab navigation" class="wb-nav">
-      <.link patch={~p"/?#{Catalog.params(@page, @page.current)}"} class="btn btn-ghost btn-xs">Catalog</.link>
+      <.link
+        patch={~p"/journeys?#{@filters}"}
+        class="btn btn-ghost btn-xs"
+        aria-current={if @route == :journeys, do: "page"}
+      >Journeys</.link>
       <.link href={~p"/settings"} class="btn btn-ghost btn-xs">Settings</.link>
     </nav>
   </header>
 
-  <div class="wb-shell">
-    <.explorer
-      page={@page}
-      entry={@entry}
-      route={@route}
-      missing={@missing}
-      selected_file={@selected_file}
-    />
-
+  <div class={["wb-shell", @entry && "wb-scenario-shell"]}>
+    <.journey_search :if={!@entry} filters={@filters} />
     <.pane_separator pane="explorer" label="Explorer width" controls="workbench-explorer-pane" />
 
-    <main class="wb-editor" aria-label="Example workspace">
-      <.catalog :if={!@entry} page={@page} route={@route} missing={@missing} />
-      <.scenario_header :if={@entry} entry={@entry} tab={@tab} />
+    <main
+      id="workbench-main"
+      class="wb-editor"
+      aria-label="Example workspace"
+      phx-hook="JourneyLocation"
+      data-journey-location={@journey_location}
+    >
+      <.journey_index
+        :if={@route == :journeys}
+        journeys={@journeys}
+        filters={@filters}
+      />
+      <.journey_page
+        :if={@route in [:journey, :use_case]}
+        journey={@journey}
+        use_case={@use_case}
+        filters={@filters}
+      />
+      <section
+        :if={@route == :scenario && !@entry}
+        class="wb-journey"
+        aria-labelledby="missing-scenario-title"
+      >
+        <h1 id="missing-scenario-title" tabindex="-1">Scenario unavailable</h1>
+        <.link patch={~p"/journeys?#{@filters}"} class="btn btn-sm justify-self-start">Browse journeys</.link>
+      </section>
+      <.scenario_header
+        :if={@entry}
+        entry={@entry}
+        tab={@tab}
+        journey={@journey}
+        use_case={@use_case}
+        filters={@filters}
+      />
       <div class={[
         "wb-editor-body",
-        @entry && @tab != "source" && @source_html && "wb-with-source"
+        @entry && @tab != "source" && @show_inline_source && "wb-with-source"
       ]}>
         <div class="wb-workspace">
           <div
@@ -54,28 +82,50 @@
             run={@run}
             evidence_index={@evidence_index}
             hidden={@tab != if(@entry[:live_view], do: "checks", else: "run")}
+          >
+            <:guide :if={!@entry[:live_view]}>
+              <.guide entry={@entry} guide={@guide} filters={@filters} hidden={false} />
+            </:guide>
+          </.guided>
+          <.verification
+            :if={@entry && @entry.kind == :runnable && @tab == "verify"}
+            id={@entry.id}
+            note={@entry[:verification_note]}
+            result={@verification}
+            verifying={@verifying}
           />
           <.guide
-            :if={@entry}
+            :if={@entry && (@entry.kind != :runnable || @entry[:live_view])}
             entry={@entry}
             guide={@guide}
-            page={@page}
-            route={@route}
+            filters={@filters}
             hidden={@tab != "guide"}
           />
-          <p :if={@entry && @tab == "source" && !@source_html} class="wb-inset wb-muted">
+          <p :if={@entry && @tab == "source" && !@source_preview} class="wb-inset wb-muted">
             Choose a file in the Explorer.
           </p>
         </div>
         <.pane_separator pane="inspector" label="Evidence and source width" />
         <.source
-          :if={@entry && @source_html}
+          :if={@entry && @source_preview && (@tab == "source" || @show_inline_source)}
           file={@selected_file}
-          html={@source_html}
+          files={@entry.files}
+          preview={@source_preview}
+          pinned={@source_pinned}
           expanded={@tab == "source"}
         />
       </div>
     </main>
+    <.journey_search :if={@entry} filters={@filters} />
+    <.journey_explorer
+      journeys={@journeys}
+      journey={@journey}
+      use_case={@use_case}
+      expanded_branches={@expanded_branches}
+      entry={@entry}
+      selected_file={@selected_file}
+      filters={@filters}
+    />
   </div>
 
   <footer class="wb-statusbar" aria-label="Workspace status">

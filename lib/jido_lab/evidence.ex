@@ -1,4 +1,4 @@
-defmodule JidoLab.Evidence do
+defmodule Jido.Lab.Evidence do
   @moduledoc """
   Optional presentation details for a scenario result.
 

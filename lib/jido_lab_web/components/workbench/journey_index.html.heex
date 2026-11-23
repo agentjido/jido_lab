@@ -1,0 +1,35 @@
+<section id="journey-index" class="wb-journey" aria-labelledby="journeys-title">
+  <header class="wb-journey-heading">
+    <h1 id="journeys-title" tabindex="-1">Journeys</h1>
+    <p :if={@filters != %{}} id="result-count" role="status">
+      <% count =
+        Enum.sum(
+          for journey <- @journeys, use_case <- journey.use_cases, do: length(use_case.scenarios)
+        ) %>
+      {count} matching {if count == 1, do: "scenario", else: "scenarios"}
+    </p>
+  </header>
+  <p :if={@journeys == []} class="wb-muted">No scenarios match these filters.</p>
+  <ul :if={@filters == %{} && @journeys != []} class="wb-journey-destinations" role="list">
+    <li :for={journey <- @journeys}>
+      <.link patch={journey_path(journey, nil, @filters)} class="wb-journey-row">
+        <span class="wb-journey-row-icon"><.journey_icon name={:journey} /></span>
+        <span class="wb-journey-row-copy">
+          <strong>{journey.title}</strong>
+          <span>{journey.description}</span>
+        </span>
+        <.journey_icon name={:chevron} />
+      </.link>
+    </li>
+  </ul>
+  <section
+    :for={journey <- if(@filters == %{}, do: [], else: @journeys)}
+    class="wb-journey-search-group"
+  >
+    <h2><.link patch={journey_path(journey, nil, @filters)}>{journey.title}</.link></h2>
+    <section :for={use_case <- journey.use_cases}>
+      <h3><.link patch={journey_path(journey, use_case, @filters)}>{use_case.title}</.link></h3>
+      <.scenario_rows scenarios={use_case.scenarios} filters={@filters} />
+    </section>
+  </section>
+</section>

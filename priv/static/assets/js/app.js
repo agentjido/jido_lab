@@ -3,6 +3,19 @@ const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   hooks: {
     WorkbenchPanes: {
       mounted() {
+        this.handleEvent("workbench-focus", ({ id }) => {
+          requestAnimationFrame(() => {
+            const target = this.el.querySelector("#" + CSS.escape(id));
+            if (!target) return;
+
+            if (id === "highlighted-source") {
+              target.focus({ preventScroll: true });
+              target.previousElementSibling?.scrollIntoView({ block: "nearest" });
+            } else {
+              target.focus();
+            }
+          });
+        });
         this.storageKey = "jido-lab.panes";
         this.sizes = {};
         try {
@@ -163,6 +176,19 @@ const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
         this.saveSizes();
       },
     },
+    JourneyLocation: {
+      mounted() {
+        this.location = this.el.dataset.journeyLocation;
+      },
+      updated() {
+        const location = this.el.dataset.journeyLocation;
+        if (location && location !== this.location) {
+          this.el.scrollTop = 0;
+          this.el.querySelector("h1")?.focus();
+        }
+        this.location = location;
+      },
+    },
     WorkbenchExplorer: {
       mounted() {
         this.revealSelection();
@@ -187,6 +213,9 @@ const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
       mounted() { this.revealFocus(); },
       updated() { this.revealFocus(); },
       revealFocus() {
+        const file = this.el.getAttribute("aria-label");
+        if (file !== this.file) this.el.scrollLeft = 0;
+        this.file = file;
         const line = this.el.querySelector(".wb-code-focus");
         if (!line) {
           this.el.scrollTop = 0;

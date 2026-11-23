@@ -1,4 +1,4 @@
-defmodule JidoLab.LocalChat do
+defmodule Jido.Lab.LocalChat do
   @moduledoc "An in-process Chat adapter for lab examples."
 
   alias Jido.Chat.{Client, Delivery, Signal}

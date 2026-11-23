@@ -1,4 +1,4 @@
-defmodule JidoLab.Inference.Settings do
+defmodule Jido.Lab.Inference.Settings do
   @moduledoc "The active model selection for the Lab."
 
   use GenServer

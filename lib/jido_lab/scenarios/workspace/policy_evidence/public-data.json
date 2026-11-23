@@ -1,0 +1,8 @@
+{
+  "table": "Synthetic municipal population estimates",
+  "rows": [
+    {"row": "EST-NORTH-2024", "place": "North Ward", "year": 2024, "metric": "population", "value": 1200},
+    {"row": "EST-NORTH-2025", "place": "North Ward", "year": 2025, "metric": "population", "value": 1250},
+    {"row": "EST-SOUTH-2024", "place": "South Ward", "year": 2024, "metric": "population", "value": 1250}
+  ]
+}

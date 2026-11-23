@@ -1,0 +1,8 @@
+{
+  "name": "jido-lab-research",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "vega": "6.4.0"
+  }
+}

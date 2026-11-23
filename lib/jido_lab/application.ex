@@ -1,4 +1,4 @@
-defmodule JidoLab.Application do
+defmodule Jido.Lab.Application do
   # See https://elixir.hexdocs.pm/Application.html
   # for more information on OTP Applications
   @moduledoc false
@@ -8,20 +8,21 @@ defmodule JidoLab.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      JidoLabWeb.Telemetry,
-      {Phoenix.PubSub, name: JidoLab.PubSub},
-      {Jido, name: JidoLab.Runtime},
-      JidoLab.TurnMemory.runtime_child(),
-      JidoLab.Inference.Settings,
-      JidoLab.SupportDesk.runtime_child(),
-      {Task.Supervisor, name: JidoLab.FixtureTasks},
+      Jido.Lab.Web.Telemetry,
+      {Phoenix.PubSub, name: Jido.Lab.PubSub},
+      {Jido, name: Jido.Lab.Runtime, namespace: "jido-lab/runtime"},
+      Jido.Lab.DurableGoalsCoach.runtime_child(),
+      Jido.Lab.TurnMemory.runtime_child(),
+      Jido.Lab.Inference.Settings,
+      Jido.Lab.SupportDesk.runtime_child(),
+      {Task.Supervisor, name: Jido.Lab.FixtureTasks},
       # Start to serve requests, typically the last entry
-      JidoLabWeb.Endpoint
+      Jido.Lab.Web.Endpoint
     ]
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
-    opts = [strategy: :one_for_one, name: JidoLab.Supervisor]
+    opts = [strategy: :one_for_one, name: Jido.Lab.Supervisor]
     Supervisor.start_link(children, opts)
   end
 
@@ -29,7 +30,7 @@ defmodule JidoLab.Application do
   # whenever the application is updated.
   @impl true
   def config_change(changed, _new, removed) do
-    JidoLabWeb.Endpoint.config_change(changed, removed)
+    Jido.Lab.Web.Endpoint.config_change(changed, removed)
     :ok
   end
 end

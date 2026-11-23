@@ -1,0 +1,30 @@
+<div :if={@entry} class="wb-explorer-context">
+  <section
+    :if={@entry[:packages] not in [nil, []]}
+    class="wb-package-list"
+    aria-labelledby="wb-packages-title"
+  >
+    <h3 id="wb-packages-title">Packages in this example</h3>
+    <ul>
+      <li :for={package <- @entry.packages}><code>{package}</code></li>
+    </ul>
+  </section>
+  <section :if={@entry.files != []} id="source-preview" aria-labelledby="wb-files-title">
+    <div class="wb-context-heading">
+      <h3 id="wb-files-title">Source files</h3>
+      <span class="badge badge-ghost badge-xs">{length(@entry.files)}</span>
+    </div>
+    <ul class="menu menu-xs wb-file-list">
+      <li :for={{name, _source} <- @entry.files}>
+        <button
+          type="button"
+          class={[@selected_file == name && "menu-active"]}
+          aria-pressed={to_string(@selected_file == name)}
+          phx-click="source"
+          phx-value-file={name}
+          title={"Preview #{name}"}
+        ><code>{name}</code></button>
+      </li>
+    </ul>
+  </section>
+</div>

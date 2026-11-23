@@ -7,6 +7,14 @@
 # The directory Mix downloads your dependencies sources to.
 /deps/
 
+# Local caches from the archived example runners.
+/priv/lab_sql/node_modules/
+/priv/lab_browser/node_modules/
+/priv/lab_browser/browsers/
+/priv/lab_desktop/node_modules/
+/priv/lab_chess/node_modules/
+/priv/lab_research/node_modules/
+
 # Where 3rd-party dependencies like ExDoc output generated docs.
 /doc/
 

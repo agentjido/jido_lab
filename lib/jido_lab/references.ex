@@ -1,4 +1,4 @@
-defmodule JidoLab.References do
+defmodule Jido.Lab.References do
   @moduledoc "Archived source snapshots bundled with the lab for inspection."
 
   @external_resource manifest = Path.expand("../../priv/references/index.json", __DIR__)
@@ -9,8 +9,6 @@ defmodule JidoLab.References do
       %{
         id: entry["id"],
         title: entry["title"],
-        chapter: entry["chapter"],
-        group: entry["group"],
         description: entry["description"],
         kind: :reference,
         successor: entry["successor"],

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Lab Proof"
+  short_description: "Build and test a Jido Lab integration"
+  default_prompt: "Use $lab-proof to prove a Jido package combination and add its tests to Jido Lab."
+
+policy:
+  allow_implicit_invocation: false

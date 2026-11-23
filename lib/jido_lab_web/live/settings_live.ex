@@ -1,8 +1,8 @@
-defmodule JidoLabWeb.SettingsLive do
-  use JidoLabWeb, :live_view
+defmodule Jido.Lab.Web.SettingsLive do
+  use Jido.Lab.Web, :live_view
 
-  alias JidoLab.Inference
-  alias JidoLab.Inference.Settings
+  alias Jido.Lab.Inference
+  alias Jido.Lab.Inference.Settings
 
   @impl true
   def mount(_params, _session, socket) do
@@ -77,7 +77,7 @@ defmodule JidoLabWeb.SettingsLive do
     </header>
 
     <main class="wb-settings">
-      <.link navigate={~p"/"} class="btn btn-ghost btn-xs">← Scenario catalog</.link>
+      <.link navigate={~p"/"} class="btn btn-ghost btn-xs">← Journeys</.link>
       <div class="wb-title">
         <h1>Model settings</h1>
       </div>

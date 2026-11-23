@@ -1,12 +1,12 @@
-defmodule JidoLabWeb do
+defmodule Jido.Lab.Web do
   @moduledoc """
   The entrypoint for defining your web interface, such
   as controllers, components, channels, and so on.
 
   This can be used in your application as:
 
-      use JidoLabWeb, :controller
-      use JidoLabWeb, :html
+      use Jido.Lab.Web, :controller
+      use Jido.Lab.Web, :html
 
   The definitions below will be executed for every controller,
   component, etc, so keep them short and clean, focused
@@ -40,7 +40,7 @@ defmodule JidoLabWeb do
     quote do
       use Phoenix.Controller, formats: [:html, :json]
 
-      use Gettext, backend: JidoLabWeb.Gettext
+      use Gettext, backend: Jido.Lab.Web.Gettext
 
       import Plug.Conn
 
@@ -80,16 +80,16 @@ defmodule JidoLabWeb do
   defp html_helpers do
     quote do
       # Translation
-      use Gettext, backend: JidoLabWeb.Gettext
+      use Gettext, backend: Jido.Lab.Web.Gettext
 
       # HTML escaping functionality
       import Phoenix.HTML
       # Core UI components
-      import JidoLabWeb.CoreComponents
+      import Jido.Lab.Web.CoreComponents
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS
-      alias JidoLabWeb.Layouts
+      alias Jido.Lab.Web.Layouts
 
       # Routes generation with the ~p sigil
       unquote(verified_routes())
@@ -99,9 +99,9 @@ defmodule JidoLabWeb do
   def verified_routes do
     quote do
       use Phoenix.VerifiedRoutes,
-        endpoint: JidoLabWeb.Endpoint,
-        router: JidoLabWeb.Router,
-        statics: JidoLabWeb.static_paths()
+        endpoint: Jido.Lab.Web.Endpoint,
+        router: Jido.Lab.Web.Router,
+        statics: Jido.Lab.Web.static_paths()
     end
   end
 

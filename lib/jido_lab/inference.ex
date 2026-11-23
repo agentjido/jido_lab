@@ -1,7 +1,7 @@
-defmodule JidoLab.Inference do
+defmodule Jido.Lab.Inference do
   @moduledoc "Runs scenario prompts with the model selected in Lab Settings."
 
-  alias JidoLab.Inference.Settings
+  alias Jido.Lab.Inference.Settings
 
   def label(%{"mode" => "offline"}), do: "Offline commands"
   def label(%{"mode" => "lmstudio", "model" => model}), do: "LM Studio · #{model}"

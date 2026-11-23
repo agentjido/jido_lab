@@ -1,25 +1,22 @@
-defmodule JidoLabWeb.LabLiveTest do
-  use JidoLabWeb.ConnCase, async: true
+defmodule Jido.Lab.Web.LabLiveTest do
+  use Jido.Lab.Web.ConnCase, async: true
 
   import Phoenix.LiveViewTest
 
   test "finds a scenario, prepares custom inputs, and steps a real agent run", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/")
-    assert has_element?(view, "select[name=chapter] option", "Workspace")
-    refute has_element?(view, "select[name=chapter] option", "Original Jido Lab")
-    count = JidoLab.Catalog.all() |> JidoLab.Catalog.page(%{}) |> Map.fetch!(:count)
-    assert has_element?(view, "#result-count", "#{count}")
-    assert length(Regex.scan(~r/class="result"/, render(view))) == count
-    refute has_element?(view, ".wb-pager")
+    assert has_element?(view, "#journeys-title", "Journeys")
+    assert has_element?(view, "#journey-index a", "Workspace work")
+    refute has_element?(view, "select[name=chapter]")
     view |> form("#workbench-search", q: "agent copy") |> render_change()
     assert_patch(view, "/?q=agent+copy")
     assert has_element?(view, "#result-count", "1")
 
     view
-    |> element("a.result", "Copy a workspace file with a Jido agent")
+    |> element("#journey-index a.wb-journey-row", "Copy a workspace file with a Jido agent")
     |> render_click()
 
-    assert_patch(view, "/scenarios/agent-copy?q=agent+copy")
+    assert_patch(view, "/workbench/agent-copy?q=agent+copy")
 
     assert has_element?(view, "#latest-evidence", "Start a run to see its output here.")
     assert has_element?(view, ".wb-run #run-config")
@@ -31,7 +28,7 @@ defmodule JidoLabWeb.LabLiveTest do
     assert has_element?(view, "#latest-evidence pre", "Custom report")
 
     view |> element("#source-preview button", "workspace.ex") |> render_click()
-    assert has_element?(view, "#highlighted-source code", "defmodule JidoLab.Workspace")
+    assert has_element?(view, "#highlighted-source code", "defmodule Jido.Lab.Workspace")
     assert has_element?(view, "#latest-evidence pre", "Custom report")
 
     view |> element("button", "Run next step") |> render_click()
@@ -44,7 +41,7 @@ defmodule JidoLabWeb.LabLiveTest do
 
     for _ <- 1..2, do: view |> element("button", "Run next step") |> render_click()
 
-    assert has_element?(view, "#wb-run-status.badge-success", "Passed")
+    assert has_element?(view, "#wb-run-status.badge-success", "Completed")
     assert has_element?(view, "pre", "Report bytes match the configured input.")
     assert has_element?(view, "pre", "Custom report")
   end
@@ -81,55 +78,47 @@ defmodule JidoLabWeb.LabLiveTest do
     assert has_element?(view, "pre", "After")
   end
 
-  test "keeps chapter, group, search, and type when returning from a source preview", %{
-    conn: conn
-  } do
+  test "keeps search and type when returning from an archived source preview", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/?kind=reference")
-    view |> form("#workbench-search", chapter: "Marketplace") |> render_change()
-    assert_patch(view, "/?chapter=Marketplace&kind=reference")
-
-    view |> form("#workbench-search", group: "Ash resources") |> render_change()
-    assert_patch(view, "/?chapter=Marketplace&group=Ash+resources&kind=reference")
-    assert has_element?(view, "select[name=group] option[selected]", "Ash resources")
 
     view
     |> form("#workbench-search", q: "original marketplace listing", kind: "reference")
     |> render_change()
 
+    assert_patch(view, "/?kind=reference&q=original+marketplace+listing")
+    assert has_element?(view, "#result-count", "1")
+
+    view
+    |> element("#journey-index a.wb-journey-row", "Original Marketplace listing resource")
+    |> render_click()
+
     assert_patch(
       view,
-      "/?chapter=Marketplace&group=Ash+resources&kind=reference&q=original+marketplace+listing"
+      "/workbench/archive-marketplace-listing?kind=reference&q=original+marketplace+listing"
     )
 
-    view |> element("a.result", "Original Marketplace listing resource") |> render_click()
     assert has_element?(view, ".guide code", "~/Source/_ArchivedJido/jido_marketplace")
+    assert has_element?(view, ".wb-journey-levels a", "Source archives")
     refute has_element?(view, "#run-config")
-
     assert has_element?(view, "#highlighted-source code.language-elixir span")
     assert has_element?(view, "#highlighted-source code", "Ash.Resource")
 
-    view |> element(".wb-nav a", "Catalog") |> render_click()
-
-    assert_patch(
-      view,
-      "/?chapter=Marketplace&group=Ash+resources&kind=reference&q=original+marketplace+listing"
-    )
-
+    view |> element(".wb-nav a", "Journeys") |> render_click()
+    assert_patch(view, "/journeys?kind=reference&q=original+marketplace+listing")
     assert has_element?(view, "#result-count", "1")
 
-    view |> element("a.result", "Original Marketplace listing resource") |> render_click()
+    view
+    |> element("#journey-index a.wb-journey-row", "Original Marketplace listing resource")
+    |> render_click()
+
     view |> form("#workbench-search", q: "") |> render_change()
-
-    assert_patch(
-      view,
-      "/scenarios/archive-marketplace-listing?chapter=Marketplace&group=Ash+resources&kind=reference"
-    )
-
-    view |> element(".wb-nav a", "Catalog") |> render_click()
-    assert_patch(view, "/?chapter=Marketplace&group=Ash+resources&kind=reference")
+    assert_patch(view, "/workbench/archive-marketplace-listing?kind=reference")
+    view |> element(".wb-nav a", "Journeys") |> render_click()
+    assert_patch(view, "/journeys?kind=reference")
+    assert has_element?(view, "#result-count", "17")
   end
 
-  test "runs examples across the V3 package chapters", %{conn: conn} do
+  test "runs examples across the V3 journeys", %{conn: conn} do
     examples = [
       {"chat-delivery", %{text: "Order 42"}, 2, "Chat rejected the delivery ID mismatch."},
       {"connect-catalog", %{tool: "mcp.tools.list"}, 2, "mcp.tools.list"},
@@ -169,49 +158,59 @@ defmodule JidoLabWeb.LabLiveTest do
   end
 
   test "each archived example links to a V3 entry" do
-    entries = JidoLab.Catalog.all()
+    entries = Jido.Lab.Catalog.all()
     ids = Enum.map(entries, & &1.id)
     assert Enum.uniq(ids) == ids
 
     for entry <- entries, entry.kind == :reference do
-      assert successor = JidoLab.Catalog.fetch(entries, entry.successor)
+      assert successor = Jido.Lab.Catalog.fetch(entries, entry.successor)
       assert successor.kind in [:runnable, :planned]
       assert Enum.any?(successor.predecessors, &(&1.id == entry.id))
     end
   end
 
-  test "finds a merged outline on its parent scenario and preserves its direct link", %{
+  test "finds a promoted outline as a runnable entry and preserves its related links", %{
     conn: conn
   } do
-    {:ok, view, _html} = live(conn, "/?chapter=Workspace&kind=planned")
+    {:ok, view, _html} = live(conn, "/?q=transcript&kind=planned")
     assert has_element?(view, "#result-count", "1")
-    assert has_element?(view, "a.result", "Capture a chat transcript as an artifact")
-    refute has_element?(view, "a.result", "Collect evidence from a sample repository")
+
+    assert has_element?(
+             view,
+             "#journey-index a.wb-journey-row",
+             "Capture a chat transcript as an artifact"
+           )
+
+    refute has_element?(
+             view,
+             "#journey-index a.wb-journey-row",
+             "Collect evidence from a sample repository"
+           )
 
     view
     |> form("#workbench-search", q: "collect evidence from a sample repository", kind: "")
     |> render_change()
 
     assert has_element?(view, "#result-count", "1")
-    view |> element("a.result", "Index Elixir source in a workspace") |> render_click()
 
-    assert has_element?(
-             view,
-             "#planned-follow-ups summary",
-             "Collect evidence from a sample repository"
-           )
+    view
+    |> element("#journey-index a.wb-journey-row", "Collect evidence from a sample repository")
+    |> render_click()
 
+    assert has_element?(view, "h1", "Collect evidence from a sample repository")
     assert has_element?(view, "#run-config")
-
-    view |> element("#planned-follow-ups a", "Open outline") |> render_click()
-    assert has_element?(view, "#planned-example", "Expected evidence")
-    refute has_element?(view, "#run-config")
+    refute has_element?(view, "#planned-example")
 
     view |> element("#scenario-lineage a", "Repository investigation") |> render_click()
     assert has_element?(view, "#highlighted-source")
     view |> element("#scenario-lineage a", "Open the Jido V3 example") |> render_click()
     view |> element("#scenario-lineage a", "Open the parent scenario") |> render_click()
-    assert has_element?(view, "#planned-follow-ups")
+
+    view
+    |> element("#scenario-lineage a", "Collect evidence from a sample repository")
+    |> render_click()
+
+    assert has_element?(view, "#run-config")
   end
 
   test "opens the demand scenario from the retired counter URL", %{conn: conn} do
@@ -222,12 +221,15 @@ defmodule JidoLabWeb.LabLiveTest do
 
   test "filters interactive entries and updates an isolated Ash listing from chat and the table form",
        %{conn: conn} do
-    {:ok, view, _html} = live(conn, "/?chapter=AshJido")
+    {:ok, view, _html} = live(conn, "/?q=ash_jido")
     view |> form("#workbench-search", kind: "interactive") |> render_change()
-    assert_patch(view, "/?chapter=AshJido&kind=interactive")
+    assert_patch(view, "/?kind=interactive&q=ash_jido")
     assert has_element?(view, "#result-count", "1")
 
-    view |> element("a.result", "Update an Ash listing through a Jido action") |> render_click()
+    view
+    |> element("#journey-index a.wb-journey-row", "Update an Ash listing through a Jido action")
+    |> render_click()
+
     child = find_live_child(view, "interaction-marketplace-listing")
     assert has_element?(child, "#interactive-listing-row td", "$10.00")
 
@@ -249,16 +251,21 @@ defmodule JidoLabWeb.LabLiveTest do
     assert has_element?(other_child, "#interactive-listing-row td", "$10.00")
   end
 
-  test "paginates larger catalogs within chapter and group sections" do
-    entry = hd(JidoLab.Catalog.all())
-    entries = for number <- 1..51, do: %{entry | id: "example-#{number}"}
-    first = JidoLab.Catalog.page(entries, %{})
-    second = JidoLab.Catalog.page(entries, %{"page" => "2"})
+  test "finds a scenario by package combination and shows an empty state", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/journeys?q=jido_connect+ash_jido")
+    assert has_element?(view, "#journey-index h2", "Support operations")
+    assert has_element?(view, "#journey-index h3", "Send an escalated case to engineering")
 
-    assert first.pages == 2
-    assert [{_, _, rows}] = first.sections
-    assert length(rows) == 50
-    assert [{_, _, [%{id: "example-51"}]}] = second.sections
+    assert has_element?(
+             view,
+             "#journey-index a.wb-journey-row",
+             "Open a GitHub issue from an Ash case"
+           )
+
+    refute has_element?(view, "#journey-index a.wb-journey-row", "Telegram case lookup")
+
+    view |> form("#workbench-search", q: "no-such-package") |> render_change()
+    assert has_element?(view, "#journey-index", "No scenarios match these filters")
   end
 
   test "serves the Phoenix and LiveView browser clients", %{conn: conn} do

@@ -7,17 +7,21 @@
     <.plan_outline plan={@entry} />
   </section>
 
-  <section :if={@entry.follow_ups != []} class="panel scenario-guide" id="planned-follow-ups">
+  <section
+    :if={Enum.any?(@entry.follow_ups, &(&1.kind == :planned))}
+    class="panel scenario-guide"
+    id="planned-follow-ups"
+  >
     <h2>Planned follow-ups</h2>
     <details
-      :for={plan <- @entry.follow_ups}
+      :for={plan <- Enum.filter(@entry.follow_ups, &(&1.kind == :planned))}
       id={"follow-up-#{plan.id}"}
       class="previous-evidence"
     >
       <summary>{plan.title}</summary>
       <.plan_outline plan={plan} />
       <p>
-        <.link patch={entry_path(@route, plan.id, Catalog.params(@page, @page.current))}>
+        <.link patch={entry_path(plan.id, @filters)}>
           Open outline
         </.link>
       </p>
@@ -25,33 +29,48 @@
   </section>
 
   <section
-    :if={@entry[:successor] || @entry[:follow_up_to] || @entry.predecessors != []}
+    :if={
+      @entry[:successor] || @entry[:follow_up_to] || @entry.predecessors != [] ||
+        Enum.any?(@entry.follow_ups, &(&1.kind == :runnable))
+    }
     class="panel scenario-guide"
     id="scenario-lineage"
   >
     <h2>Related examples</h2>
     <p :if={@entry[:successor]}>
-      <.link patch={entry_path(@route, @entry.successor, Catalog.params(@page, @page.current))}>
+      <.link patch={entry_path(@entry.successor, @filters)}>
         Open the Jido V3 example
       </.link>
     </p>
     <p :if={@entry[:follow_up_to]}>
-      <.link patch={entry_path(@route, @entry.follow_up_to, Catalog.params(@page, @page.current))}>
+      <.link patch={entry_path(@entry.follow_up_to, @filters)}>
         Open the parent scenario
+      </.link>
+    </p>
+    <p :for={follow_up <- Enum.filter(@entry.follow_ups, &(&1.kind == :runnable))}>
+      <.link patch={entry_path(follow_up.id, @filters)}>
+        {follow_up.title}
       </.link>
     </p>
     <p :if={@entry[:coverage]}>{@entry.coverage}</p>
     <ul :if={@entry.predecessors != []}>
       <li :for={reference <- @entry.predecessors}>
-        <.link patch={entry_path(@route, reference.id, Catalog.params(@page, @page.current))}>
+        <.link patch={entry_path(reference.id, @filters)}>
           {reference.title}
         </.link>
       </li>
     </ul>
   </section>
 
-  <section :if={@guide} class="panel scenario-guide" aria-labelledby="guide-title">
+  <section
+    :if={@guide && @entry.kind != :planned}
+    class="panel scenario-guide"
+    aria-labelledby="guide-title"
+  >
     <h2 id="guide-title">About this example</h2>
     <div class="guide">{@guide}</div>
+    <p :if={@entry[:source_url]}>
+      <a id="example-source-template" href={@entry.source_url}>Open the source template</a>
+    </p>
   </section>
 </section>

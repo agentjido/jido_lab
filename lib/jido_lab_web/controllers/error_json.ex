@@ -1,4 +1,4 @@
-defmodule JidoLabWeb.ErrorJSON do
+defmodule Jido.Lab.Web.ErrorJSON do
   @moduledoc """
   This module is invoked by your endpoint in case of errors on JSON requests.
 

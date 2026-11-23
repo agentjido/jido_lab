@@ -10,18 +10,23 @@ import Config
 config :jido_lab,
   generators: [timestamp_type: :utc_datetime]
 
-config :jido_lab, ash_domains: [JidoLab.Scenarios.MarketplaceListing.Domain]
+config :jido_lab,
+  ash_domains: [
+    Jido.Lab.MarketplaceListing.Domain,
+    Jido.Lab.TelegramFileIntake.Domain
+  ]
+
 config :ash, default_string_length_count: :codepoints
 
 # Configure the endpoint
-config :jido_lab, JidoLabWeb.Endpoint,
+config :jido_lab, Jido.Lab.Web.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,
   render_errors: [
-    formats: [html: JidoLabWeb.ErrorHTML, json: JidoLabWeb.ErrorJSON],
+    formats: [html: Jido.Lab.Web.ErrorHTML, json: Jido.Lab.Web.ErrorJSON],
     layout: false
   ],
-  pubsub_server: JidoLab.PubSub,
+  pubsub_server: Jido.Lab.PubSub,
   live_view: [signing_salt: "ju5KqOTe"]
 
 # Configure LiveView

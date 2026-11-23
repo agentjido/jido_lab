@@ -1,4 +1,4 @@
-defmodule JidoLabWeb.Telemetry do
+defmodule Jido.Lab.Web.Telemetry do
   use Supervisor
   import Telemetry.Metrics
 
@@ -64,7 +64,7 @@ defmodule JidoLabWeb.Telemetry do
     [
       # A module, function and arguments to be invoked periodically.
       # This function must call :telemetry.execute/3 and a metric must be added above.
-      # {JidoLabWeb, :count_users, []}
+      # {Jido.Lab.Web, :count_users, []}
     ]
   end
 end

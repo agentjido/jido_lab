@@ -1,0 +1,368 @@
+# Jido sharp-edge backlog
+
+Record problems found while building or verifying Lab examples. Keep this
+file for maintainer review. The Lab proof can use another supported public
+path if it still tests the promised behavior.
+
+Search by package, API, and symptom before adding an item. Give each distinct
+problem a stable ID. Record the first example that exposed it and append
+other affected examples to the same item. Use synthetic inputs and remove
+credentials and private data from evidence.
+
+## Open items
+
+### LAB-EDGE-001 · Realm action file results differ from host file results
+
+- **Package and revision** — `jido_realm` at
+  `1650ae2e966f493d815eb23dcce0e4e2dc77247b`.
+- **Found in** — Integration 01, `telegram-file-intake`.
+- **Reproduction** — Bind a Local file Realm to a Jido agent. In an action,
+  call `Jido.Realm.file/5` with `:create`, then `Jido.Realm.file/4` with
+  `:read`. Compare the successful result shapes with the `Jido.Realm.Host`
+  write and read calls used by the existing file examples.
+- **Expected by the caller** — The create returns `:ok` and the read
+  returns `{:ok, bytes}`.
+- **Observed** — The calls through the agent API return
+  `{:ok, %{operation: :create, path: path}}` and
+  `{:ok, %{operation: :read, path: path, content: bytes}}`. The initial
+  proof passed the create result as an import record and hashed the read
+  result as bytes. Both paths failed.
+- **Impact and status** — API usability. Review whether the public
+  `file/5` documentation should show the successful shapes and link to
+  the Host API. The proof passed after it matched the existing contract.
+  [Realm API](../../../jido_workspace/jido_realm/lib/jido_realm.ex#L230)
+  · [Result construction](../../../jido_workspace/jido_realm/lib/jido_realm/files.ex#L118)
+  · [Lab test](../../lib/jido_lab/scenarios/chat/telegram_file_intake/telegram_file_intake_test.exs)
+
+### LAB-EDGE-002 · A route can apply reply fields to state after external writes
+
+- **Package and revision** — `jido` at
+  `e2c424df5f811f6ab34f50678e27b3e4f25ea936`.
+- **Found in** — Integration 01, `telegram-file-intake`, and Integration 18,
+  [reviewed Docs revision](../../lib/jido_lab/scenarios/connect/connect_review_write/README.md).
+  R063 also reached the full-state requirement with a partial queue update.
+- **Reproduction** — Use an executable route with empty agent state.
+  Return a reply-shaped map from the action after an observable write.
+  Leave the route's state mapping at its default.
+- **Expected by the caller** — The route returns the reply data and
+  preserves the empty agent state.
+- **Observed** — The default mapping uses the entire output as state.
+  The turn failed with `:invalid_state` after the fixture had a file,
+  a completed import, and a sent receipt. The Docs draft stage had the
+  same failure with `:incomplete_state`. Its partial output omitted a
+  required field after the draft and diff writes. In R063 on Jido
+  `b9dd510ab80441d69d712f45911a53413933d601`, an explicit
+  `state(from: output())` with only `pending` failed this way. The error
+  named the three missing queue fields. The proof passed with complete
+  state and a separate reply mapping.
+- **Impact and status** — Documented default with a late failure for an
+  agent that performs external writes. The proof passed with
+  `state(:unchanged)`, an explicit `reply`, and a signal source. The Docs
+  stage passed after the action returned complete state. Review
+  whether the route examples should show the full reply pattern and
+  where state validation occurs.
+  [Route contract](../../../jido_core/jido/lib/jido/agent.ex#L98)
+  · [Lab route](../../lib/jido_lab/scenarios/chat/telegram_file_intake/agent.ex)
+
+### LAB-EDGE-003 · An agent snapshot can contain an address the runtime cannot resolve
+
+- **Package and revision** — `jido` at
+  `e2c424df5f811f6ab34f50678e27b3e4f25ea936`.
+- **Found in** — Integration 02, `ticket-sorter`.
+- **Reproduction** — Start a named Jido instance with no `:namespace` and
+  start an agent on it. Pass `Jido.AgentServer.snapshot(agent).agent_address`
+  to `Jido.resolve_agent(instance, address)` on that instance.
+- **Expected by the caller** — Resolve the agent whose address came from
+  the snapshot on the same instance.
+- **Observed** — The snapshot has an address in `jido.local`. The resolver
+  returns `Jido instance does not have a stable namespace`. The first
+  ticket correction failed at resolution.
+- **Impact and status** — Address-based UI actions need a stable namespace
+  even for an agent with in-memory state. The Lab proof uses the documented
+  `:namespace` option. Review whether the snapshot contract should explain
+  when the default address cannot be resolved.
+  [Snapshot address construction](../../../jido_core/jido/lib/jido/agent_server/worker.ex#L791)
+  · [Address resolver](../../../jido_core/jido/lib/jido.ex#L423)
+  · [Lab proof](../../lib/jido_lab/scenarios/agents/ticket_sorter/scenario_test.exs)
+
+### LAB-EDGE-004 · Sparse provider apps conflict with pinned Connect core
+
+- **Package and revision** — `jido_connect`, `jido_connect_github`,
+  `jido_connect_google`, `jido_connect_gmail`, `jido_connect_zendesk`,
+  and `jido_connect_google_calendar` at
+  `c8be6972a86cdaee66194b83a11f5e31689abc40`.
+- **Found in** — Integrations 03 (GitHub issue digest), 10 (Gmail
+  attachment index), 13 (Support queue monitor), and 16 (Calendar
+  scheduling bot).
+- **Reproduction** — In a standalone Mix app, declare both packages as Git
+  dependencies at this ref. Use `sparse: "apps/jido_connect"` and
+  `sparse: "apps/jido_connect_github"`, respectively. Run `mix deps.get`.
+  To reproduce with Gmail, replace the GitHub dependency with both
+  `jido_connect_google` and `jido_connect_gmail` in their sparse app folders.
+  For Zendesk, replace the GitHub dependency with `jido_connect_zendesk`.
+  For Calendar, use `jido_connect_google` and `jido_connect_google_calendar`.
+- **Expected by the caller** — Mix resolves both packages from the same ref
+  so the app can run the GitHub provider through the Connect v3 line.
+- **Observed** — Mix reports that `jido_connect` has diverged. The GitHub
+  app declares its dependency on core as `in_umbrella: true`, which Mix
+  resolves to a sibling path. The standalone app declares a sparse Git
+  dependency for the same core package. For Gmail, Mix reports divergence
+  on both the Connect core and the shared Google package. `mix hex.info`
+  returned no package for `jido_connect_github`, `jido_connect_gmail`,
+  or `jido_connect_zendesk`. Zendesk has the same divergence on core.
+  Calendar has the same divergence on core and the common Google package.
+- **Impact and status** — The sparse Git installation fails. The Connect
+  README documents a host setup with path dependencies into one umbrella
+  checkout. In a temporary host app, that setup compiled all eight required
+  provider apps at the original pin and at the workspace revision
+  `f10cf3053466013f267f424a1a5dff36b6c18a74`, with the existing workspace
+  changes. The Lab uses this setup for the GitHub proof. It does not
+  resolve the sparse Git installation failure.
+  [Provider Mix project](../../../jido_connect/jido_connect/apps/jido_connect_github/mix.exs)
+  · [Connect host setup](../../../jido_connect/jido_connect/README.md#use-a-connector-in-a-host-application)
+  · [Lab dependencies](../../mix.exs)
+
+### LAB-EDGE-005 · Harness can log successful cancellation as a transport error
+
+- **Package and revision** — `jido_harness` at
+  `d4414bb4cd622b071cb9c8763f2e5ecb2d51f461`.
+- **Found in** — Integration 04, `coding-cli-task-runner`.
+- **Reproduction** — Run `mix test lib/jido_lab/scenarios/harness/coding_cli_task_runner`.
+  The fixture sends progress and waits. The host calls `Jido.Harness.Run.cancel/1`.
+- **Expected by the caller** — The run ends in a cancelled state without
+  an error report for the requested process stop.
+- **Observed** — The run has one `:run_cancelled` event and the provider
+  process exits with status zero. The logs can still report
+  `ACP transport error` and GenServer termination with
+  `{:process_stopped, :cancelled}`.
+- **Impact and status** — The cancellation proof passes. Error logs can
+  make an operator treat a normal cancellation as an incident. The cause
+  is unconfirmed.
+  [Lab cancellation test](../../lib/jido_lab/scenarios/harness/coding_cli_task_runner/scenario_test.exs)
+
+### LAB-EDGE-006 · Standalone Discord adapter conflicts with bundled Discord
+
+- **Package and revision** — `jido_chat` at
+  `6134155b9ebc91217550eda2ccbd101d178ee7d2` with local Chat Action
+  removal changes, and standalone
+  `jido_chat_discord` at `dad8f63dd93fc5e702f78c2e06796928487361ef`.
+- **Found in** — Rank 9, `eve-discord-agent-template`.
+- **Reproduction** — Add the standalone Discord checkout as a path
+  dependency to the Lab alongside the current Chat checkout. Run
+  `mix deps.get` and `mix deps.compile jido_chat_discord`.
+- **Expected by the caller** — The workspace's V3 Discord checkout
+  can load with the current workspace Chat checkout.
+- **Observed** — Mix reports duplicate `Jido.Chat.Discord` modules.
+  It then fails because the standalone actions use `Jido.ChatAction`,
+  which does not exist in this Chat checkout.
+- **Impact and status** — The current Chat checkout already bundles the
+  Discord adapter and transport. The Lab uses them without the standalone
+  dependency. The standalone checkout's status and migration path can
+  use maintainer review.
+  [Bundled adapter](../../../jido_chat/jido_chat/lib/jido_chat/providers/discord/adapter.ex)
+  · [Standalone Action](../../../jido_chat/jido_chat_discord/lib/jido_chat_discord/actions/respond_interaction.ex)
+
+### LAB-EDGE-007 · Gmail message metadata omits the attachment reference
+
+- **Package and revision** — `jido_connect_gmail` in the Connect checkout at
+  `f10cf3053466013f267f424a1a5dff36b6c18a74`.
+- **Found in** — Integration 10, [Gmail attachment index](../../lib/jido_lab/scenarios/connect/gmail_attachment_index/README.md).
+- **Reproduction** — Pass a Gmail MIME part with a filename and a
+  `body.attachmentId` to `Jido.Connect.Gmail.Normalizer.message/1`.
+- **Expected by the caller** — The message metadata contains the reference
+  required by `google.gmail.message.attachment.get`. The caller can request
+  the bytes through that separate action.
+- **Observed** — The returned part contains its part ID, name, MIME type,
+  and size. It omits the attachment ID, which is a separate value.
+- **Impact and status** — The Lab can fetch and replay known references.
+  A host has to supply those references to the importer.
+  [MIME summarizer](../../../jido_connect/jido_connect/apps/jido_connect_gmail/lib/jido_connect/gmail/normalizer.ex#L124)
+  · [Attachment action](../../../jido_connect/jido_connect/apps/jido_connect_gmail/lib/jido_connect/gmail/actions/read.ex#L280)
+
+### LAB-EDGE-008 · The Mem0 adapter depends on Memory built for Jido V2
+
+- **Package and revision** — `jido_memory_mem0` at
+  `9f67595dff778d58d64802b2e8bb84c1eb4eeee1` and `jido_memory` at
+  `09e2ddbf0a35ec54349b5c5d4f36ca369ceaa7d7`.
+- **Found in** — Rank 27, [Eve Mem0](../../lib/jido_lab/scenarios/eve_templates/eve_mem0_template/README.md).
+- **Reproduction** — In an isolated Mix project, add path dependencies
+  to the current Jido Core checkout and the workspace Mem0 checkout.
+  Run `mix deps.get`. The Mem0 app loads Memory as a sibling app.
+- **Expected by the caller** — A Jido V3 agent can use the Mem0 shim
+  through the Memory provider API for an offline proof.
+- **Observed** — Mix reports divergent Core dependencies. Memory
+  declares `jido ~> 2.4` and `zoi ~> 0.18.11`. The current Core,
+  Connect, and Realm checkouts require `zoi ~> 0.19.0`.
+- **Impact and status** — The declared dependencies have no compatible
+  resolution with the Lab. The Mem0 scenario remains planned.
+  [Mem0 dependency](../../../jido_memory/jido_memory_mem0/mix.exs)
+  · [Memory dependencies](../../../jido_memory/jido_memory/mix.exs#L64)
+
+### LAB-EDGE-009 · Google Docs batch validation and transport use different operation names
+
+- **Package and revision** — `jido_connect_google_docs` at
+  `f10cf3053466013f267f424a1a5dff36b6c18a74`.
+- **Found in** — Rank 25, Markdown to Docs. The reviewed Docs revision
+  and customer onboarding proofs use a fixture client at this boundary.
+- **Reproduction** — Run the batch-update handler with its default client.
+  Set `google_req_options` from the `jido_connect_google` application
+  to a local Req plug and decode the request body. Send a request with
+  `%{"insert_text" => %{"location" => %{"index" => 1}, "text" => "draft"}}`.
+  Repeat with `"insertText"` as the operation key.
+- **Expected** — An operation that passes validation produces a request
+  with the operation name in the Google Docs REST schema.
+- **Observed** — `"insert_text"` passes validation and reaches the plug
+  as `"insert_text"`. `"insertText"` returns
+  `:unsupported_batch_update_operation` before the request reaches the plug.
+  The request was captured locally. Google received no calls.
+- **Impact and status** — The public batch action cannot send a supported
+  insert operation with the expected REST key through its default client.
+  Rank 25 is blocked on the Docs write boundary.
+  [Operation validator](../../../jido_connect/jido_connect/apps/jido_connect_google_docs/lib/jido_connect/google/docs/batch_update_request.ex)
+  · [Request encoder](../../../jido_connect/jido_connect/apps/jido_connect_google_docs/lib/jido_connect/google/docs/client/documents.ex#L29)
+  · [Google Docs REST request schema](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/request)
+
+### LAB-EDGE-010 · Jido Browser requires Jido V2
+
+- **Package and revision** — `jido_browser` at
+  `a797c0c4e938fb0c87172fb2ab2f0fb4080f6944`.
+- **Found in** — Original ranks 34 and 35, browser form filling and
+  screenshot QA.
+- **Reproduction** — Add path dependencies for the workspace Jido Core
+  and Jido Browser checkouts to a new Mix project. Run `mix deps.get`.
+- **Expected** — A Jido V3 Lab agent can use Browser to interact with a
+  local form and capture a screenshot.
+- **Observed** — Mix reports divergent Jido dependencies because Browser
+  requires `jido ~> 2.4`. Browser also declares `zoi ~> 0.18.11`.
+  The Lab resolves Zoi 0.19.
+- **Impact and status** — The original proof used Playwright Chromium.
+  Both ranks and their source are now archived. Jido Browser remains
+  incompatible with this Lab.
+  [Browser dependencies](../../../jido_adapters/jido_browser/mix.exs#L57)
+
+### LAB-EDGE-011 · A Realm binding accepts a file operation name as a grant
+
+- **Package and revision** — `jido_realm` at
+  `1650ae2e966f493d815eb23dcce0e4e2dc77247b`.
+- **Found in** — Rank 34, [Browser form and screenshot QA](../../lib/jido_lab/scenarios/agents/browser_form_and_visual_qa/README.md).
+- **Reproduction** — Start a Jido agent with a file Realm binding and
+  `grants: [:read, :create]`. Call `Realm.file/5` with `:create`
+  from an action after recording a successful form POST.
+- **Expected by the caller** — Reject an unknown grant when the host
+  creates the binding, or identify the required grant when the action
+  fails.
+- **Observed** — The binding starts. The action returns
+  `:permission_denied` after the POST. The action uses `:create`, but the
+  grant for that operation is `:write`.
+- **Impact and status** — A host can supply a grant that fails only when
+  the agent uses it. The Lab passes with the documented `:read` and
+  `:write` grants.
+  [Binding setup](../../../jido_workspace/jido_realm/lib/jido_realm/plugin.ex#L185)
+  · [File operation grants](../../../jido_workspace/jido_realm/lib/jido_realm/files.ex#L8)
+
+### LAB-EDGE-012 · Agent declaration corrections can require a server restart
+
+- **Package and revision** — `jido` 3.0.0-beta.3 at
+  `e2c424df5f811f6ab34f50678e27b3e4f25ea936`, with Phoenix 1.8.16.
+- **Found in** — Rank 44, [Scheduled news radar](../../lib/jido_lab/scenarios/eve_templates/slack_company_brain_template/news_radar.ex).
+  Also affects ranks 46 and 50, [Slack preference memory](../../lib/jido_lab/scenarios/eve_templates/eve_memory_agent_template/memory_agent.ex).
+- **Reproduction** — With the Lab dev server running, add an inline route
+  Action that projects `state(from: output(:state))` while the Action has
+  its default output schema. Load the workbench to trigger the expected
+  compile error. Add the explicit object `output_schema:` with the
+  `:state` and `:reply` fields. Keep the same module and route names.
+  Reload the page.
+- **Expected** — The next reload compiles the corrected action and uses
+  its declared schema to check both projections.
+- **Observed** — Phoenix reports that it redefined the generated inline
+  Action module. Jido still reports `:unsupported_output_path` for
+  `:state`. The corrected file compiles in a new Mix process.
+- **Second case** — Load a route with a reply declaration before adding
+  `signal_source/1`. Add the source and run the focused tests in a new
+  Mix process. Those tests pass. In the existing Phoenix process, the
+  reload still reports `:reply_source_required`. Starting the Lab server
+  again restores the preference memory workbench and its three checks.
+- **Impact and status** — The workbench returns an error until the Lab
+  server restarts. After the restart, both guided runs and their
+  workbench ExUnit checks pass. The reason the reloader still reports
+  the validation error remains unconfirmed.
+  [Inline Action compiler](../../../jido_core/jido/lib/jido/action/inline/compiler.ex)
+  · [Route schema check](../../../jido_core/jido/lib/jido/agent/route.ex)
+
+### LAB-EDGE-013 · The V3 migration guide omits the new location for tool context
+
+- **Package and revision** — `jido` at
+  `b9dd510ab80441d69d712f45911a53413933d601`.
+- **Found in** — Rank 53, [Python task service](../../lib/jido_lab/scenarios/eve_templates/eve_agent_python_template/README.md).
+- **Reproduction** — Take an AI request that supplied
+  `tool_context: %{account: "lab"}` in the V2 call options. Pass the
+  same key in `TaskAgent.request_signal!(%{input: "Create a task", tool_context: %{account: "lab"}})`
+  and submit the signal with `Jido.AgentServer.call/3`.
+- **Expected by the caller** — The migration table shows how a host
+  supplies request-scoped data to a tool after the move to signals.
+- **Observed** — The request helper builds the signal. The turn then
+  fails at Flow input validation with `unrecognized key: tool_context`.
+  The migration table maps the request call and reply but omits the
+  tool-context option.
+- **Impact and status** — A caller can migrate the request call and
+  lose the documented way to pass host data to tools. The Lab passes
+  the service address and request key in the host's
+  `Jido.AgentServer.call/3` context. The Action receives those values.
+  Review whether the migration guide should show this mapping.
+  [V2 tool context](../../../jido_core/jido_ai/lib/jido_ai/agent.ex#L126)
+  · [V3 migration table](../../../jido_core/jido/guides/reference/v2-to-v3-migration.md#L464)
+  · [V3 tool execution](../../../jido_core/jido/lib/jido/ai/reasoning/react/actions/execute_tool.ex#L38)
+
+### LAB-EDGE-014 · The Notion page handler drops the OAuth access token
+
+- **Package and revision** — `jido_connect_notion` in
+  `jido_connect` at `f10cf3053466013f267f424a1a5dff36b6c18a74`.
+- **Found in** — Rank 56, [release notes from approved sources](../../lib/jido_lab/scenarios/eve_templates/eve_content_agent_template/README.md).
+- **Reproduction** — Call `Jido.Connect.invoke/4` with
+  `Jido.Connect.Notion`, action `notion.page.get`, and a synthetic
+  page ID. Supply an `:oauth2` connection and a lease with
+  `:access_token` and an injected `:notion_client`. Have the client
+  report if the token argument is `nil`. Repeat with an
+  `:internal_token` connection and an `:api_key` lease.
+- **Expected** — Both declared profiles pass their credential to the
+  client.
+- **Observed** — The internal-token call passes its test token. The
+  OAuth call reaches the same client with `nil`. The profile declares
+  `:access_token`, but the page handler reads `:api_key`. The probe
+  made zero network calls.
+- **Impact and status** — This blocks the user OAuth path for page reads.
+  The internal-token profile passed the same call. The package code
+  did not change.
+  [OAuth profile](../../../jido_connect/jido_connect/apps/jido_connect_notion/lib/jido_connect/notion.ex#L94)
+  · [Page handler](../../../jido_connect/jido_connect/apps/jido_connect_notion/lib/jido_connect/notion/handlers/actions/get_page.ex#L6)
+
+### LAB-EDGE-015 · The MCP bridge guide names the previous ArborMCP version
+
+- **Package and revision** — `jido_connect` at
+  `f10cf3053466013f267f424a1a5dff36b6c18a74` on `release/3.0`.
+- **Found in** — Rank 59, [MCP task recovery](../../lib/jido_lab/scenarios/core/mcp_task_recovery/README.md).
+- **Reproduction** — Compare the ArborMCP version in the first paragraph
+  of the MCP Client Bridge guide with the exact requirement in the core
+  package's `mix.exs` and the Lab lock.
+- **Expected** — The guide and dependency requirement identify the
+  same version.
+- **Observed** — The guide names `2.0.0-rc.6`. The Connect package
+  requires `2.0.0-rc.7`, which the Lab lock also resolves.
+- **Impact and status** — The guide can lead a reader to use a different
+  release when reproducing a bridge behavior. The recovery proof
+  passed with the locked version. This is a documentation issue.
+  [Bridge guide](../../../jido_connect/jido_connect/apps/jido_connect/guides/mcp_bridge.md#L3)
+  · [Dependency declaration](../../../jido_connect/jido_connect/apps/jido_connect/mix.exs#L47)
+
+## Add an item
+
+Use the next `LAB-EDGE-NNN` ID. Include:
+
+- **Package and revision** — Include the lock version or local Git revision.
+- **Found in** — Link the backlog item, scenario, or failing test.
+- **Reproduction** — Give the smallest command or fixture input that shows
+  the behavior. Link existing evidence when available.
+- **Expected and observed** — State the contract and the result separately.
+  Mark an unverified cause as unconfirmed.
+- **Impact and status** — State what the issue blocks or which supported path
+  let the proof proceed. Leave the package fix for maintainer review.

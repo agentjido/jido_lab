@@ -1,5 +1,5 @@
-defmodule JidoLabWeb.MigratedSpikesLiveTest do
-  use JidoLabWeb.ConnCase, async: true
+defmodule Jido.Lab.Web.MigratedSpikesLiveTest do
+  use Jido.Lab.Web.ConnCase, async: true
 
   import Phoenix.LiveViewTest
 
@@ -40,7 +40,7 @@ defmodule JidoLabWeb.MigratedSpikesLiveTest do
           view |> element("button", "Run next step") |> render_click()
         end
 
-        assert has_element?(view, "#wb-run-status.badge-success", "Passed")
+        assert has_element?(view, "#wb-run-status.badge-success", "Completed")
 
         assert Enum.any?(0..(unquote(steps) - 1), fn index ->
                  view

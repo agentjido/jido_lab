@@ -1,10 +1,10 @@
-defmodule JidoLabWeb.SettingsLiveTest do
-  use JidoLabWeb.ConnCase, async: false
+defmodule Jido.Lab.Web.SettingsLiveTest do
+  use Jido.Lab.Web.ConnCase, async: false
 
   import Phoenix.LiveViewTest
 
-  alias JidoLab.Inference
-  alias JidoLab.Inference.Settings
+  alias Jido.Lab.Inference
+  alias Jido.Lab.Inference.Settings
 
   test "saves one model for the Lab and validates hosted provider IDs", %{conn: conn} do
     original = Settings.current()

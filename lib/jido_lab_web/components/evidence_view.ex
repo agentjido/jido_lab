@@ -1,7 +1,7 @@
-defmodule JidoLabWeb.EvidenceView do
+defmodule Jido.Lab.Web.EvidenceView do
   @moduledoc "Reusable inspector blocks for guided and interactive examples."
 
-  use JidoLabWeb, :html
+  use Jido.Lab.Web, :html
 
   attr :title, :string, required: true
   attr :id, :string, default: nil
@@ -23,6 +23,8 @@ defmodule JidoLabWeb.EvidenceView do
           phx-click="source"
           phx-value-file={@source.file}
           phx-value-focus={@source[:focus]}
+          aria-label={"View #{@source.file} beside the example"}
+          title={@source.file}
         >
           {if @source[:focus], do: "View source", else: "Open file"}
         </button>

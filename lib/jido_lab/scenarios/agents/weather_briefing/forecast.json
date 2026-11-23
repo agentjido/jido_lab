@@ -1,0 +1,9 @@
+{
+  "place": "North Ridge",
+  "units": {"temperature": "°C", "wind": "km/h"},
+  "hours": [
+    {"time": "2026-11-22T07:00:00-06:00", "temperature": -5, "wind": 16, "code": 71},
+    {"time": "2026-11-22T12:00:00-06:00", "temperature": 0, "wind": 0, "code": 0},
+    {"time": "2026-11-22T17:00:00-06:00", "temperature": 10, "wind": 32, "code": 61}
+  ]
+}

@@ -1,0 +1,5 @@
+[
+  {"section": "P-1", "topic": "retention", "answer": "Keep support records for 30 days."},
+  {"section": "P-2", "topic": "review", "answer": "Review access every 90 days."},
+  {"section": "P-3", "topic": "encryption", "answer": "Encrypt archived support records."}
+]

@@ -1,0 +1,54 @@
+<section class="wb-verify" aria-labelledby="wb-verify-title">
+  <div class="wb-pane-heading">
+    <h2 id="wb-verify-title">ExUnit tests</h2>
+  </div>
+  <div class="wb-verify-content">
+    <p :if={@note} class="wb-muted">{@note}</p>
+    <div class="wb-test-actions">
+      <button
+        id="verify-example"
+        type="button"
+        class="btn btn-primary btn-sm"
+        phx-click="verify-example"
+        disabled={not is_nil(@verifying)}
+      >
+        Run tests
+      </button>
+      <div id="verification-status" role="status" tabindex="-1">
+        <%= cond do %>
+          <% @verifying == @id -> %>
+            <p id="verification-running">Running ExUnit tests…</p>
+          <% @result -> %>
+            <% checks = Map.get(@result, :checks, []) %>
+            <% counts = Enum.frequencies_by(checks, & &1["status"]) %>
+            <% status =
+              %{passed: "Passed", failed: "Failed", error: "Unavailable"}[@result.status] %>
+            <p class="wb-test-summary">
+              <span class={["badge", badge(status)]}>{status}</span>
+              <span :if={checks != []} id="verification-counts">
+                {counts["Passed"] || 0} passed · {counts["Failed"] || 0} failed<span :if={
+                  counts["Skipped"]
+                }> · {counts["Skipped"]} skipped</span>
+              </span>
+            </p>
+          <% @verifying -> %>
+            <p>Another example is running its tests.</p>
+          <% true -> %>
+            <p class="wb-muted">Ready to run.</p>
+        <% end %>
+      </div>
+    </div>
+    <div :if={@result}>
+      <ul :if={Map.get(@result, :checks, []) != []} class="wb-test-results" role="list">
+        <li :for={check <- @result.checks}>
+          <span>{check["name"]}</span>
+          <span class={["badge badge-sm", badge(check["status"])]}>{check["status"]}</span>
+        </li>
+      </ul>
+      <details class="wb-test-output" open={@result.status == :error}>
+        <summary>Test output</summary>
+        <pre id="verification-output" role="region" aria-label="ExUnit output" tabindex="0"><code>{@result.output}</code></pre>
+      </details>
+    </div>
+  </div>
+</section>

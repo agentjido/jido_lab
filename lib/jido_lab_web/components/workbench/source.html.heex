@@ -4,11 +4,45 @@
   aria-labelledby="wb-source-title"
 >
   <div class="wb-pane-heading">
-    <h2 id="wb-source-title"><code>{@file}</code></h2>
-    <button type="button" class="btn btn-ghost btn-xs" phx-click="close-source">Close source</button>
+    <h2 id="wb-source-title" class={length(@files) > 1 && "wb-source-title-with-picker"}>
+      <code>{@file}</code>
+    </h2>
+    <form
+      :if={length(@files) > 1}
+      id="workbench-source-picker"
+      class="wb-source-picker"
+      phx-change="source"
+    >
+      <input type="hidden" name="from" value="picker" />
+      <select class="select select-sm" name="file" aria-label="Source file">
+        <option :for={{name, _} <- @files} value={name} selected={name == @file}>{name}</option>
+      </select>
+    </form>
+    <div class="wb-source-actions">
+      <button
+        type="button"
+        class="btn btn-ghost btn-xs"
+        phx-click="toggle-source-pin"
+        aria-pressed={to_string(@pinned)}
+        title="Keep this preview open beside the current view"
+      >Pin preview</button>
+      <a
+        :if={@preview.editor_url}
+        href={@preview.editor_url}
+        class="btn btn-ghost btn-xs wb-source-link"
+      >Open in VS Code</a>
+      <button type="button" class="btn btn-ghost btn-xs" phx-click="close-source">Close source</button>
+    </div>
   </div>
-  <div id="highlighted-source" class="source-code" phx-hook="SourcePreview" tabindex="0">
-    {@html}
+  <div
+    id="highlighted-source"
+    class="source-code"
+    phx-hook="SourcePreview"
+    role="region"
+    aria-label={"Source code for #{@file}"}
+    tabindex="0"
+  >
+    {@preview.html}
   </div>
   <.pane_separator
     :if={!@expanded}

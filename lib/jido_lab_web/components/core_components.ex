@@ -1,4 +1,4 @@
-defmodule JidoLabWeb.CoreComponents do
+defmodule Jido.Lab.Web.CoreComponents do
   @moduledoc """
   Provides core UI components.
 
@@ -27,7 +27,7 @@ defmodule JidoLabWeb.CoreComponents do
 
   """
   use Phoenix.Component
-  use Gettext, backend: JidoLabWeb.Gettext
+  use Gettext, backend: Jido.Lab.Web.Gettext
 
   alias Phoenix.LiveView.JS
 
@@ -490,9 +490,9 @@ defmodule JidoLabWeb.CoreComponents do
     # with our gettext backend as first argument. Translations are
     # available in the errors.po file (as we use the "errors" domain).
     if count = opts[:count] do
-      Gettext.dngettext(JidoLabWeb.Gettext, "errors", msg, msg, count, opts)
+      Gettext.dngettext(Jido.Lab.Web.Gettext, "errors", msg, msg, count, opts)
     else
-      Gettext.dgettext(JidoLabWeb.Gettext, "errors", msg, opts)
+      Gettext.dgettext(Jido.Lab.Web.Gettext, "errors", msg, opts)
     end
   end
 

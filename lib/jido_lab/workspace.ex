@@ -1,22 +1,22 @@
-defmodule JidoLab.Workspace do
+defmodule Jido.Lab.Workspace do
   @moduledoc "Shared fixture, command, and inspection helpers for Workspace scenarios."
 
-  alias Jido.Workspace
+  alias Jido.Realm.Host, as: Realm
 
   def setup(%{"input" => input}) do
-    with {:ok, workspace} <- Workspace.open(policy: :full_access) do
-      case Workspace.write(workspace, "/input.txt", input) do
+    with {:ok, workspace} <- Realm.open(policy: :full_access) do
+      case Realm.write(workspace, "/input.txt", input) do
         :ok ->
           {:ok, %{workspace: workspace, input: input}}
 
         {:error, _} = error ->
-          Workspace.close(workspace)
+          Realm.close(workspace)
           error
       end
     end
   end
 
-  def close(state), do: Workspace.close(state.workspace)
+  def close(state), do: Realm.close(state.workspace)
 
   def commands do
     [
@@ -33,6 +33,6 @@ defmodule JidoLab.Workspace do
   end
 
   def execute(workspace, command) do
-    Workspace.run(workspace, command, timeout_ms: 2_000, output_limit: 4_096)
+    Realm.run(workspace, command, timeout_ms: 2_000, output_limit: 4_096)
   end
 end

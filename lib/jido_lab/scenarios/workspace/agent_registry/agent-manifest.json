@@ -1,0 +1,11 @@
+{
+  "name": "weekly-report",
+  "version": 1,
+  "files": {
+    "/agent-instructions.txt": "f46a412aa3922fbd3bf3ab6439a0d58ac71c0c151ef13f2a6cee46088b61f7b5",
+    "/agent-guide.txt": "c56d2d534d4abbdb36282aa3abc83bb6cd86b9ce46b9a9171c48f94aa7482957"
+  },
+  "tools": [
+    "read_agent_guide"
+  ]
+}

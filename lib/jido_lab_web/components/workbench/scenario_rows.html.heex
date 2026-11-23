@@ -1,0 +1,16 @@
+<ul class="wb-journey-destinations" role="list">
+  <li :for={%{entry: entry, expected: expected} <- @scenarios}>
+    <.link patch={entry_path(entry.id, @filters)} class="wb-journey-row">
+      <span class="wb-journey-row-icon"><.journey_icon name={:scenario} /></span>
+      <span class="wb-journey-row-copy">
+        <strong>{entry.title}</strong>
+        <span>{expected}</span>
+        <span :if={entry[:packages] not in [nil, []]} class="wb-journey-packages">
+          <code :for={package <- entry.packages}>{package}</code>
+        </span>
+      </span>
+      <small :if={entry.kind != :runnable || entry[:live_view]}>{Catalog.entry_label(entry)}</small>
+      <.journey_icon name={:chevron} />
+    </.link>
+  </li>
+</ul>

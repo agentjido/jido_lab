@@ -1,0 +1,34 @@
+<form
+  id="workbench-search"
+  class="wb-search"
+  phx-change="workbench-search"
+  phx-submit="workbench-search"
+>
+  <input
+    id="workbench-query"
+    class="input input-sm"
+    type="search"
+    name="q"
+    value={@filters["q"]}
+    placeholder="Find name or package"
+    aria-label="Find a scenario"
+    phx-debounce="200"
+  />
+  <select class="select select-xs" name="kind" aria-label="Scenario type">
+    <option
+      :for={
+        {value, label} <- [
+          {"", "All scenarios"},
+          {"runnable", "Runnable"},
+          {"interactive", "Interactive"},
+          {"planned", "Planned"},
+          {"reference", "Source archives"}
+        ]
+      }
+      value={value}
+      selected={value == Map.get(@filters, "kind", "")}
+    >
+      {label}
+    </option>
+  </select>
+</form>

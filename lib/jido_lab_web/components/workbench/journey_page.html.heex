@@ -1,0 +1,93 @@
+<section :if={!@journey} class="wb-journey" aria-labelledby="journey-title">
+  <h1 id="journey-title" tabindex="-1">Journey or use case unavailable</h1>
+  <.link patch={~p"/journeys?#{@filters}"} class="btn btn-sm justify-self-start">
+    Browse journeys
+  </.link>
+</section>
+
+<div :if={@journey} id="journey-page" class="wb-journey">
+  <.journey_levels
+    journey={@journey}
+    use_case={@use_case}
+    filters={@filters}
+    current={if @use_case, do: :use_case, else: :journey}
+  />
+  <header class="wb-journey-heading">
+    <h1 id="journey-title" tabindex="-1">
+      {if @use_case, do: @use_case.title, else: @journey.title}
+    </h1>
+    <p>{if @use_case, do: @use_case.description, else: @journey.description}</p>
+  </header>
+
+  <div class="wb-journey-columns">
+    <div class="wb-journey-content">
+      <section :if={!@use_case} aria-labelledby="journey-use-cases">
+        <h2 id="journey-use-cases">Use cases</h2>
+        <ul class="wb-journey-destinations">
+          <li :for={use_case <- @journey.use_cases}>
+            <.link patch={journey_path(@journey, use_case, @filters)} class="wb-journey-row">
+              <span class="wb-journey-row-icon"><.journey_icon name={:use_case} /></span>
+              <span class="wb-journey-row-copy">
+                <strong>{use_case.title}</strong>
+                <span>{use_case.description}</span>
+              </span>
+              <small>{length(use_case.scenarios)} {if length(use_case.scenarios) == 1,
+                do: "scenario",
+                else: "scenarios"}</small>
+              <.journey_icon name={:chevron} />
+            </.link>
+          </li>
+        </ul>
+      </section>
+
+      <section :if={@use_case && @use_case.workflow != []} aria-labelledby="use-case-workflow">
+        <h2 id="use-case-workflow">Agent workflow</h2>
+        <ol class="wb-journey-steps" role="list">
+          <li :for={{{step, packages}, index} <- Enum.with_index(@use_case.workflow, 1)}>
+            <span class="wb-journey-step-index" aria-hidden="true">{index}</span>
+            <div>
+              <strong>{step}</strong>
+              <div class="wb-journey-packages">
+                <code :for={package <- packages}>{package}</code>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section :if={@use_case} aria-labelledby="use-case-scenarios">
+        <h2 id="use-case-scenarios">Scenarios</h2>
+        <.scenario_rows scenarios={@use_case.scenarios} filters={@filters} />
+      </section>
+    </div>
+
+    <% packages = journey_packages(@journey, @use_case)
+    verify? = @use_case && Enum.any?(@use_case.scenarios, &(&1.entry.kind == :runnable)) %>
+    <aside
+      :if={packages != [] || verify? || (!@use_case && @journey.outcomes != [])}
+      class="wb-journey-context"
+      aria-label={if @use_case, do: "Use case details", else: "Journey details"}
+    >
+      <section :if={!@use_case && @journey.outcomes != []} aria-labelledby="journey-outcomes">
+        <h2 id="journey-outcomes">User outcomes</h2>
+        <ul class="wb-journey-outcomes">
+          <li :for={outcome <- @journey.outcomes}>{outcome}</li>
+        </ul>
+      </section>
+      <section :if={verify?} aria-labelledby="journey-verification-title">
+        <h2 id="journey-verification-title">Verification</h2>
+        <p>
+          Use <strong>Run</strong>
+          to record evidence. Use <strong>Verify</strong>
+          to run the scenario’s ExUnit tests.
+        </p>
+      </section>
+      <section :if={packages != []} aria-labelledby="journey-packages-title">
+        <h2 id="journey-packages-title">Packages</h2>
+        <div class="wb-journey-packages">
+          <code :for={package <- packages}>{package}</code>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>

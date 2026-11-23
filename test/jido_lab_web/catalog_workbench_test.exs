@@ -81,6 +81,22 @@ defmodule Jido.Lab.Web.CatalogWorkbenchTest do
     assert Enum.all?(eve, &is_binary(&1.source_url))
   end
 
+  test "the Support journey uses one agent source for all of its scenarios" do
+    {support, nil} = Catalog.all() |> Journeys.all() |> Journeys.locate("support", nil)
+    agent_path = Path.expand("lib/jido_lab/scenarios/support/agent.ex")
+
+    for use_case <- support.use_cases, %{entry: entry} <- use_case.scenarios do
+      assert String.starts_with?(entry.directory, "lib/jido_lab/scenarios/support/"), entry.id
+
+      assert %{module: Jido.Lab.SupportDesk.CustomerAgent, file: "agent.ex"} = entry.primary_agent,
+             entry.id
+
+      assert {"agent.ex", {:source, _source, ^agent_path}} =
+               List.keyfind(entry.files, "agent.ex", 0),
+             entry.id
+    end
+  end
+
   test "each scenario folder contributes one guide, source list, and test suite" do
     entries = Enum.reject(Catalog.all(), &(&1.kind == :reference))
 

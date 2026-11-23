@@ -1,6 +1,6 @@
 defmodule Jido.Lab.EveTemplates.EveCommercePlatformTemplate do
   use Jido.Lab.Scenario,
-    sources: [{"telegram_fixture.ex", "../../chat/telegram_faq_bot/fixture.ex"}]
+    sources: [{"telegram_fixture.ex", "../../../chat/telegram/fixture.ex"}]
 
   alias Jido.Lab.{Runtime, ScriptedReview}
   alias Jido.Lab.EveTemplates.EveCommercePlatformTemplate.{Fixture, Payment, Shop}

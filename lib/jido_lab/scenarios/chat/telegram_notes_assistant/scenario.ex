@@ -1,9 +1,9 @@
 defmodule Jido.Lab.TelegramNotesAssistant do
-  use Jido.Lab.Scenario, sources: ["../telegram_faq_bot/fixture.ex"]
+  use Jido.Lab.Scenario, sources: ["../../../chat/telegram/fixture.ex"]
 
   alias Jido.{AgentServer, Chat, Realm}
   alias Jido.Lab.{Runtime, ScriptedReview}
-  alias Jido.Lab.TelegramFaqBot.Fixture
+  alias Jido.Lab.Chat.Telegram.Fixture
   alias Jido.Lab.TelegramNotesAssistant.Agent
 
   @note "Schedule the printer service on Friday."

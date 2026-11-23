@@ -167,14 +167,15 @@ Use [`$kata-lab-agent-design`](.agents/skills/kata-lab-agent-design/SKILL.md)
 to design or refine the agents in runnable scenarios.
 
 1. Add an unnumbered folder under
-   `lib/jido_lab/scenarios/<source_group>/<example>/`. Add a `README.md`,
-   `scenario.ex`, any scenario-owned code, and at least one `*_test.exs`.
+   `lib/jido_lab/scenarios/<journey>/<example>/`. Add a `README.md`,
+   `scenario.ex`, the example inputs, and at least one `*_test.exs`.
+   Put the shared agent and its business logic in the journey folder.
 2. Use [`Jido.Lab.Scenario`](lib/jido_lab/scenario.ex) in the entry module.
    Give `definition/0` a stable ID and a summary. Add fields, packages, a
    fixture label, or a `Jido.Lab.Web` LiveView as needed.
 3. Add the ID to one use case in the [journey index](lib/jido_lab/journeys.exs).
-   Keep the source folder with its code and tests. The first README heading
-   supplies the title. The body supplies the guide, which appears on the **Run**
+   Use `primary_agent` and `sources:` to link the journey agent in **Source**.
+   The first README heading supplies the title. The body supplies the guide, which appears on the **Run**
    tab for guided scenarios.
 4. Use `setup/1`, `steps/0`, and optional commands and cleanup for the guided
    run. The workbench finds source in the folder. Use `sources:` for extra
@@ -186,8 +187,8 @@ to design or refine the agents in runnable scenarios.
    checkout and Mix must be available to the web app.
 
 ```sh
-mix test lib/jido_lab/scenarios/chat/telegram_file_intake
-mix test lib/jido_lab/scenarios/chat/telegram_file_intake --only lab_verification
+mix test lib/jido_lab/scenarios/support/telegram_case_lookup
+mix test lib/jido_lab/scenarios/support/telegram_case_lookup --only lab_verification
 ```
 
 Use `mix test` for the full suite. Add `--include stress` or `--include live`
@@ -198,7 +199,7 @@ when you intend to run tests with those tags.
 Use [`Jido.Lab.Runtime`](lib/jido_lab/runtime.ex) to start normal scenario
 agents. Use [`Jido.Lab.Inference`](lib/jido_lab/inference.ex) for the active
 model. Reuse the local Chat and Workspace helpers for compatible fixtures.
-Keep Ash domains with their examples and use ETS for repeatable local tests.
+Keep Ash domains with their journeys and use ETS for repeatable local tests.
 Turn Memory and Support Desk use dedicated Jido instances to demonstrate
 different persistence and lifecycle behavior.
 

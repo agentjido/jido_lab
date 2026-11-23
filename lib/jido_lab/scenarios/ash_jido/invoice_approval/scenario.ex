@@ -1,5 +1,5 @@
 defmodule Jido.Lab.InvoiceApproval do
-  use Jido.Lab.Scenario, sources: ["../../chat/telegram_faq_bot/fixture.ex"]
+  use Jido.Lab.Scenario, sources: ["../../../chat/telegram/fixture.ex"]
 
   alias Jido.{AgentServer, UI}
   alias Jido.Lab.{Runtime, ScriptedReview}

@@ -54,7 +54,7 @@ defmodule Jido.Lab.Web.WorkbenchLiveTest do
 
     assert has_element?(
              view,
-             ~s(.wb-source-actions a[href^="vscode://file/"][href$="/telegram_case_lookup/agent.ex:1:1"]),
+             ~s(.wb-source-actions a[href^="vscode://file/"][href$="/scenarios/support/agent.ex:1:1"]),
              "Open in VS Code"
            )
 
@@ -62,7 +62,7 @@ defmodule Jido.Lab.Web.WorkbenchLiveTest do
 
     assert has_element?(
              view,
-             ~s(.wb-source-actions a[href$="/telegram_faq_bot/fixture.ex:1:1"])
+             ~s(.wb-source-actions a[href$="/chat/telegram/fixture.ex:1:1"])
            )
 
     view |> element("button[phx-value-tab=verify]", "Test") |> render_click()

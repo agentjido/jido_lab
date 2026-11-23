@@ -179,8 +179,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Ticket sorter
 
 - **Items** — I02 and R001.
-- **Scenario** — [ticket-sorter](../../lib/jido_lab/scenarios/agents/ticket_sorter/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/agents/ticket_sorter lib/jido_lab/scenarios/workspace/local_decision_log lib/jido_lab/scenarios/harness/coding_cli_task_runner test/jido_lab_web/catalog_workbench_test.exs` passed all 11 tests.
+- **Scenario** — [ticket-sorter](../../lib/jido_lab/scenarios/support/ticket_sorter/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/ticket_sorter lib/jido_lab/scenarios/workspace/local_decision_log lib/jido_lab/scenarios/harness/coding_cli_task_runner test/jido_lab_web/catalog_workbench_test.exs` passed all 11 tests.
 - **Evidence** — Jido UI renders six expected labels from agent state. A
   routed correction advances the committed revision and changes only ticket
   6. An interaction for the previous revision fails.
@@ -233,8 +233,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Telegram FAQ bot
 
 - **Item** — I07.
-- **Scenario** — [telegram-faq-bot](../../lib/jido_lab/scenarios/chat/telegram_faq_bot/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/chat/telegram_faq_bot`
+- **Scenario** — [telegram-faq-bot](../../lib/jido_lab/scenarios/support/telegram_faq_bot/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/telegram_faq_bot`
   passed both tests. The subsequent full Lab suite passed all 75 tests.
 - **Evidence** — The Telegram adapter and Chat plugin route an addressed
   question, send one reply to its source message, and return a completion
@@ -248,8 +248,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Telegram case lookup
 
 - **Item** — I08.
-- **Scenario** — [telegram-case-lookup](../../lib/jido_lab/scenarios/chat/telegram_case_lookup/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/chat/telegram_case_lookup lib/jido_lab/scenarios/chat/telegram_notes_assistant test/jido_lab_web/catalog_workbench_test.exs` passed all 10 tests.
+- **Scenario** — [telegram-case-lookup](../../lib/jido_lab/scenarios/support/telegram_case_lookup/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/telegram_case_lookup lib/jido_lab/scenarios/chat/telegram_notes_assistant test/jido_lab_web/catalog_workbench_test.exs` passed all 10 tests.
 - **Evidence** — A generated AshJido read Action applies the mapped sender
   as the Ash actor. Only the owner gets the subject and status. The other
   sender gets a generic reply in a separate chat.
@@ -432,8 +432,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Duplicate issue finder
 
 - **Item** — R005.
-- **Scenario** — [duplicate-issue-finder](../../lib/jido_lab/scenarios/agents/duplicate_issue_finder/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/agents/duplicate_issue_finder`
+- **Scenario** — [duplicate-issue-finder](../../lib/jido_lab/scenarios/support/duplicate_issue_finder/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/duplicate_issue_finder`
   passed both tests.
 - **Evidence** — The first five results contain both known duplicates
   for each of the two queries. An unrelated query returns no results.
@@ -629,8 +629,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Support queue monitor
 
 - **Item** — I13.
-- **Scenario** — [support-queue-monitor](../../lib/jido_lab/scenarios/connect/support_queue_monitor/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/connect/support_queue_monitor test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [support-queue-monitor](../../lib/jido_lab/scenarios/support/support_queue_monitor/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/support_queue_monitor test/jido_lab_web/catalog_workbench_test.exs`
   passed all seven tests.
 - **Evidence** — A Zendesk fixture response gives two open tickets and
   one pending ticket. After a provider error, the same UI surface retains
@@ -676,7 +676,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 
 - **Item** — R022.
 - **Scenario** — [email-triage](../../lib/jido_lab/scenarios/connect/email_triage/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/connect/ash_case_issue lib/jido_lab/scenarios/connect/email_triage test/jido_lab_web/catalog_workbench_test.exs`
+- **Check** — `mix test lib/jido_lab/scenarios/support/ash_case_issue lib/jido_lab/scenarios/connect/email_triage test/jido_lab_web/catalog_workbench_test.exs`
   passed all nine tests.
 - **Evidence** — Gmail metadata reads supply four fixture subjects.
   The connector writes one label per message. The grader flags the
@@ -691,8 +691,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Ash case issue
 
 - **Item** — I17.
-- **Scenario** — [ash-case-issue](../../lib/jido_lab/scenarios/connect/ash_case_issue/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/connect/ash_case_issue lib/jido_lab/scenarios/connect/email_triage test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [ash-case-issue](../../lib/jido_lab/scenarios/support/ash_case_issue/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/ash_case_issue lib/jido_lab/scenarios/connect/email_triage test/jido_lab_web/catalog_workbench_test.exs`
   passed all nine tests.
 - **Evidence** — An open case emits no qualifying notification. AshJido
   publishes one signal on escalation. The worker opens one fixture
@@ -1261,8 +1261,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Interrupted phone handoff
 
 - **Items** — R064.
-- **Scenario** — [phone-handoff](../../lib/jido_lab/scenarios/chat/phone_handoff/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/chat/phone_handoff`
+- **Scenario** — [phone-handoff](../../lib/jido_lab/scenarios/support/phone_handoff/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/phone_handoff`
   passed three tests. The workbench displayed the interrupted transcript,
   the handoff, the guide, the call source, and three passing tests.
 - **Evidence** — A Conversation Relay JSON fixture interrupts a greeting

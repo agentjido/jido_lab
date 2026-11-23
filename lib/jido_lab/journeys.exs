@@ -1,4 +1,4 @@
-# Assign every Lab entry ID to one use case. Source files stay with their scenarios.
+# Assign every Lab entry ID to one use case. Journey modules can supply shared source files.
 [
   {"support", "Support operations",
    "Answer support questions, triage the queue, and send selected cases to engineering.",
@@ -25,7 +25,9 @@
       "A worker opens an issue from an eligible support case and saves the link on the case.",
       [
         {"ash-case-issue",
-         "One fixture issue is created and linked to the case. Replay reuses the saved link."}
+         "One fixture issue is created and linked to the case. Replay reuses the saved link."},
+        {"support-lookup-to-escalation",
+         "Look up a case in Telegram and link a GitHub issue to the same case."}
       ],
       [
         {"Publish the case escalation.", ["ash_jido"]},

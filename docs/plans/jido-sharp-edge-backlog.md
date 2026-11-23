@@ -83,7 +83,7 @@ credentials and private data from evidence.
   when the default address cannot be resolved.
   [Snapshot address construction](../../../jido_core/jido/lib/jido/agent_server/worker.ex#L791)
   · [Address resolver](../../../jido_core/jido/lib/jido.ex#L423)
-  · [Lab proof](../../lib/jido_lab/scenarios/agents/ticket_sorter/scenario_test.exs)
+  · [Lab proof](../../lib/jido_lab/scenarios/support/ticket_sorter/scenario_test.exs)
 
 ### LAB-EDGE-004 · Sparse provider apps conflict with pinned Connect core
 

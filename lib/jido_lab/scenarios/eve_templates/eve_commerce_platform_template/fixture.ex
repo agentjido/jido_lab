@@ -1,6 +1,6 @@
 defmodule Jido.Lab.EveTemplates.EveCommercePlatformTemplate.Fixture do
   alias Jido.{AgentServer, Chat}
-  alias Jido.Lab.TelegramFaqBot.Fixture, as: Telegram
+  alias Jido.Lab.Chat.Telegram.Fixture, as: Telegram
 
   def with_line(run) do
     key = Jido.Id.uuid7()

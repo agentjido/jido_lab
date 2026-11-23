@@ -2,7 +2,7 @@ defmodule Jido.Lab.InvoiceApproval.LinkedApproval do
   alias Jido.{AgentServer, Chat}
   alias Jido.Lab.{Runtime, ScriptedReview}
   alias Jido.Lab.InvoiceApproval.{Agent, Invoice, Review}
-  alias Jido.Lab.TelegramFaqBot.Fixture
+  alias Jido.Lab.Chat.Telegram.Fixture
   alias Jido.UI.Interaction
 
   def exercise do

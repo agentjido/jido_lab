@@ -16,7 +16,8 @@ code under `lib/jido_lab/` and shared Phoenix code under `lib/jido_lab_web/`.
 
 Use one code folder and one primary agent implementation per journey. Keep
 the journey agent, its routes, domain records, and workflow code in that
-folder. Each scenario defines the signals it sends and the outcomes it
+folder. Give each scenario its own folder under the journey’s `examples/`.
+Each scenario defines the signals it sends and the outcomes it
 checks. Use cases group scenarios in the journey index.
 
 Give each run its own agent instance and test data. Move existing examples

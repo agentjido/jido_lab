@@ -41,7 +41,7 @@ defmodule Jido.Lab.Scenario do
     primary = __CALLER__.file
     directory = Path.dirname(primary)
     relative = Path.relative_to(directory, @project_root)
-    ["lib", "jido_lab", "scenarios", _source_group, _example | _] = Path.split(relative)
+    ["lib", "jido_lab", "scenarios", _journey, "examples", _example] = Path.split(relative)
     true = Path.basename(primary) == "scenario.ex"
 
     readme = Path.join(directory, "README.md")

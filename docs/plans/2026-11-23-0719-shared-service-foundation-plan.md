@@ -94,7 +94,7 @@ Product Contract unchanged. It records the request for a small foundation and se
 
 - `Jido.Lab.Inference.Settings` validates and saves the active inference mode and model. It has its own supervised process and settings file. [Inference settings](../../lib/jido_lab/inference/settings.ex)
 - ExUnit excludes `:live` and `:stress` by default. Workbench verification launches a separate Mix process for the selected scenario with `--only lab_verification`. [Test configuration](../../test/test_helper.exs) · [Verification runner](../../lib/jido_lab/verification.ex)
-- The FAQ bot, case lookup, notes, invoice approval, and the Eve commerce template import the shared Telegram fixture. The fixture registers a run-specific observer, builds updates, and captures replies by delivery ID. Case lookup already uses `SignalStep` to check the actual exchange. [Fixture](../../lib/jido_lab/chat/telegram/fixture.ex) · [Case lookup](../../lib/jido_lab/scenarios/support/telegram_case_lookup/scenario.ex) · [Notes assistant](../../lib/jido_lab/scenarios/chat/telegram_notes_assistant/scenario.ex) · [Invoice approval](../../lib/jido_lab/scenarios/ash_jido/invoice_approval/linked_approval.ex) · [Eve commerce](../../lib/jido_lab/scenarios/eve_templates/eve_commerce_platform_template/fixture.ex)
+- The FAQ bot, case lookup, notes, invoice approval, and the Eve commerce template import the shared Telegram fixture. The fixture registers a run-specific observer, builds updates, and captures replies by delivery ID. Case lookup already uses `SignalStep` to check the actual exchange. [Fixture](../../lib/jido_lab/chat/telegram/fixture.ex) · [Case lookup](../../lib/jido_lab/scenarios/support/examples/telegram_case_lookup/scenario.ex) · [Notes assistant](../../lib/jido_lab/scenarios/team_communication/examples/telegram_notes_assistant/scenario.ex) · [Invoice approval](../../lib/jido_lab/scenarios/review_and_approval/examples/invoice_approval/linked_approval.ex) · [Eve commerce](../../lib/jido_lab/scenarios/commerce/examples/eve_commerce_platform_template/fixture.ex)
 
 ### Target System
 
@@ -156,7 +156,7 @@ Start with U1. U2 follows it and completes integration. A future live check can 
 Run these commands from the Lab root during implementation.
 
 ```sh
-mix test lib/jido_lab/scenarios/support/telegram_faq_bot lib/jido_lab/scenarios/support/telegram_case_lookup lib/jido_lab/scenarios/chat/telegram_notes_assistant lib/jido_lab/scenarios/ash_jido/invoice_approval lib/jido_lab/scenarios/eve_templates/eve_commerce_platform_template test/jido_lab_web/workbench_live_test.exs test/jido_lab_web/catalog_workbench_test.exs
+mix test lib/jido_lab/scenarios/support/examples/telegram_faq_bot lib/jido_lab/scenarios/support/examples/telegram_case_lookup lib/jido_lab/scenarios/team_communication/examples/telegram_notes_assistant lib/jido_lab/scenarios/review_and_approval/examples/invoice_approval lib/jido_lab/scenarios/commerce/examples/eve_commerce_platform_template test/jido_lab_web/workbench_live_test.exs test/jido_lab_web/catalog_workbench_test.exs
 mix format --check-formatted
 mix test
 git diff --check
@@ -187,7 +187,7 @@ U1 and U2 are complete. Focused tests, the full default suite, and formatting pa
 ### Planning Sources
 
 - [Signal step runner](../../lib/jido_lab/signal_step.ex)
-- [Case lookup checks](../../lib/jido_lab/scenarios/support/telegram_case_lookup/scenario_test.exs)
+- [Case lookup checks](../../lib/jido_lab/scenarios/support/examples/telegram_case_lookup/scenario_test.exs)
 - [Workbench checks](../../test/jido_lab_web/workbench_live_test.exs)
 
 ## Adapter Results

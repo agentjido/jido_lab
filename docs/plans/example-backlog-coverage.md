@@ -166,8 +166,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Telegram file intake
 
 - **Items** — I01 and R065.
-- **Scenario** — [telegram-file-intake](../../lib/jido_lab/scenarios/chat/telegram_file_intake/README.md).
-- **Check** — `MIX_OS_CONCURRENCY_LOCK=0 mix test lib/jido_lab/scenarios/chat/telegram_file_intake test/jido_lab_web/catalog_workbench_test.exs` passed all 11 tests.
+- **Scenario** — [telegram-file-intake](../../lib/jido_lab/scenarios/document_work/examples/telegram_file_intake/README.md).
+- **Check** — `MIX_OS_CONCURRENCY_LOCK=0 mix test lib/jido_lab/scenarios/document_work/examples/telegram_file_intake test/jido_lab_web/catalog_workbench_test.exs` passed all 11 tests.
 - **Evidence** — A replacement agent completes the same pending record and leaves
   one file with the original bytes. Replay returns the stored receipt. Unauthorized
   senders and digest mismatches fail.
@@ -180,8 +180,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Ticket sorter
 
 - **Items** — I02 and R001.
-- **Scenario** — [ticket-sorter](../../lib/jido_lab/scenarios/support/ticket_sorter/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/support/ticket_sorter lib/jido_lab/scenarios/workspace/local_decision_log lib/jido_lab/scenarios/harness/coding_cli_task_runner test/jido_lab_web/catalog_workbench_test.exs` passed all 11 tests.
+- **Scenario** — [ticket-sorter](../../lib/jido_lab/scenarios/support/examples/ticket_sorter/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/examples/ticket_sorter lib/jido_lab/scenarios/workspace_work/examples/local_decision_log lib/jido_lab/scenarios/software_delivery/examples/coding_cli_task_runner test/jido_lab_web/catalog_workbench_test.exs` passed all 11 tests.
 - **Evidence** — Jido UI renders six expected labels from agent state. A
   routed correction advances the committed revision and changes only ticket
   6. An interaction for the previous revision fails.
@@ -193,7 +193,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Coding CLI task runner
 
 - **Item** — I04.
-- **Scenario** — [coding-cli-task-runner](../../lib/jido_lab/scenarios/harness/coding_cli_task_runner/README.md).
+- **Scenario** — [coding-cli-task-runner](../../lib/jido_lab/scenarios/software_delivery/examples/coding_cli_task_runner/README.md).
 - **Check** — The 11-test command under Ticket sorter includes this scenario
   and the catalog.
 - **Evidence** — The real Harness adapter reads events from a local ACP
@@ -207,7 +207,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Local decision log
 
 - **Items** — I06 and R003.
-- **Scenario** — [local-decision-log](../../lib/jido_lab/scenarios/workspace/local_decision_log/README.md).
+- **Scenario** — [local-decision-log](../../lib/jido_lab/scenarios/workspace_work/examples/local_decision_log/README.md).
 - **Check** — The 11-test command under Ticket sorter includes this scenario
   and the catalog.
 - **Evidence** — The same agent uses the Memory and Local Realm contracts
@@ -221,8 +221,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Durable goals coach
 
 - **Items** — I05 and R045.
-- **Scenario** — [durable-goals-coach](../../lib/jido_lab/scenarios/ash_jido/durable_goals_coach/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/ash_jido/durable_goals_coach` passed both tests.
+- **Scenario** — [durable-goals-coach](../../lib/jido_lab/scenarios/planning_and_monitoring/examples/durable_goals_coach/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/planning_and_monitoring/examples/durable_goals_coach` passed both tests.
 - **Evidence** — Jido uses Ash-backed persistence to restore a revised goal
   into a replacement agent. The first check-in uses the updated goal.
   A rejected blank update leaves the original value in the restored state.
@@ -234,8 +234,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Telegram FAQ bot
 
 - **Item** — I07.
-- **Scenario** — [telegram-faq-bot](../../lib/jido_lab/scenarios/support/telegram_faq_bot/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/support/telegram_faq_bot`
+- **Scenario** — [telegram-faq-bot](../../lib/jido_lab/scenarios/support/examples/telegram_faq_bot/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/examples/telegram_faq_bot`
   passed both tests. The subsequent full Lab suite passed all 75 tests.
 - **Evidence** — The Telegram adapter and Chat plugin route an addressed
   question, send one reply to its source message, and return a completion
@@ -249,8 +249,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Telegram case lookup
 
 - **Item** — I08.
-- **Scenario** — [telegram-case-lookup](../../lib/jido_lab/scenarios/support/telegram_case_lookup/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/support/telegram_case_lookup lib/jido_lab/scenarios/chat/telegram_notes_assistant test/jido_lab_web/catalog_workbench_test.exs` passed all 10 tests.
+- **Scenario** — [telegram-case-lookup](../../lib/jido_lab/scenarios/support/examples/telegram_case_lookup/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/examples/telegram_case_lookup lib/jido_lab/scenarios/team_communication/examples/telegram_notes_assistant test/jido_lab_web/catalog_workbench_test.exs` passed all 10 tests.
 - **Evidence** — A generated AshJido read Action applies the mapped sender
   as the Ash actor. Only the owner gets the subject and status. The other
   sender gets a generic reply in a separate chat.
@@ -263,7 +263,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Telegram notes assistant
 
 - **Item** — I09.
-- **Scenario** — [telegram-notes-assistant](../../lib/jido_lab/scenarios/chat/telegram_notes_assistant/README.md).
+- **Scenario** — [telegram-notes-assistant](../../lib/jido_lab/scenarios/team_communication/examples/telegram_notes_assistant/README.md).
 - **Check** — The 10-test command under Telegram case lookup includes this
   scenario and the catalog.
 - **Evidence** — A replacement agent reads the original text from the
@@ -278,8 +278,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Web chat with history
 
 - **Items** — I11 and R049.
-- **Scenario** — [web-chat-history](../../lib/jido_lab/scenarios/chat/web_chat_history/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/chat/telegram_file_intake lib/jido_lab/scenarios/chat/web_chat_history lib/jido_lab/scenarios/harness/coding_cli_task_runner test/jido_lab_web/catalog_workbench_test.exs` passed all 17 tests.
+- **Scenario** — [web-chat-history](../../lib/jido_lab/scenarios/team_communication/examples/web_chat_history/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/document_work/examples/telegram_file_intake lib/jido_lab/scenarios/team_communication/examples/web_chat_history lib/jido_lab/scenarios/software_delivery/examples/coding_cli_task_runner test/jido_lab_web/catalog_workbench_test.exs` passed all 17 tests.
 - **Evidence** — A managed Chat Runtime room stores the message posted
   during a disconnected subscription. After reconnect, Jido UI projects
   all three messages in sequence. Replay adds no duplicate. The host
@@ -296,7 +296,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Documentation patch worker
 
 - **Item** — I14.
-- **Scenario** — [coding-cli-task-runner](../../lib/jido_lab/scenarios/harness/coding_cli_task_runner/README.md).
+- **Scenario** — [coding-cli-task-runner](../../lib/jido_lab/scenarios/software_delivery/examples/coding_cli_task_runner/README.md).
 - **Check** — The 17-test command under Web chat with history includes
   the patch proof and the catalog.
 - **Evidence** — The host binds a temporary Local directory to a file
@@ -310,7 +310,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Support case with evidence
 
 - **Item** — I19.
-- **Scenario** — [telegram-file-intake](../../lib/jido_lab/scenarios/chat/telegram_file_intake/README.md).
+- **Scenario** — [telegram-file-intake](../../lib/jido_lab/scenarios/document_work/examples/telegram_file_intake/README.md).
 - **Check** — The 17-test command under Web chat with history includes
   the status and citation proof and the catalog.
 - **Evidence** — A generated AshJido Action reads the case scoped to the
@@ -325,8 +325,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Invoice approval
 
 - **Items** — I12 and R048.
-- **Scenario** — [invoice-approval](../../lib/jido_lab/scenarios/ash_jido/invoice_approval/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/ash_jido/invoice_approval`
+- **Scenario** — [invoice-approval](../../lib/jido_lab/scenarios/review_and_approval/examples/invoice_approval/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/review_and_approval/examples/invoice_approval`
   passed both tests. The subsequent full Lab suite passed all 85 tests.
 - **Evidence** — Jido UI rejects a click for the old revision. The
   generated AshJido Action also rejects the old signal and the unmatched
@@ -342,8 +342,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Coding session console
 
 - **Item** — I15.
-- **Scenario** — [coding-session-console](../../lib/jido_lab/scenarios/harness/coding_session_console/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/harness/coding_session_console lib/jido_lab/scenarios/harness/coding_cli_task_runner`
+- **Scenario** — [coding-session-console](../../lib/jido_lab/scenarios/software_delivery/examples/coding_session_console/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/software_delivery/examples/coding_session_console lib/jido_lab/scenarios/software_delivery/examples/coding_cli_task_runner`
   passed all five tests. The subsequent full Lab suite passed all 87 tests.
 - **Evidence** — The reconnected surface shows the same output, progress,
   and permission request in order. The UI denial reaches the ACP provider.
@@ -357,8 +357,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Cross-channel approval
 
 - **Item** — I21.
-- **Scenario** — [invoice-approval](../../lib/jido_lab/scenarios/ash_jido/invoice_approval/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/ash_jido/invoice_approval`
+- **Scenario** — [invoice-approval](../../lib/jido_lab/scenarios/review_and_approval/examples/invoice_approval/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/review_and_approval/examples/invoice_approval`
   passed all three tests.
 - **Evidence** — The Telegram adapter normalizes the request and the
   agent creates an Ash invoice. A different account cannot approve it
@@ -372,8 +372,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Recover a paused coding job
 
 - **Item** — I22.
-- **Scenario** — [recover-coding-job](../../lib/jido_lab/scenarios/harness/recover_coding_job/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/harness/recover_coding_job test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [recover-coding-job](../../lib/jido_lab/scenarios/software_delivery/examples/recover_coding_job/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/software_delivery/examples/recover_coding_job test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests.
 - **Evidence** — The first host stops after it stores a Harness patch
   in a Local Realm. The replacement reads the Ash job and checks the
@@ -388,8 +388,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Independent patch acceptance
 
 - **Items** — I25 and R108.
-- **Scenario** — [independent-patch-acceptance](../../lib/jido_lab/scenarios/harness/independent_patch_acceptance/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/harness/independent_patch_acceptance test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [independent-patch-acceptance](../../lib/jido_lab/scenarios/software_delivery/examples/independent_patch_acceptance/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/software_delivery/examples/independent_patch_acceptance test/jido_lab_web/catalog_workbench_test.exs`
   passed all seven tests.
 - **Evidence** — Both Harness candidates pass their own tests. The fixed
   suite runs each exact commit from a separate checkout and rejects the
@@ -404,8 +404,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Meeting follow-up
 
 - **Item** — R002.
-- **Scenario** — [local-decision-log](../../lib/jido_lab/scenarios/workspace/local_decision_log/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/workspace/local_decision_log`
+- **Scenario** — [local-decision-log](../../lib/jido_lab/scenarios/workspace_work/examples/local_decision_log/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/workspace_work/examples/local_decision_log`
   passed all three tests.
 - **Evidence** — The Realm agent extracts two agreed tasks with the exact
   owners and due dates, omits a proposal, and reports the source line of
@@ -418,8 +418,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Repository investigation
 
 - **Items** — R004 and R006.
-- **Scenario** — [workspace-repository-investigation](../../lib/jido_lab/scenarios/workspace/workspace_repository_investigation/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/workspace/workspace_repository_investigation`
+- **Scenario** — [workspace-repository-investigation](../../lib/jido_lab/scenarios/research_and_analysis/examples/workspace_repository_investigation/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/research_and_analysis/examples/workspace_repository_investigation`
   passed both tests.
 - **Evidence** — The Realm agent answers two source questions with exact
   lines. Missing and private functions fail. The changelog lists the
@@ -433,8 +433,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Duplicate issue finder
 
 - **Item** — R005.
-- **Scenario** — [duplicate-issue-finder](../../lib/jido_lab/scenarios/support/duplicate_issue_finder/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/support/duplicate_issue_finder`
+- **Scenario** — [duplicate-issue-finder](../../lib/jido_lab/scenarios/support/examples/duplicate_issue_finder/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/examples/duplicate_issue_finder`
   passed both tests.
 - **Evidence** — The first five results contain both known duplicates
   for each of the two queries. An unrelated query returns no results.
@@ -446,8 +446,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Documentation checks
 
 - **Items** — R007 and R008.
-- **Scenario** — [documentation-checks](../../lib/jido_lab/scenarios/workspace/documentation_checks/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/workspace/documentation_checks`
+- **Scenario** — [documentation-checks](../../lib/jido_lab/scenarios/review_and_approval/examples/documentation_checks/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/review_and_approval/examples/documentation_checks`
   passed both tests.
 - **Evidence** — The Realm agent reports all three planted missing files
   with their source lines. It also identifies the exact field and image
@@ -460,8 +460,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Discord thread recap
 
 - **Item** — R009.
-- **Scenario** — [eve-discord-agent-template](../../lib/jido_lab/scenarios/eve_templates/eve_discord_agent_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_discord_agent_template lib/jido_lab/scenarios/agents/receipt_reader`
+- **Scenario** — [eve-discord-agent-template](../../lib/jido_lab/scenarios/team_communication/examples/eve_discord_agent_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/team_communication/examples/eve_discord_agent_template lib/jido_lab/scenarios/document_work/examples/receipt_reader`
   passed both tests.
 - **Evidence** — The bundled Discord adapter normalizes ordinary
   messages and the mention. One REST command replies in the same thread
@@ -477,8 +477,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Structured search cards
 
 - **Item** — R010.
-- **Scenario** — [eve-tanstack-start-template](../../lib/jido_lab/scenarios/eve_templates/eve_tanstack_start_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_tanstack_start_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-tanstack-start-template](../../lib/jido_lab/scenarios/research_and_analysis/examples/eve_tanstack_start_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/research_and_analysis/examples/eve_tanstack_start_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests.
 - **Evidence** — Jido UI validates and renders three cards. LiveView
   ExUnit checks each link against its matching local preview. A missing
@@ -491,7 +491,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Receipt reader
 
 - **Item** — R011.
-- **Scenario** — [receipt-reader](../../lib/jido_lab/scenarios/agents/receipt_reader/README.md).
+- **Scenario** — [receipt-reader](../../lib/jido_lab/scenarios/document_work/examples/receipt_reader/README.md).
 - **Check** — The two-test command under Discord thread recap includes
   the receipt proof.
 - **Evidence** — The Jido agent builds two PNG requests and sends them
@@ -505,8 +505,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Service incident
 
 - **Items** — R012 and R029.
-- **Scenario** — [eve-sre-agent-template](../../lib/jido_lab/scenarios/eve_templates/eve_sre_agent_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_sre_agent_template`
+- **Scenario** — [eve-sre-agent-template](../../lib/jido_lab/scenarios/software_delivery/examples/eve_sre_agent_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/software_delivery/examples/eve_sre_agent_template`
   passed both tests.
 - **Evidence** — The agent finds the latency breach, matches the pool event
   to its deployment, and rejects the earlier banner change. It groups
@@ -521,8 +521,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Office imports
 
 - **Items** — R013 and R018.
-- **Scenario** — [office-imports](../../lib/jido_lab/scenarios/agents/office_imports/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/agents/office_imports` passed
+- **Scenario** — [office-imports](../../lib/jido_lab/scenarios/document_work/examples/office_imports/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/document_work/examples/office_imports` passed
   both tests.
 - **Evidence** — Jido returns two exact rows with date, integer, and Boolean
   values and rejects a nonnumeric count. The forwarding fixture yields
@@ -534,8 +534,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Policy evidence
 
 - **Items** — R014, R017, R020, R024, and R033.
-- **Scenario** — [policy-evidence](../../lib/jido_lab/scenarios/workspace/policy_evidence/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/workspace/policy_evidence`
+- **Scenario** — [policy-evidence](../../lib/jido_lab/scenarios/review_and_approval/examples/policy_evidence/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/review_and_approval/examples/policy_evidence`
   passed all three tests.
 - **Evidence** — The agent reads a local policy pack through Realm and
   answers two questions with exact sections. The unknown topic fails.
@@ -554,8 +554,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Text change review
 
 - **Items** — R015 and R016.
-- **Scenario** — [text-change-review](../../lib/jido_lab/scenarios/agents/text_change_review/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/agents/text_change_review`
+- **Scenario** — [text-change-review](../../lib/jido_lab/scenarios/document_work/examples/text_change_review/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/document_work/examples/text_change_review`
   passed its focused test.
 - **Evidence** — The agreement comparison lists the exact added, removed,
   and changed sections. The accepted translation retains the glossary
@@ -568,8 +568,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Spreadsheet analyst
 
 - **Item** — R019.
-- **Scenario** — [spreadsheet-analyst](../../lib/jido_lab/scenarios/agents/spreadsheet_analyst/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/agents/spreadsheet_analyst`
+- **Scenario** — [spreadsheet-analyst](../../lib/jido_lab/scenarios/document_work/examples/spreadsheet_analyst/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/document_work/examples/spreadsheet_analyst`
   passed both tests.
 - **Evidence** — The agent reads numeric cells from the XLSX fixture.
   All ten answers match their source values. A header cell and a missing
@@ -582,8 +582,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### GitHub issue digest
 
 - **Item** — I03.
-- **Scenario** — [github-issue-digest](../../lib/jido_lab/scenarios/connect/github_issue_digest/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/connect/github_issue_digest test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [github-issue-digest](../../lib/jido_lab/scenarios/team_communication/examples/github_issue_digest/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/team_communication/examples/github_issue_digest test/jido_lab_web/catalog_workbench_test.exs`
   passed all seven tests.
 - **Evidence** — Connect returns two fixture GitHub issues in one call.
   The digest cites both issue links. The scoped connection without
@@ -598,8 +598,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Repository guide search
 
 - **Item** — R021.
-- **Scenario** — [workspace-repository-investigation](../../lib/jido_lab/scenarios/workspace/workspace_repository_investigation/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/workspace/workspace_repository_investigation`
+- **Scenario** — [workspace-repository-investigation](../../lib/jido_lab/scenarios/research_and_analysis/examples/workspace_repository_investigation/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/research_and_analysis/examples/workspace_repository_investigation`
   passed all three tests. The subsequent full Lab suite passed all 113 tests.
 - **Evidence** — The Realm search returns both expected guides and
   verifies each result with a matching source line and excerpt. Recall
@@ -613,8 +613,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Gmail attachment index
 
 - **Item** — I10.
-- **Scenario** — [gmail-attachment-index](../../lib/jido_lab/scenarios/connect/gmail_attachment_index/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/connect/gmail_attachment_index test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [gmail-attachment-index](../../lib/jido_lab/scenarios/document_work/examples/gmail_attachment_index/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/document_work/examples/gmail_attachment_index test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests.
 - **Evidence** — The Gmail connector downloads two fixture attachments.
   Replaying pages preserves the two files, two manifest entries, and
@@ -630,8 +630,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Support queue monitor
 
 - **Item** — I13.
-- **Scenario** — [support-queue-monitor](../../lib/jido_lab/scenarios/support/support_queue_monitor/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/support/support_queue_monitor test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [support-queue-monitor](../../lib/jido_lab/scenarios/support/examples/support_queue_monitor/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/examples/support_queue_monitor test/jido_lab_web/catalog_workbench_test.exs`
   passed all seven tests.
 - **Evidence** — A Zendesk fixture response gives two open tickets and
   one pending ticket. After a provider error, the same UI surface retains
@@ -644,8 +644,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Calendar scheduling bot
 
 - **Items** — I16 and R023.
-- **Scenario** — [calendar-scheduling-bot](../../lib/jido_lab/scenarios/connect/calendar_scheduling_bot/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/connect/calendar_scheduling_bot lib/jido_lab/scenarios/workspace/policy_evidence test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [calendar-scheduling-bot](../../lib/jido_lab/scenarios/customer_coordination/examples/calendar_scheduling_bot/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/customer_coordination/examples/calendar_scheduling_bot lib/jido_lab/scenarios/review_and_approval/examples/policy_evidence test/jido_lab_web/catalog_workbench_test.exs`
   passed all ten tests.
 - **Evidence** — The Calendar connector finds the only 30-minute opening
   shared by three fixture calendars. Chat posts it in the request thread.
@@ -661,8 +661,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Inventory monitor
 
 - **Item** — R026.
-- **Scenario** — [inventory-monitor](../../lib/jido_lab/scenarios/agents/inventory_monitor/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/agents/inventory_monitor test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [inventory-monitor](../../lib/jido_lab/scenarios/planning_and_monitoring/examples/inventory_monitor/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/planning_and_monitoring/examples/inventory_monitor test/jido_lab_web/catalog_workbench_test.exs`
   passed all seven tests.
 - **Evidence** — The subscriber receives exactly two Jido Signals for
   stock crossing below ten units. Initial low stock, duplicate and
@@ -676,8 +676,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Email triage
 
 - **Item** — R022.
-- **Scenario** — [email-triage](../../lib/jido_lab/scenarios/connect/email_triage/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/support/ash_case_issue lib/jido_lab/scenarios/connect/email_triage test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [email-triage](../../lib/jido_lab/scenarios/customer_coordination/examples/email_triage/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/examples/ash_case_issue lib/jido_lab/scenarios/customer_coordination/examples/email_triage test/jido_lab_web/catalog_workbench_test.exs`
   passed all nine tests.
 - **Evidence** — Gmail metadata reads supply four fixture subjects.
   The connector writes one label per message. The grader flags the
@@ -692,8 +692,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Ash case issue
 
 - **Item** — I17.
-- **Scenario** — [ash-case-issue](../../lib/jido_lab/scenarios/support/ash_case_issue/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/support/ash_case_issue lib/jido_lab/scenarios/connect/email_triage test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [ash-case-issue](../../lib/jido_lab/scenarios/support/examples/ash_case_issue/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/examples/ash_case_issue lib/jido_lab/scenarios/customer_coordination/examples/email_triage test/jido_lab_web/catalog_workbench_test.exs`
   passed all nine tests.
 - **Evidence** — An open case emits no qualifying notification. AshJido
   publishes one signal on escalation. The worker opens one fixture
@@ -707,8 +707,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Reviewed Docs revision
 
 - **Items** — I18 and R089.
-- **Scenario** — [connect-review-write](../../lib/jido_lab/scenarios/connect/connect_review_write/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/connect/connect_review_write test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [connect-review-write](../../lib/jido_lab/scenarios/document_work/examples/connect_review_write/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/document_work/examples/connect_review_write test/jido_lab_web/catalog_workbench_test.exs`
   passed all seven tests.
 - **Evidence** — Connect rejects a changed prepared request before it
   reaches the provider. The source revision changes after the first
@@ -816,7 +816,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 
 - **Status** — Retired. Required a JavaScript rules engine.
 - **Item** — R038.
-- **Check** — `mix test lib/jido_lab/scenarios/agents/chess_endgames lib/jido_lab/scenarios/agents/map_routing test/jido_lab_web/catalog_workbench_test.exs`
+- **Check** — `mix test lib/jido_lab/scenarios/agents/chess_endgames lib/jido_lab/scenarios/planning_and_monitoring/examples/map_routing test/jido_lab_web/catalog_workbench_test.exs`
   passed all twelve tests. The live chess workbench scored two wins and
   passed all three ExUnit tests.
 - **Evidence** — The agent plays `Ra8#` in one move. The queen endgame
@@ -831,7 +831,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Nonogram solver
 
 - **Item** — R039.
-- **Check** — `mix test lib/jido_lab/scenarios/agents/nonogram_solver test/jido_lab_web/catalog_workbench_test.exs`
+- **Check** — `mix test lib/jido_lab/scenarios/planning_and_monitoring/examples/nonogram_solver test/jido_lab_web/catalog_workbench_test.exs`
   passed all nine tests. The live workbench completed both puzzles and
   passed its three ExUnit tests.
 - **Evidence** — The Jido agent returns the two reference grids. A
@@ -841,13 +841,13 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
   grids and checks the grader's rejection reasons.
 - **Catalog decision** — Keep this entry for the row and column
   constraint proof. It needs a distinct fixture and grader.
-  [Scenario](../../lib/jido_lab/scenarios/agents/nonogram_solver/README.md)
-  · [ExUnit](../../lib/jido_lab/scenarios/agents/nonogram_solver/scenario_test.exs)
+  [Scenario](../../lib/jido_lab/scenarios/planning_and_monitoring/examples/nonogram_solver/README.md)
+  · [ExUnit](../../lib/jido_lab/scenarios/planning_and_monitoring/examples/nonogram_solver/scenario_test.exs)
 
 ### Map routing
 
 - **Item** — R040.
-- **Check** — `mix test lib/jido_lab/scenarios/agents/chess_endgames lib/jido_lab/scenarios/agents/map_routing test/jido_lab_web/catalog_workbench_test.exs`
+- **Check** — `mix test lib/jido_lab/scenarios/agents/chess_endgames lib/jido_lab/scenarios/planning_and_monitoring/examples/map_routing test/jido_lab_web/catalog_workbench_test.exs`
   passed all twelve tests. The live routing workbench completed both
   routes and passed all three ExUnit tests.
 - **Evidence** — The agent finds the 7-minute route from Depot through
@@ -859,13 +859,13 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
   segments and exact travel times.
 - **Catalog decision** — Keep this entry for directed weighted graphs,
   route changes after a road closure, and cost grading.
-  [Scenario](../../lib/jido_lab/scenarios/agents/map_routing/README.md)
-  · [ExUnit](../../lib/jido_lab/scenarios/agents/map_routing/scenario_test.exs)
+  [Scenario](../../lib/jido_lab/scenarios/planning_and_monitoring/examples/map_routing/README.md)
+  · [ExUnit](../../lib/jido_lab/scenarios/planning_and_monitoring/examples/map_routing/scenario_test.exs)
 
 ### Agent documentation reader
 
 - **Item** — R041.
-- **Check** — `mix test lib/jido_lab/scenarios/agents/documentation_reader test/jido_lab_web/catalog_workbench_test.exs`
+- **Check** — `mix test lib/jido_lab/scenarios/research_and_analysis/examples/documentation_reader test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests. The live workbench reported five exact matches
   and passed both ExUnit tests.
 - **Evidence** — The agent sends the local Rat Stack guide and five questions
@@ -877,8 +877,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
   fixture and makes zero Rat Stack tool calls.
 - **Catalog decision** — Keep this entry for grading plans from prose
   documentation. The Connect catalog example tests descriptor lookup.
-  [Scenario](../../lib/jido_lab/scenarios/agents/documentation_reader/README.md)
-  · [ExUnit](../../lib/jido_lab/scenarios/agents/documentation_reader/scenario_test.exs)
+  [Scenario](../../lib/jido_lab/scenarios/research_and_analysis/examples/documentation_reader/README.md)
+  · [ExUnit](../../lib/jido_lab/scenarios/research_and_analysis/examples/documentation_reader/scenario_test.exs)
   · [Rat Stack agent guide](https://ratstack.sh/llms.txt)
   · [Rat Stack API schema](https://ratstack.sh/openapi.json)
 
@@ -911,13 +911,13 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
   checks metric mode, and checks that an unknown code returns an error.
 - **Decision** — Keep `weather-briefing` for forecast units and local
   times. It uses a local fixture and scripted model review.
-  [Scenario](../../lib/jido_lab/scenarios/agents/weather_briefing/README.md)
-  · [ExUnit](../../lib/jido_lab/scenarios/agents/weather_briefing/scenario_test.exs)
+  [Scenario](../../lib/jido_lab/scenarios/planning_and_monitoring/examples/weather_briefing/README.md)
+  · [ExUnit](../../lib/jido_lab/scenarios/planning_and_monitoring/examples/weather_briefing/scenario_test.exs)
 
 ### Mem0 package compatibility
 
 - **Item** — R027.
-- **Scenario** — [eve-mem0-template](../../lib/jido_lab/scenarios/eve_templates/eve_mem0_template/README.md).
+- **Scenario** — [eve-mem0-template](../../lib/jido_lab/scenarios/team_communication/examples/eve_mem0_template/README.md).
   The outline calls for the Mem0 fixture adapter.
 - **Check** — An isolated Mix project with the Lab's Jido checkout and
   the Mem0 adapter path fails during `mix deps.get`. The Memory package
@@ -929,8 +929,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Slack mention replay
 
 - **Item** — R028.
-- **Scenario** — [eve-slack-agent-template](../../lib/jido_lab/scenarios/eve_templates/eve_slack_agent_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_slack_agent_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-slack-agent-template](../../lib/jido_lab/scenarios/team_communication/examples/eve_slack_agent_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/team_communication/examples/eve_slack_agent_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all seven tests.
 - **Evidence** — The Slack adapter normalizes three deliveries. The Lab
   host admits the unique mention to Jido. The transport gets exactly one
@@ -944,8 +944,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Scheduled release brief
 
 - **Items** — I20, R044, and R080.
-- **Scenario** — [slack-company-brain-template](../../lib/jido_lab/scenarios/eve_templates/slack_company_brain_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/slack_company_brain_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [slack-company-brain-template](../../lib/jido_lab/scenarios/team_communication/examples/slack_company_brain_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/team_communication/examples/slack_company_brain_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all nine tests.
 - **Evidence** — A test clock shows zero calls before the due time.
   Connect reads one GitHub issue and two Docs revisions under the
@@ -969,8 +969,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Slack preference recall
 
 - **Items** — R046 and R050.
-- **Scenario** — [eve-memory-agent-template](../../lib/jido_lab/scenarios/eve_templates/eve_memory_agent_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_memory_agent_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-memory-agent-template](../../lib/jido_lab/scenarios/team_communication/examples/eve_memory_agent_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/team_communication/examples/eve_memory_agent_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all nine tests. The browser workbench passed all three scenario tests.
 - **Evidence** — The Slack adapter normalizes the same question from two
   users, two channels, and two installations. The agent reads only the
@@ -990,8 +990,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Voice reminder approval
 
 - **Items** — R051.
-- **Scenario** — [eve-voice-template](../../lib/jido_lab/scenarios/eve_templates/eve_voice_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_voice_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-voice-template](../../lib/jido_lab/scenarios/planning_and_monitoring/examples/eve_voice_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/planning_and_monitoring/examples/eve_voice_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests. The browser workbench passed both scenario tests.
 - **Evidence** — The scripted model extracts the reminder title and time
   from the fixture transcript. The final assistant playback of “approve,”
@@ -1010,8 +1010,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Weekly maintainer digest
 
 - **Items** — R052.
-- **Scenario** — [kody-eve-template](../../lib/jido_lab/scenarios/eve_templates/kody_eve_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/kody_eve_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [kody-eve-template](../../lib/jido_lab/scenarios/team_communication/examples/kody_eve_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/team_communication/examples/kody_eve_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests. The browser displayed the guide, agent source,
   run evidence, and two passing scenario tests.
 - **Evidence** — The Monday clock sends one email citing open issues
@@ -1052,8 +1052,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Model council benchmark
 
 - **Items** — R054.
-- **Scenario** — [eve-llm-council-template](../../lib/jido_lab/scenarios/eve_templates/eve_llm_council_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_llm_council_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-llm-council-template](../../lib/jido_lab/scenarios/research_and_analysis/examples/eve_llm_council_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/research_and_analysis/examples/eve_llm_council_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all nine tests. The browser displayed the report, guide, Flow
   source, and three passing scenario tests.
 - **Evidence** — Four parallel workers and a judge spend the same
@@ -1071,8 +1071,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Shared drive snapshot review
 
 - **Items** — R055.
-- **Scenario** — [eve-vercel-drives-starter](../../lib/jido_lab/scenarios/eve_templates/eve_vercel_drives_starter/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_vercel_drives_starter test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-vercel-drives-starter](../../lib/jido_lab/scenarios/document_work/examples/eve_vercel_drives_starter/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/document_work/examples/eve_vercel_drives_starter test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests. The browser displayed the saved note, guide,
   drive source, and two passing scenario tests.
 - **Evidence** — The original read-only Realm snapshot still reads 09:00
@@ -1090,8 +1090,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Approved release notes
 
 - **Items** — R056.
-- **Scenario** — [eve-content-agent-template](../../lib/jido_lab/scenarios/eve_templates/eve_content_agent_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_content_agent_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-content-agent-template](../../lib/jido_lab/scenarios/content_publishing/examples/eve_content_agent_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/content_publishing/examples/eve_content_agent_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests. The browser displayed the approved text,
   source citation, guide, agent source, and two passing scenario tests.
 - **Evidence** — A normalized Slack request starts a draft from one
@@ -1112,8 +1112,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Reviewed CMS publication
 
 - **Items** — R057.
-- **Scenario** — [eve-contentful-agent-template](../../lib/jido_lab/scenarios/eve_templates/eve_contentful_agent_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_contentful_agent_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-contentful-agent-template](../../lib/jido_lab/scenarios/content_publishing/examples/eve_contentful_agent_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/content_publishing/examples/eve_contentful_agent_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all nine tests. The workbench displayed the report, guide,
   Connect action source, and three passing scenario tests.
 - **Evidence** — A normalized Slack approval from the assigned editor
@@ -1131,8 +1131,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Sanity release review
 
 - **Items** — R058.
-- **Scenario** — [sanity-copilot-eve-template](../../lib/jido_lab/scenarios/eve_templates/sanity_copilot_eve_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/sanity_copilot_eve_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [sanity-copilot-eve-template](../../lib/jido_lab/scenarios/content_publishing/examples/sanity_copilot_eve_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/content_publishing/examples/sanity_copilot_eve_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all ten tests. The workbench showed the review, guide, editor
   source, and four passing scenario tests. The full Lab suite passed 188 tests.
 - **Evidence** — The agent reads the draft from Sanity and the source from
@@ -1151,8 +1151,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### MCP task recovery
 
 - **Items** — R059.
-- **Scenario** — [mcp-task-recovery](../../lib/jido_lab/scenarios/core/mcp_task_recovery/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/core/mcp_task_recovery lib/jido_lab/scenarios/workspace/local_decision_log test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [mcp-task-recovery](../../lib/jido_lab/scenarios/agent_operations/examples/mcp_task_recovery/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/agent_operations/examples/mcp_task_recovery lib/jido_lab/scenarios/workspace_work/examples/local_decision_log test/jido_lab_web/catalog_workbench_test.exs`
   passed all 13 tests. The workbench showed the retained task, report,
   guide, worker source, and three passing scenario tests. The full Lab
   suite passed 192 tests.
@@ -1173,7 +1173,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Authorized decision memory
 
 - **Items** — R060. The kept scenario also covers I06 and R003.
-- **Scenario** — [local-decision-log](../../lib/jido_lab/scenarios/workspace/local_decision_log/README.md).
+- **Scenario** — [local-decision-log](../../lib/jido_lab/scenarios/workspace_work/examples/local_decision_log/README.md).
 - **Check** — The 13-test command under MCP task recovery includes this
   scenario and the catalog. The workbench showed the blocked proposal,
   approved revision, source, and four passing scenario tests.
@@ -1192,8 +1192,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Agent registry installation
 
 - **Items** — R061.
-- **Scenario** — [agent-registry](../../lib/jido_lab/scenarios/workspace/agent_registry/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/workspace/agent_registry lib/jido_lab/scenarios/connect/connect_schema_drift test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [agent-registry](../../lib/jido_lab/scenarios/workspace_work/examples/agent_registry/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/workspace_work/examples/agent_registry lib/jido_lab/scenarios/agent_operations/examples/connect_schema_drift test/jido_lab_web/catalog_workbench_test.exs`
   passed all 12 tests. The workbench showed the installed checksums,
   tool scope, manifest source, and three passing scenario tests. The full
   Lab suite passed all 198 tests.
@@ -1211,7 +1211,7 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### MCP tool migration
 
 - **Items** — R062.
-- **Scenario** — [connect-schema-drift](../../lib/jido_lab/scenarios/connect/connect_schema_drift/README.md).
+- **Scenario** — [connect-schema-drift](../../lib/jido_lab/scenarios/agent_operations/examples/connect_schema_drift/README.md).
 - **Check** — The 12-test command under Agent registry installation
   includes this scenario and the catalog. The workbench showed the new
   field, stale plan rejection, source, and three passing scenario tests.
@@ -1228,8 +1228,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Batch job monitor
 
 - **Items** — R063.
-- **Scenario** — [v3-job-recovery](../../lib/jido_lab/scenarios/core/v3_job_recovery/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/core/v3_job_recovery test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [v3-job-recovery](../../lib/jido_lab/scenarios/agent_operations/examples/v3_job_recovery/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/agent_operations/examples/v3_job_recovery test/jido_lab_web/catalog_workbench_test.exs`
   passed all nine tests. The workbench showed the queue source, run
   evidence, and three passing scenario tests. The full Lab suite passed
   all 201 tests.
@@ -1250,8 +1250,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Interrupted phone handoff
 
 - **Items** — R064.
-- **Scenario** — [phone-handoff](../../lib/jido_lab/scenarios/support/phone_handoff/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/support/phone_handoff`
+- **Scenario** — [phone-handoff](../../lib/jido_lab/scenarios/support/examples/phone_handoff/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/support/examples/phone_handoff`
   passed three tests. The workbench displayed the interrupted transcript,
   the handoff, the guide, the call source, and three passing tests.
 - **Evidence** — A Conversation Relay JSON fixture interrupts a greeting
@@ -1267,8 +1267,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Audit receipt rebuild
 
 - **Items** — R066.
-- **Scenario** — [audit-receipts](../../lib/jido_lab/scenarios/core/audit_receipts/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/core/audit_receipts`
+- **Scenario** — [audit-receipts](../../lib/jido_lab/scenarios/review_and_approval/examples/audit_receipts/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/review_and_approval/examples/audit_receipts`
   passed four tests. The workbench displayed the receipt and approval
   references, guide, projector source, and four passing tests.
 - **Evidence** — Two fresh Jido agents read eight records from the same
@@ -1285,8 +1285,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Shared shopping line and support refund
 
 - **Items** — R047 and R076.
-- **Scenario** — [eve-commerce-platform-template](../../lib/jido_lab/scenarios/eve_templates/eve_commerce_platform_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_commerce_platform_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-commerce-platform-template](../../lib/jido_lab/scenarios/commerce/examples/eve_commerce_platform_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/commerce/examples/eve_commerce_platform_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests. Both scenario tests also passed in the browser workbench.
 - **Evidence** — Two shoppers send messages to one Telegram client. The
   two fixture chats receive their own carts and watches. Cross-account
@@ -1304,8 +1304,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Fixture Slack coding session
 
 - **Items** — I24 and R081.
-- **Scenario** — [eve-coding-agent-template](../../lib/jido_lab/scenarios/eve_templates/eve_coding_agent_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_coding_agent_template lib/jido_lab/scenarios/harness/independent_patch_acceptance test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-coding-agent-template](../../lib/jido_lab/scenarios/software_delivery/examples/eve_coding_agent_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/software_delivery/examples/eve_coding_agent_template lib/jido_lab/scenarios/software_delivery/examples/independent_patch_acceptance test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests.
 - **Evidence** — The agent resolves the named fixture GitHub issue and
   rejects an absent one. The interactive Harness fixture patches the
@@ -1322,8 +1322,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Customer onboarding assistant
 
 - **Items** — I23 and R074.
-- **Scenario** — [customer-onboarding-assistant](../../lib/jido_lab/scenarios/connect/customer_onboarding_assistant/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/connect/customer_onboarding_assistant test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [customer-onboarding-assistant](../../lib/jido_lab/scenarios/customer_coordination/examples/customer_onboarding_assistant/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/customer_coordination/examples/customer_onboarding_assistant test/jido_lab_web/catalog_workbench_test.exs`
   passed all seven tests.
 - **Evidence** — The agent reads a fixture HubSpot order and saves a
   Google Docs checklist for 10 seats. After the order changes, the old
@@ -1339,8 +1339,8 @@ Ash at `3.37.7`, and Simple SAT at `0.1.4`.
 ### Documentation Software Factory
 
 - **Items** — I26, R099, and the original Software Factory brief.
-- **Scenario** — [eve-software-factory-template](../../lib/jido_lab/scenarios/eve_templates/eve_software_factory_template/README.md).
-- **Check** — `mix test lib/jido_lab/scenarios/eve_templates/eve_software_factory_template test/jido_lab_web/catalog_workbench_test.exs`
+- **Scenario** — [eve-software-factory-template](../../lib/jido_lab/scenarios/software_delivery/examples/eve_software_factory_template/README.md).
+- **Check** — `mix test lib/jido_lab/scenarios/software_delivery/examples/eve_software_factory_template test/jido_lab_web/catalog_workbench_test.exs`
   passed all eight tests.
 - **Evidence** — Repeated fixture issue delivery creates one Ash job.
   UI rejection starts zero coding runs. The first Harness candidate

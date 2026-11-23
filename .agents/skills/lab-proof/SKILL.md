@@ -37,7 +37,7 @@ Lab checkout. The paths below are relative to its root.
   agent, use the model to review the run evidence against an explicit rubric.
   Keep the rubric tied to observable outcomes.
 - Use a scripted model by default. Reuse the `Jido.AI.InferenceClient` pattern
-  in `lib/jido_lab/scenarios/core/shared/turn_memory/workload.ex` for Jido AI turns when applicable.
+  in `lib/jido_lab/scenarios/agent_operations/turn_memory/workload.ex` for Jido AI turns when applicable.
   Return structured responses and tool requests that exercise the actual
   contract. Keep failure responses in the fixture when they matter. Stub
   external I/O while running the package code that owns the boundary under
@@ -68,7 +68,7 @@ Lab checkout. The paths below are relative to its root.
 
 ## 4. Add the proven example to the Lab
 
-- Use an unnumbered `lib/jido_lab/scenarios/<source_group>/<entry>/` folder with one
+- Use an unnumbered `lib/jido_lab/scenarios/<journey>/examples/<entry>/` folder with one
   `scenario.ex`, a `README.md`, scenario-owned source and fixtures, and the
   focused tests. Use `Jido.Lab.Scenario` and a short module name such as
   `Jido.Lab.TelegramFileIntake`. Add a namespace level when it follows the
@@ -86,7 +86,7 @@ Lab checkout. The paths below are relative to its root.
 - Keep the executable example in `setup/1`, `steps/0`, `commands/0`, and
   `close/1`. **Run example** shows the guided evidence. **Verify example**
   reports the verdict from the same ExUnit suite that runs from the CLI and CI.
-- Run `mix test lib/jido_lab/scenarios/<source_group>/<entry>` and
+- Run `mix test lib/jido_lab/scenarios/<journey>/examples/<entry>` and
   `mix test test/jido_lab_web/catalog_workbench_test.exs`.
   Check that the workbench opens the stable ID and shows the README, source,
   and test result.

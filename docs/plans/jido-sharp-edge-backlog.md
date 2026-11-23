@@ -32,14 +32,14 @@ credentials and private data from evidence.
   the Host API. The proof passed after it matched the existing contract.
   [Realm API](../../../jido_workspace/jido_realm/lib/jido_realm.ex#L230)
   · [Result construction](../../../jido_workspace/jido_realm/lib/jido_realm/files.ex#L118)
-  · [Lab test](../../lib/jido_lab/scenarios/chat/telegram_file_intake/telegram_file_intake_test.exs)
+  · [Lab test](../../lib/jido_lab/scenarios/document_work/examples/telegram_file_intake/telegram_file_intake_test.exs)
 
 ### LAB-EDGE-002 · A route can apply reply fields to state after external writes
 
 - **Package and revision** — `jido` at
   `e2c424df5f811f6ab34f50678e27b3e4f25ea936`.
 - **Found in** — Integration 01, `telegram-file-intake`, and Integration 18,
-  [reviewed Docs revision](../../lib/jido_lab/scenarios/connect/connect_review_write/README.md).
+  [reviewed Docs revision](../../lib/jido_lab/scenarios/document_work/examples/connect_review_write/README.md).
   R063 also reached the full-state requirement with a partial queue update.
 - **Reproduction** — Use an executable route with empty agent state.
   Return a reply-shaped map from the action after an observable write.
@@ -62,7 +62,7 @@ credentials and private data from evidence.
   whether the route examples should show the full reply pattern and
   where state validation occurs.
   [Route contract](../../../jido_core/jido/lib/jido/agent.ex#L98)
-  · [Lab route](../../lib/jido_lab/scenarios/chat/telegram_file_intake/agent.ex)
+  · [Lab route](../../lib/jido_lab/scenarios/document_work/agent.ex)
 
 ### LAB-EDGE-003 · An agent snapshot can contain an address the runtime cannot resolve
 
@@ -83,7 +83,7 @@ credentials and private data from evidence.
   when the default address cannot be resolved.
   [Snapshot address construction](../../../jido_core/jido/lib/jido/agent_server/worker.ex#L791)
   · [Address resolver](../../../jido_core/jido/lib/jido.ex#L423)
-  · [Lab proof](../../lib/jido_lab/scenarios/support/ticket_sorter/scenario_test.exs)
+  · [Lab proof](../../lib/jido_lab/scenarios/support/examples/ticket_sorter/scenario_test.exs)
 
 ### LAB-EDGE-004 · Sparse provider apps conflict with pinned Connect core
 
@@ -127,7 +127,7 @@ credentials and private data from evidence.
 - **Package and revision** — `jido_harness` at
   `d4414bb4cd622b071cb9c8763f2e5ecb2d51f461`.
 - **Found in** — Integration 04, `coding-cli-task-runner`.
-- **Reproduction** — Run `mix test lib/jido_lab/scenarios/harness/coding_cli_task_runner`.
+- **Reproduction** — Run `mix test lib/jido_lab/scenarios/software_delivery/examples/coding_cli_task_runner`.
   The fixture sends progress and waits. The host calls `Jido.Harness.Run.cancel/1`.
 - **Expected by the caller** — The run ends in a cancelled state without
   an error report for the requested process stop.
@@ -138,7 +138,7 @@ credentials and private data from evidence.
 - **Impact and status** — The cancellation proof passes. Error logs can
   make an operator treat a normal cancellation as an incident. The cause
   is unconfirmed.
-  [Lab cancellation test](../../lib/jido_lab/scenarios/harness/coding_cli_task_runner/scenario_test.exs)
+  [Lab cancellation test](../../lib/jido_lab/scenarios/software_delivery/examples/coding_cli_task_runner/scenario_test.exs)
 
 ### LAB-EDGE-006 · Standalone Discord adapter conflicts with bundled Discord
 
@@ -166,7 +166,7 @@ credentials and private data from evidence.
 
 - **Package and revision** — `jido_connect_gmail` in the Connect checkout at
   `f10cf3053466013f267f424a1a5dff36b6c18a74`.
-- **Found in** — Integration 10, [Gmail attachment index](../../lib/jido_lab/scenarios/connect/gmail_attachment_index/README.md).
+- **Found in** — Integration 10, [Gmail attachment index](../../lib/jido_lab/scenarios/document_work/examples/gmail_attachment_index/README.md).
 - **Reproduction** — Pass a Gmail MIME part with a filename and a
   `body.attachmentId` to `Jido.Connect.Gmail.Normalizer.message/1`.
 - **Expected by the caller** — The message metadata contains the reference
@@ -184,7 +184,7 @@ credentials and private data from evidence.
 - **Package and revision** — `jido_memory_mem0` at
   `9f67595dff778d58d64802b2e8bb84c1eb4eeee1` and `jido_memory` at
   `09e2ddbf0a35ec54349b5c5d4f36ca369ceaa7d7`.
-- **Found in** — Rank 27, [Eve Mem0](../../lib/jido_lab/scenarios/eve_templates/eve_mem0_template/README.md).
+- **Found in** — Rank 27, [Eve Mem0](../../lib/jido_lab/scenarios/team_communication/examples/eve_mem0_template/README.md).
 - **Reproduction** — In an isolated Mix project, add path dependencies
   to the current Jido Core checkout and the workspace Mem0 checkout.
   Run `mix deps.get`. The Mem0 app loads Memory as a sibling app.
@@ -264,8 +264,8 @@ credentials and private data from evidence.
 
 - **Package and revision** — `jido` 3.0.0-beta.3 at
   `e2c424df5f811f6ab34f50678e27b3e4f25ea936`, with Phoenix 1.8.16.
-- **Found in** — Rank 44, [Scheduled news radar](../../lib/jido_lab/scenarios/eve_templates/slack_company_brain_template/news_radar.ex).
-  Also affects ranks 46 and 50, [Slack preference memory](../../lib/jido_lab/scenarios/eve_templates/eve_memory_agent_template/memory_agent.ex).
+- **Found in** — Rank 44, [Scheduled news radar](../../lib/jido_lab/scenarios/team_communication/news_radar.ex).
+  Also affects ranks 46 and 50, [Slack preference memory](../../lib/jido_lab/scenarios/team_communication/slack_memory.ex).
 - **Reproduction** — With the Lab dev server running, add an inline route
   Action that projects `state(from: output(:state))` while the Action has
   its default output schema. Load the workbench to trigger the expected
@@ -317,7 +317,7 @@ credentials and private data from evidence.
 
 - **Package and revision** — `jido_connect_notion` in
   `jido_connect` at `f10cf3053466013f267f424a1a5dff36b6c18a74`.
-- **Found in** — Rank 56, [release notes from approved sources](../../lib/jido_lab/scenarios/eve_templates/eve_content_agent_template/README.md).
+- **Found in** — Rank 56, [release notes from approved sources](../../lib/jido_lab/scenarios/content_publishing/examples/eve_content_agent_template/README.md).
 - **Reproduction** — Call `Jido.Connect.invoke/4` with
   `Jido.Connect.Notion`, action `notion.page.get`, and a synthetic
   page ID. Supply an `:oauth2` connection and a lease with
@@ -340,7 +340,7 @@ credentials and private data from evidence.
 
 - **Package and revision** — `jido_connect` at
   `f10cf3053466013f267f424a1a5dff36b6c18a74` on `release/3.0`.
-- **Found in** — Rank 59, [MCP task recovery](../../lib/jido_lab/scenarios/core/mcp_task_recovery/README.md).
+- **Found in** — Rank 59, [MCP task recovery](../../lib/jido_lab/scenarios/agent_operations/examples/mcp_task_recovery/README.md).
 - **Reproduction** — Compare the ArborMCP version in the first paragraph
   of the MCP Client Bridge guide with the exact requirement in the core
   package's `mix.exs` and the Lab lock.

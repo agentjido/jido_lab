@@ -9,8 +9,8 @@ scenario test selection stay stable during a move.
 
 Each run starts its own agent instance and loads its own data. When a run
 shows a handoff across routes, keep the same agent and record for the steps
-that need continuity. Use this pattern for a complete lookup-to-escalation
-example when the Support journey has both routes.
+that need continuity. The Support lookup-to-escalation example uses this
+pattern. [Support example](../../lib/jido_lab/scenarios/support/examples/lookup_to_escalation/scenario.ex)
 
 ## Support Operations layout
 
@@ -19,20 +19,21 @@ lib/jido_lab/scenarios/support/
   agent.ex                         # Jido.Lab.SupportDesk.CustomerAgent
   cases/                           # Ash case record and escalation fixture
   desk/                            # Durable desk runtime and ticket tools
-  telegram_case_lookup/
-    scenario.ex
-    scenario_test.exs
-    README.md
-  telegram_faq_bot/
-    scenario.ex
-    scenario_test.exs
-    README.md
-  ash_case_issue/
-    scenario.ex
-    scenario_test.exs
-    README.md
-  lookup_to_escalation/             # Both routes operate on the same case
-  ...                              # Triage, queue, and handoff scenarios
+  examples/
+    telegram_case_lookup/
+      scenario.ex
+      scenario_test.exs
+      README.md
+    telegram_faq_bot/
+      scenario.ex
+      scenario_test.exs
+      README.md
+    ash_case_issue/
+      scenario.ex
+      scenario_test.exs
+      README.md
+    lookup_to_escalation/             # Both routes operate on the same case
+    ...                              # Triage, queue, and handoff scenarios
 ```
 
 The agent keeps the original Support Desk module name so durable tickets can
@@ -45,7 +46,7 @@ Service code such as Telegram reply capture belongs in the Lab foundation.
 See the [shared service foundation plan](2026-11-23-0719-shared-service-foundation-plan.md).
 
 Each scenario declares the same journey module in `primary_agent` and lists
-`../agent.ex` in `sources:`. It can focus the relevant route in Source and
+`../../agent.ex` in `sources:`. It can focus the relevant route in Source and
 link to supporting journey files. The existing catalog discovers a scenario
 by its module and ID, and the scenario macro accepts shared source paths.
 Keep the journey as the first folder below `scenarios/`. This fits the

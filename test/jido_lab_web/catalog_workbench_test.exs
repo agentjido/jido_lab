@@ -74,31 +74,49 @@ defmodule Jido.Lab.Web.CatalogWorkbenchTest do
     eve =
       Enum.filter(
         entries,
-        &String.starts_with?(&1[:directory] || "", "lib/jido_lab/scenarios/eve_templates/")
+        &String.starts_with?(
+          &1[:source_url] || "",
+          "https://github.com/vercel/eve/tree/main/apps/templates/"
+        )
       )
 
     assert length(eve) == 20
     assert Enum.all?(eve, &is_binary(&1.source_url))
   end
 
-  test "the Support journey uses one agent source for all of its scenarios" do
-    {support, nil} = Catalog.all() |> Journeys.all() |> Journeys.locate("support", nil)
-    agent_path = Path.expand("lib/jido_lab/scenarios/support/agent.ex")
+  test "each runnable journey uses one primary agent and source file" do
+    journeys = Catalog.all() |> Journeys.all()
 
-    for use_case <- support.use_cases, %{entry: entry} <- use_case.scenarios do
-      assert String.starts_with?(entry.directory, "lib/jido_lab/scenarios/support/"), entry.id
+    modules =
+      for journey <- journeys, journey.id != "source-archives" do
+        entries =
+          for use_case <- journey.use_cases,
+              %{entry: %{kind: :runnable} = entry} <- use_case.scenarios,
+              do: entry
 
-      assert %{module: Jido.Lab.SupportDesk.CustomerAgent, file: "agent.ex"} = entry.primary_agent,
-             entry.id
+        assert [first | _] = entries, journey.id
+        module = first.primary_agent.module
+        folder = String.replace(journey.id, "-", "_")
+        agent_path = Path.expand("lib/jido_lab/scenarios/#{folder}/agent.ex")
 
-      assert {"agent.ex", {:source, _source, ^agent_path}} =
-               List.keyfind(entry.files, "agent.ex", 0),
-             entry.id
-    end
+        for entry <- entries do
+          assert %{module: ^module, file: "agent.ex"} = entry.primary_agent, entry.id
+
+          assert {"agent.ex", {:source, _source, ^agent_path}} =
+                   List.keyfind(entry.files, "agent.ex", 0),
+                 entry.id
+        end
+
+        module
+      end
+
+    assert Enum.uniq(modules) == modules
   end
 
   test "each scenario folder contributes one guide, source list, and test suite" do
-    entries = Enum.reject(Catalog.all(), &(&1.kind == :reference))
+    catalog = Catalog.all()
+    journeys = Journeys.all(catalog)
+    entries = Enum.reject(catalog, &(&1.kind == :reference))
 
     directories =
       "lib/jido_lab/scenarios/**/scenario.ex"
@@ -109,7 +127,18 @@ defmodule Jido.Lab.Web.CatalogWorkbenchTest do
     assert Enum.sort(Enum.map(entries, & &1.directory)) == directories
 
     for entry <- entries do
-      assert String.starts_with?(entry.directory, "lib/jido_lab/scenarios/")
+      {journey, _use_case} = Journeys.for_scenario(journeys, entry.id)
+      folder = String.replace(journey.id, "-", "_")
+
+      assert Path.split(entry.directory) == [
+               "lib",
+               "jido_lab",
+               "scenarios",
+               folder,
+               "examples",
+               Path.basename(entry.directory)
+             ]
+
       assert List.keymember?(entry.files, "scenario.ex", 0)
       refute List.keymember?(entry.files, "README.md", 0)
 

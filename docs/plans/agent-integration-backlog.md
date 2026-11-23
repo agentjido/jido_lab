@@ -20,8 +20,8 @@ one. The numbers in the Source column refer to the ranks in the
 
 ## 01 · Telegram file intake
 
-The [runnable scenario](../../lib/jido_lab/scenarios/chat/telegram_file_intake/scenario.ex)
-and its [integration tests](../../lib/jido_lab/scenarios/chat/telegram_file_intake/telegram_file_intake_test.exs) cover
+The [runnable scenario](../../lib/jido_lab/scenarios/document_work/examples/telegram_file_intake/scenario.ex)
+and its [integration tests](../../lib/jido_lab/scenarios/document_work/examples/telegram_file_intake/telegram_file_intake_test.exs) cover
 agent restart and delivery replay. The Lab keeps this example separate from
 the Discord–Telegram bridge, which checks message relay and duplicate delivery.
 

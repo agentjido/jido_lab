@@ -167,7 +167,7 @@ Use [`$kata-lab-agent-design`](.agents/skills/kata-lab-agent-design/SKILL.md)
 to design or refine the agents in runnable scenarios.
 
 1. Add an unnumbered folder under
-   `lib/jido_lab/scenarios/<journey>/<example>/`. Add a `README.md`,
+   `lib/jido_lab/scenarios/<journey>/examples/<example>/`. Add a `README.md`,
    `scenario.ex`, the example inputs, and at least one `*_test.exs`.
    Put the shared agent and its business logic in the journey folder.
 2. Use [`Jido.Lab.Scenario`](lib/jido_lab/scenario.ex) in the entry module.
@@ -187,8 +187,8 @@ to design or refine the agents in runnable scenarios.
    checkout and Mix must be available to the web app.
 
 ```sh
-mix test lib/jido_lab/scenarios/support/telegram_case_lookup
-mix test lib/jido_lab/scenarios/support/telegram_case_lookup --only lab_verification
+mix test lib/jido_lab/scenarios/support/examples/telegram_case_lookup
+mix test lib/jido_lab/scenarios/support/examples/telegram_case_lookup --only lab_verification
 ```
 
 Use `mix test` for the full suite. Add `--include stress` or `--include live`

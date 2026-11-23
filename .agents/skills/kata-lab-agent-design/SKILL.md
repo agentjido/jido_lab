@@ -62,11 +62,11 @@ package integration.
 
 ## Examples to read first
 
-- [Request and Reply](../../../lib/jido_lab/scenarios/core/request_reply/scenario.ex)
+- [Request and Reply](../../../lib/jido_lab/scenarios/agent_operations/examples/request_reply/scenario.ex)
   shows a typed inline Action and a correlated reply.
-- [Ticket Sorter](../../../lib/jido_lab/scenarios/agents/ticket_sorter/agent.ex)
+- [Ticket Sorter](../../../lib/jido_lab/scenarios/support/agent.ex)
   validates a UI intent at the route and updates domain state.
-- [Telegram file intake](../../../lib/jido_lab/scenarios/chat/telegram_file_intake/README.md)
+- [Telegram file intake](../../../lib/jido_lab/scenarios/document_work/examples/telegram_file_intake/README.md)
   recovers a delivery and checks the retained file and receipt.
-- [Support Desk chat](../../../lib/jido_lab/scenarios/chat/support_chat/support_desk_live_test.exs)
+- [Support Desk chat](../../../lib/jido_lab/scenarios/support/examples/support_chat/support_desk_live_test.exs)
   exercises the model path, explicit ticket controls, and restart.

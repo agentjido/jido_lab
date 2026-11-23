@@ -1,11 +1,13 @@
 # Lab scenario instructions
 
-Use `lib/jido_lab/scenarios/<journey>/<example>/` for new or migrated examples.
+Use `lib/jido_lab/scenarios/<journey>/examples/<example>/` for new or migrated examples.
 Use lowercase folder names with underscores. Add each stable scenario ID to
 one use case in the [journey index](../journeys.exs). Keep the primary agent
 in `<journey>/agent.ex` and keep routes, domain records, and workflows that
 the agent uses within the journey folder. Use cases group examples in the
-Workbench.
+Workbench. If a scenario demonstrates agent topology or managed room
+lifecycle, keep the required worker definitions in the journey and show
+where the primary agent interacts with them.
 
 Each runnable folder contains:
 
@@ -56,8 +58,8 @@ live-provider checks their own `:stress` or `:live` tag and leave them out of
 From the Lab root:
 
 ```sh
-mix test lib/jido_lab/scenarios/<journey>/<example>
-mix test lib/jido_lab/scenarios/<journey>/<example> --only lab_verification
+mix test lib/jido_lab/scenarios/<journey>/examples/<example>
+mix test lib/jido_lab/scenarios/<journey>/examples/<example> --only lab_verification
 ```
 
 ## Planned scenarios
@@ -68,3 +70,8 @@ Record **Input**, **Steps**, and **Expected evidence** in the README. Use
 `follow_up_to` for a parent ID and `source_url` for a source template.
 Add runtime callbacks and ExUnit tests when you implement the scenario.
 Keep the folder and ID and remove the `:planned` status.
+
+## Source previews
+
+Register source-only examples in [the reference manifest](../../../priv/references/index.json).
+The Source Archives journey displays these entries without runnable code.

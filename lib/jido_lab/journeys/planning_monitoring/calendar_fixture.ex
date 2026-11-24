@@ -77,7 +77,12 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.CalendarFixture do
           {{:error, Error.provider("Event already exists", status: 409)}, next}
 
         state.lose_reply? ->
-          error = Error.provider("Calendar reply lost after creation", status: 503)
+          error =
+            Error.provider("Calendar reply lost after creation",
+              reason: :write_reply_lost,
+              status: 503
+            )
+
           {{:error, error}, %{next | events: [input | state.events], lose_reply?: false}}
 
         true ->

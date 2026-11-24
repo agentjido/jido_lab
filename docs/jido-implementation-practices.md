@@ -2,6 +2,43 @@
 
 These practices come from Jido Lab integration checks. Each round starts at a public SDK boundary and checks the result in a store, a provider journal, or a runtime API. The checks use real SDK packages with controlled service fixtures.
 
+## Best practices
+
+1. **Start at the public boundary.** Send a typed Signal to a running agent
+   or use the package ingress. Use the same boundary in the Workbench and
+   ExUnit. Keep fixture setup and independent observations in the scenario.
+2. **Use the SDK to coordinate the work.** Put reusable operations in
+   Actions. Use a Flow when one result controls another step, several checks
+   run in parallel, or a turn waits for a signal. Declare managed workers and
+   their report routes in the agent topology. Carry the observed value and
+   its revision through the handoff.
+3. **Control outside inputs and run the real integration.** Script model
+   tool requests and provider responses. Use real local stores and Realms
+   where practical. Match the client result shape and exercise the default
+   client through a local HTTP fixture when request encoding matters.
+4. **Bind authority to the exact operation.** Get the actor and connection
+   from trusted runtime context. Bind approval and completion to their
+   original target, session, content, and revision as applicable. Recheck
+   grants before an effect or delivery.
+5. **Design recovery before retry.** Save intent before an ambiguous write.
+   Read the provider or store before retrying. Accept an exact replay and
+   reject a changed replay before another effect. Commit related durable
+   changes together when they share a store.
+6. **Prove the effect and the refusal.** Independently read the file,
+   record, provider journal, or runtime state. Match expected errors by
+   type or reason and check that the refused effect is absent. Exercise
+   the first call, overlap, lost reply, or restart when the contract
+   depends on it.
+7. **Keep the evidence for the original turn.** Correlate by signal span,
+   turn ID, and the applicable resource ID. Preserve the trace when
+   observation or cleanup fails. Record a lost reply as an unknown outcome
+   so a later read can resolve it. Use ExUnit to decide pass or fail.
+
+For a new case, record the ingress, the identifier that must survive the
+handoff, and the observation that decides the result. See the
+[cross-journey application](#cross-journey-application) and the numbered
+records below for examples.
+
 ## Improvement goal
 
 Complete 100 numbered rounds. In each round, confirm one gap in SDK use or
@@ -219,9 +256,9 @@ inline route Flow scope problem as `LAB-EDGE-016`.
 
 **Check.** The [Shell cancellation case](../lib/jido_lab/journeys/coding_agent/cases/req_llm_cancel_check/scenario_test.exs) rejected a result while the original worker was alive and found no report. The agent then cancelled the worker, ignored its late result, and recorded a pass for the next check after it finished.
 
-The [upstream backlog](plans/jido-sharp-edge-backlog.md) records a separate
-Shell defect as `LAB-EDGE-017`. A refused cancellation removes the monitor,
-so a later worker crash can leave the session permanently busy.
+The [upstream backlog](plans/jido-sharp-edge-backlog.md#lab-edge-017--failed-shell-cancellation-removes-the-worker-monitor)
+records the related Shell fix. The regression refuses cancellation, crashes
+the worker, observes the idle session, and runs another command in that session.
 
 ## 23. Bind an approved release to its publisher source
 
@@ -331,9 +368,9 @@ so a later worker crash can leave the session permanently busy.
 
 **Finding.** Team Communication looked only at the first GitHub issue page. It could report that an authorized issue was missing while the issue was on a later page.
 
-**Practice.** Request explicit pages until the issue appears or the connector reports completion. Check that the reply identifies the requested page. Load the built-in client in the fixture to avoid the cold-start defect in [LAB-EDGE-018](plans/jido-sharp-edge-backlog.md#lab-edge-018--github-issue-list-drops-the-first-page-selector).
+**Practice.** Request explicit pages until the issue appears or the connector reports completion. Check that the reply identifies the requested page. Use a cold VM and capture the first provider query when testing client capability discovery.
 
-**Check.** The [withdrawal case](../lib/jido_lab/journeys/team_communication/cases/withdraw_evidence/scenario_test.exs) indexes the authorized issue on page 2, then verifies the Realm copy and the scoped Memory entry. A separate cold VM reproduced the upstream defect with a provider query of `nil` followed by `"2"` for identical calls.
+**Check.** The [withdrawal case](../lib/jido_lab/journeys/team_communication/cases/withdraw_evidence/scenario_test.exs) indexes the authorized issue on page 2 and verifies the Realm copy and the scoped Memory entry. The [Connect regression](../test/jido_lab/connect_regression_test.exs) checks the first provider query and its reply metadata with the default unloaded client. [LAB-EDGE-018](plans/jido-sharp-edge-backlog.md#lab-edge-018--github-issue-list-drops-the-first-page-selector) records the fix.
 
 ## 37. Reuse the saved evidence and wait on a stage replay
 
@@ -508,7 +545,7 @@ monitor failure as `LAB-EDGE-017` and the GitHub pagination failure as
 
 **Practice.** Make a native child span for each signal. Use it to identify the telemetry handler. Match its trace and parent span IDs as well as the turn ID before collecting events.
 
-**Check.** Two agents in separate instances used the same turn ID and trace root in [overlapping captures](../test/jido_lab/run_test.exs). Each capture recorded only its own Action. All 17 trace, Workbench and incident tests passed. [LAB-EDGE-019](plans/jido-sharp-edge-backlog.md#lab-edge-019--one-jido-instance-accepts-colliding-caller-turn-ids) records the SDK reproduction.
+**Check.** The [overlapping captures](../test/jido_lab/run_test.exs) now start two agents on the same Jido instance. Both turns commit with the shared caller ID and each trace records its own Action. [LAB-EDGE-019](plans/jido-sharp-edge-backlog.md#lab-edge-019--one-jido-instance-accepts-colliding-caller-turn-ids) records the fix.
 
 ## 56. Use the Chat item ID to identify a booking request
 
@@ -949,3 +986,27 @@ Docker. Live inference was excluded. Formatting, diff checks, all 100
 practice records, and all 30 runnable case guides and test tags passed.
 The [upstream backlog](plans/jido-sharp-edge-backlog.md) records package
 findings and the available reproductions.
+
+## Cross-journey application
+
+The [catalog test](../test/jido_lab/catalog_test.exs) runs the default
+Workbench input through every offline case and checks completion and
+cleanup. The named Docker Realm case has a separate stress test.
+
+| Journey | Evidence reviewed |
+| --- | --- |
+| Agent Operations | Match the worker address and waiting turn across replacement. Check the typed lease error and zero additional provider calls. |
+| Coding Agent | Read Realm bytes and revisions independently. Match Shell completion and GitHub draft head to the checked work. |
+| Content Publishing | Confirm removal in the Telegram journal before saving a retraction. Check replay and source revocation. |
+| Document Work | Use the Docs client's normalized body, check typed revision refusal and lost reply, and re-read the accepted revision. |
+| Incident Response | Check specialist reports at the receiving agent and reject reports for an older owner or revision. |
+| Planning and Monitoring | Check the typed Calendar error after an accepted write. Recover the reservation and verify one provider event for the winner. |
+| Software Delivery | Re-read the reviewed artifact and recover the same approved draft through a provider lookup. |
+| Support Operations | Check actor and case ownership before escalation. Verify the linked issue and zero new issues on replay. |
+| Team Communication | Check the typed revoked-grant result, the retained Realm copy, scoped Memory, and isolated control conversation. |
+| Work Systems | Read the saved cell, current budget, and original Loom wait across worker restart and replay. |
+
+The [Docs client check](../test/jido_lab/connect_regression_test.exs)
+reads a synthetic provider body through the default client and checks the
+approved batch write at the HTTP boundary. The review scenario projects
+paragraph text runs and observes provider insertion before the final newline.

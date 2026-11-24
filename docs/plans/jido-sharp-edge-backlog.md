@@ -9,7 +9,33 @@ problem a stable ID. Record the first example that exposed it and append
 other affected examples to the same item. Use synthetic inputs and remove
 credentials and private data from evidence.
 
-## Open items
+## Upstream review
+
+All 18 PRs in this batch merged on November 24, 2026. Findings 009, 017,
+018, and 019 have earlier fixes recorded below.
+
+| Finding | Change | Pull request |
+| --- | --- | --- |
+| 001 | Document agent and host file results | [jido_realm #45](https://github.com/agentjido/jido_realm/pull/45) |
+| 002 | Clarify route state and reply mapping | [jido #550](https://github.com/agentjido/jido/pull/550) |
+| 003 | Clarify resolvable runtime addresses | [jido #548](https://github.com/agentjido/jido/pull/548) |
+| 004 | Fix provider dependency setup guidance | [jido_connect #141](https://github.com/agentjido/jido_connect/pull/141) |
+| 005 | Diagnose cancellation transport log | [jido_harness #103](https://github.com/agentjido/jido_harness/pull/103) |
+| 006 | Document migration to bundled Discord | [jido_chat_discord #34](https://github.com/agentjido/jido_chat_discord/pull/34) |
+| 007 | Retain Gmail attachment references | [jido_connect #143](https://github.com/agentjido/jido_connect/pull/143) |
+| 008 | Restore Mem0 compatibility with Jido V3 | [jido_memory_mem0 #2](https://github.com/agentjido/jido_memory_mem0/pull/2) |
+| 010 | Document standalone Browser migration to Core | [jido #547](https://github.com/agentjido/jido/pull/547) |
+| 011 | Validate Realm grants during binding | [jido_realm #46](https://github.com/agentjido/jido_realm/pull/46) |
+| 012 | Recover from corrected Agent declarations on reload | [Jido #555](https://github.com/agentjido/jido/pull/555) |
+| 013 | Document V3 tool context migration | [jido #549](https://github.com/agentjido/jido/pull/549) |
+| 014 | Fix Notion user OAuth page reads | [jido_connect #142](https://github.com/agentjido/jido_connect/pull/142) |
+| 015 | Correct the ArborMCP bridge guide | [jido_connect #140](https://github.com/agentjido/jido_connect/pull/140) |
+| 016 | Clarify inline Flow function scope | [jido #554](https://github.com/agentjido/jido/pull/554) |
+| 020 | Fix inline Flow Action compile ordering | [jido #553](https://github.com/agentjido/jido/pull/553) |
+| 021 | Update topology lifecycle guide APIs | [jido #552](https://github.com/agentjido/jido/pull/552) |
+| 022 | Update durable wait delivery examples | [jido #551](https://github.com/agentjido/jido/pull/551) |
+
+## Findings
 
 ### LAB-EDGE-001 · Realm action file results differ from host file results
 
@@ -215,14 +241,17 @@ credentials and private data from evidence.
   as `"insert_text"`. `"insertText"` returns
   `:unsupported_batch_update_operation` before the request reaches the plug.
   The request was captured locally. Google received no calls.
-- **Impact and status** — The public batch action cannot send a supported
-  insert operation with the expected REST key through its default client.
-  Rank 25 is blocked on the Docs write boundary.
+- **Impact and status** — Fixed in [Connect #128](https://github.com/agentjido/jido_connect/pull/128)
+  at `be877ed3`. The Lab commits an approved action through the default
+  client and checks `insertText`, `deleteContentRange`, and the required
+  revision in the local HTTP request. The review example supplies Google's
+  `endOfSegmentLocation` field inside the insert payload.
+  [Lab Connect checks](../../test/jido_lab/connect_regression_test.exs)
   [Operation validator](../../../jido_connect/jido_connect/apps/jido_connect_google_docs/lib/jido_connect/google/docs/batch_update_request.ex)
   · [Request encoder](../../../jido_connect/jido_connect/apps/jido_connect_google_docs/lib/jido_connect/google/docs/client/documents.ex#L29)
   · [Google Docs REST request schema](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/request)
 
-### LAB-EDGE-010 · Jido Browser requires Jido V2
+### LAB-EDGE-010 · Standalone Browser dependency conflicts with Jido V3
 
 - **Package and revision** — `jido_browser` at
   `a797c0c4e938fb0c87172fb2ab2f0fb4080f6944`.
@@ -236,9 +265,13 @@ credentials and private data from evidence.
   requires `jido ~> 2.4`. Browser also declares `zoi ~> 0.18.11`.
   The Lab resolves Zoi 0.19.
 - **Impact and status** — The original proof used Playwright Chromium.
-  Both ranks and their source are now archived. Jido Browser remains
-  incompatible with this Lab.
-  [Browser dependencies](../../../jido_adapters/jido_browser/mix.exs#L57)
+  Both ranks and their source are archived. Jido V3 now includes opt-in
+  browser tools through [Core #526](https://github.com/agentjido/jido/pull/526),
+  first merged into `release/v3` and now included in `main`. Use Core for
+  browser-assisted search and fetch. Form input and screenshots need a
+  separate V3-compatible integration. The dependency conflict above
+  describes the archived cases.
+  [Core migration PR](https://github.com/agentjido/jido/pull/547)
 
 ### LAB-EDGE-011 · A Realm binding accepts a file operation name as a grant
 
@@ -284,8 +317,30 @@ credentials and private data from evidence.
   again restores the preference memory workbench and its three checks.
 - **Impact and status** — The workbench returns an error until the Lab
   server restarts. After the restart, both guided runs and their
-  workbench ExUnit checks pass. The reason the reloader still reports
-  the validation error remains unconfirmed.
+  workbench ExUnit checks pass.
+- **Root cause** — Both corrections compile with plain Elixir in the same
+  BEAM instance and in a fresh instance. A dependency-free Mix fixture
+  reproduced the failure on Elixir 1.19.5 and 1.20.4. After an
+  `@after_verify` error, Mix removes the failed BEAM file from disk but
+  leaves the failed module loaded. On retry, the verifier reads the old
+  module. Unloading that module before the retry made the correction
+  pass on Elixir 1.20.4.
+- **Upstream fix** — The Elixir compiler now loads the new module when an
+  older version is already loaded. The Mix fixture and both Phoenix
+  1.8.16 reload fixtures passed on Elixir `main` at `ac4ff07` with OTP 29.
+  [Elixir issue #16166](https://github.com/elixir-lang/elixir/issues/16166)
+  · [Fix commit](https://github.com/elixir-lang/elixir/commit/1fa2f8cc8a8b2b39427f754045a2a858aa9fb6e3)
+- **Stable backport** — The Mix retry, both Phoenix reload cases, and the
+  upstream regression test failed on Elixir 1.20.5 with OTP 29. They passed
+  with the local `v1.20` backport, along with 57 Mix compiler tests and 77
+  compiler and type integration tests. The backport was dropped before
+  submission. A Jido-only mitigation could validate declaration-local data
+  before the compiler loads the Agent module.
+- **Jido mitigation** — Jido #555 merged as `c894207b`. It validates declared
+  reply sources and inline Action output paths before it emits the Agent module. Both
+  corrections passed in the same Mix and Phoenix processes on Elixir
+  1.20.4. Checks for external Actions and Plugins still run after
+  compilation. [Jido #555](https://github.com/agentjido/jido/pull/555)
   [Inline Action compiler](../../../jido_core/jido/lib/jido/action/inline/compiler.ex)
   · [Route schema check](../../../jido_core/jido/lib/jido/agent/route.ex)
 
@@ -453,8 +508,9 @@ credentials and private data from evidence.
 - **Observed** — The server removes the monitor before it calls the backend.
   A rejected cancellation leaves the command in state and removes its monitor.
   The worker then exits without a completion message. The server stays busy.
-- **Impact and status** — Keep the monitor until the backend confirms
-  cancellation. The Lab closes its isolated session when a run fails.
+- **Impact and status** — Fixed in [Shell #83](https://github.com/agentjido/jido_shell/pull/83)
+  at `1de8d02`. The Lab checks that a worker crash after a refused
+  cancellation clears the command and that the same session runs another command.
   [Shell cancellation](../../../jido_workspace/jido_shell/lib/jido_shell/shell_session_server.ex#L353)
   · [Lab cancellation case](../../lib/jido_lab/journeys/coding_agent/cases/req_llm_cancel_check/scenario_test.exs)
 
@@ -472,9 +528,11 @@ credentials and private data from evidence.
   identify page 2.
 - **Observed** — The first provider request omits the page. The reply still
   identifies page 2. The second provider request includes `page=2`.
-- **Impact and status** — Load the client module before checking whether it
-  exports the paginated function. A caller can otherwise accept page 1 as page
-  2 after a cold start. The Lab fixture explicitly loads the built-in client.
+- **Impact and status** — Fixed in [Connect #129](https://github.com/agentjido/jido_connect/pull/129)
+  at `09ae02d9`. The Lab uses an unloaded client in a fresh VM and checks
+  the first request and its response metadata. The fixture uses normal
+  client loading.
+  [Lab Connect checks](../../test/jido_lab/connect_regression_test.exs)
   [Issue list handler](../../../jido_connect/jido_connect/apps/jido_connect_github/lib/jido_connect/github/handlers/actions/list_issues.ex)
   · [Team Communication fixture](../../lib/jido_lab/journeys/team_communication/cases/withdraw_evidence/scenario.ex)
 
@@ -497,10 +555,10 @@ credentials and private data from evidence.
   turn with `status: :failed, error: :already_started`. The held call
   returns an execution error, “Owned Runic Worker stopped.” Separate
   instances with the same ID both commit.
-- **Impact and status** — The runner uses the caller turn ID as its worker
-  ID. Generate unique IDs for the instance until the SDK defines and
-  enforces the scope. The Lab trace collector uses a separate trace span
-  for each capture.
+- **Impact and status** — Fixed in [Core #546](https://github.com/agentjido/jido/pull/546)
+  at `fd8f4ea4`. The Lab checks that both overlapping turns commit on
+  the same instance, return the same caller turn ID, and record their
+  own traced action.
   [Call options](../../../jido_core/jido/lib/jido/agent_server.ex)
   · [Worker creation](../../../jido_core/jido/lib/jido/agent_server/worker.ex#L2434)
   · [Lab capture test](../../test/jido_lab/run_test.exs)

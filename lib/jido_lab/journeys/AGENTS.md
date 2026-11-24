@@ -3,6 +3,8 @@
 Use the [integration journey map](../../../docs/integration-journey-map.md)
 to find the use case and SDK contract. Add a scenario when it proves a
 contract or a failure case that the current scenarios do not cover.
+Use the [best practices](../../../docs/jido-implementation-practices.md#best-practices)
+to review the case.
 
 Put each scenario directly under `lib/jido_lab/journeys/<journey>/cases/`.
 Use lowercase folder names with underscores. Assign each stable scenario ID
@@ -115,6 +117,8 @@ mix test lib/jido_lab/journeys/<journey>/cases/<scenario> --only lab_verificatio
   Restore a rejected path only while its intended checkout identity matches.
 - Use the package's normalized SDK result shape in fixtures. Check stored
   data, provider calls, and resource cleanup in addition to the agent reply.
+  Match expected failures by type or reason and check the refused effect.
+  Keep the default client in the path when testing provider request encoding.
   Keep the agent trace if a later observation fails. Match events to the
   submitted signal span. Show a lost call reply as unknown and keep the
   submitted turn ID for recovery. Add selected tool arguments to the span
@@ -127,8 +131,8 @@ mix test lib/jido_lab/journeys/<journey>/cases/<scenario> --only lab_verificatio
   context. When the caller owns the Session, keep the returned Thread
   entries with that caller and verify the agent Session is unchanged.
 
-See the [verified implementation practices](../../../docs/jido-implementation-practices.md)
-for examples and checks.
+The [catalog test](../../../test/jido_lab/catalog_test.exs) runs the default
+offline Workbench inputs. Use focused tests for failure variants and stress.
 
 ## Planned scenarios
 

@@ -1,5 +1,6 @@
 defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
   alias Jido.{AgentServer, Chat}
+  alias Jido.Connect.Error.ProviderError
   alias Jido.Lab.{ApprovalPanel, Runtime, SQLite}
   alias Jido.Lab.Chat.Telegram.Fixture, as: Telegram
   alias Jido.Lab.Journeys.DocumentWork.{Agent, DocsFixture, Record, Review}
@@ -123,8 +124,8 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
 
   defp replay_comment(state) do
     with {:ok, %{message: message}} <- send_comment(state, @comment),
-         {:error, reason} <- send_comment(state, "Replace the approved release plan."),
-         true <- inspect(reason) =~ "review_comment_payload_changed",
+         {:error, %{details: %{reason: :review_comment_payload_changed}}} <-
+           send_comment(state, "Replace the approved release plan."),
          {:ok, %{message: ^message, comment: @comment <> "\n"}} <- record(state) do
       {:ok, state, [{"Identical replay accepted", true}, {"Changed replay refused", true}]}
     else
@@ -185,18 +186,21 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
     end
   end
 
-  defp conflict(state, error) do
-    with true <- inspect(error) =~ "revision_conflict",
-         %{document: %{text: @changed}, writes: [%{accepted: false, revision: "rev-1"}]} <-
+  defp conflict(state, %ProviderError{reason: :revision_conflict, status: 409}) do
+    with %{document: %{text: @changed}, writes: [%{accepted: false, revision: "rev-1"}]} <-
            DocsFixture.snapshot(state.id),
          {:ok, %{published: nil, base: "rev-1"}} <- record(state) do
       {:ok, state, [{"Rejected base revision", "rev-1"}, {"Successful writes", 0}]}
     end
   end
 
-  defp lost_reply(%{lose_reply?: true} = state, error) do
-    with true <- inspect(error) =~ "write_reply_lost",
-         {:ok, %{published: nil, approved_digest: digest, digest: digest}} <- record(state),
+  defp conflict(_state, error), do: {:error, error}
+
+  defp lost_reply(%{lose_reply?: true} = state, %ProviderError{
+         reason: :write_reply_lost,
+         status: 503
+       }) do
+    with {:ok, %{published: nil, approved_digest: digest, digest: digest}} <- record(state),
          %{document: %{text: @final_draft, revision_id: "rev-3"}} <-
            DocsFixture.snapshot(state.id) do
       {:ok, state, [{"Provider accepted the write", true}, {"Published receipt", "Pending"}]}

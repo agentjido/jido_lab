@@ -237,13 +237,14 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
     end
   end
 
-  defp blocked(state, error) do
-    with true <- inspect(error) =~ "evidence_grant_revoked",
-         {:ok, bytes} <- Host.read(state.realm, Evidence.path("42")),
+  defp blocked(state, %{details: %{reason: :evidence_grant_revoked}}) do
+    with {:ok, bytes} <- Host.read(state.realm, Evidence.path("42")),
          true <- String.contains?(bytes, @old.url) do
       {:ok, state, [{"Granted", false}, {"Stale copy still present", true}]}
     end
   end
+
+  defp blocked(_state, error), do: {:error, error}
 
   defp room_memory(state, room),
     do: ETS.recall(MemoryStore.binding(state.id, room), :evidence, %{}, 10, %{})

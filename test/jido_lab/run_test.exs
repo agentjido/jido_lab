@@ -260,45 +260,43 @@ defmodule Jido.Lab.RunTest do
     end)
   end
 
-  test "concurrent agents can use the same turn ID in independent captures" do
-    runtime = __MODULE__.TraceRuntime
-    start_supervised!({Jido, name: runtime, namespace: "lab/trace-tests"})
-
+  test "concurrent agents on the same runtime can share a caller turn ID" do
     Runtime.with_agent(Probe, fn first ->
-      assert {:ok, second} = Jido.start_agent(runtime, Probe, id: Jido.Id.uuid7())
-      assert :ok = AgentServer.await_ready(second)
+      Runtime.with_agent(Probe, fn second ->
+        root = Jido.Trace.new()
+        turn_id = Jido.Id.uuid7()
+        owner = self()
+        hold = Signal.new!("probe.hold", %{}, source: "/lab/observation-probe")
+        read = Signal.new!("probe.read", %{}, source: "/lab/observation-probe")
 
-      root = Jido.Trace.new()
-      turn_id = Jido.Id.uuid7()
-      owner = self()
-      hold = Signal.new!("probe.hold", %{}, source: "/lab/observation-probe")
-      read = Signal.new!("probe.read", %{}, source: "/lab/observation-probe")
+        release = fn ->
+          send(owner, {:held, self()})
 
-      release = fn ->
-        send(owner, {:held, self()})
-
-        receive do
-          :release -> :ok
-        after
-          1_000 -> raise "fixture did not release the action"
+          receive do
+            :release -> :ok
+          after
+            1_000 -> raise "fixture did not release the action"
+          end
         end
-      end
 
-      task =
-        Task.async(fn ->
-          Trace.capture(root, first, hold, turn_id: turn_id, context: %{release: release})
-        end)
+        task =
+          Task.async(fn ->
+            Trace.capture(root, first, hold, turn_id: turn_id, context: %{release: release})
+          end)
 
-      assert_receive {:held, worker}, 500
+        assert_receive {:held, worker}, 500
 
-      try do
-        assert {{:ok, _}, %{actions: [%{name: "probe.read"}]}} =
-                 Trace.capture(root, second, read, turn_id: turn_id)
-      after
-        send(worker, :release)
-      end
+        try do
+          assert {{:ok, %{status: :committed, turn_id: ^turn_id}},
+                  %{actions: [%{name: "probe.read"}]}} =
+                   Trace.capture(root, second, read, turn_id: turn_id)
+        after
+          send(worker, :release)
+        end
 
-      assert {{:ok, _}, %{actions: [%{name: "probe.hold"}]}} = Task.await(task)
+        assert {{:ok, %{status: :committed, turn_id: ^turn_id}},
+                %{actions: [%{name: "probe.hold"}]}} = Task.await(task)
+      end)
     end)
   end
 end

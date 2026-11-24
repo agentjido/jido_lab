@@ -33,6 +33,25 @@ The Lab overrides the transitive Core pin and keeps JSV at 0.28, which
 uses IDNA 8. The lockfile records the resolved versions of the remote
 dependencies.
 
+### Reproduce the upstream patch checks
+
+Lab uses the Core and Connect checkouts in `.jido_lab/sdk/` when present.
+Create these worktrees from the Lab root to use the verified revisions
+without switching branches in the workspace.
+
+```sh
+git -C ../jido_core/jido fetch origin main
+git -C ../jido_core/jido worktree add --detach "$PWD/.jido_lab/sdk/jido" fd8f4ea4d3f625f985a0d268bfec1bca95560c1f
+git -C ../jido_connect/jido_connect fetch origin release/3.0
+git -C ../jido_connect/jido_connect worktree add --detach "$PWD/.jido_lab/sdk/jido_connect" 09ae02d92832caa59bd03d85791380e395768af1
+mix setup
+mix test
+```
+
+The Shell revision is pinned in `mix.lock`. See the
+[sharp-edge backlog](docs/plans/jido-sharp-edge-backlog.md) for the checks
+and the upstream pull requests.
+
 ## Set the default model
 
 Open **Settings** in the Lab. Choose **LM Studio** and enter the model ID

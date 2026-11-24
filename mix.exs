@@ -41,6 +41,9 @@ defmodule Jido.Lab.MixProject do
   #
   # Type `mix help deps` for examples and options.
   defp deps do
+    core = sdk_checkout("jido", "../jido_core/jido")
+    connect = sdk_checkout("jido_connect", "../jido_connect/jido_connect")
+
     [
       {:phoenix, "~> 1.8.16"},
       {:phoenix_html, "~> 4.1"},
@@ -54,23 +57,31 @@ defmodule Jido.Lab.MixProject do
       {:dotenvy, "~> 1.2"},
       {:req, "~> 0.7"},
       {:req_llm, "~> 1.31.0"},
-      {:jido, path: "../jido_core/jido", override: true},
+      {:jido, path: core, override: true},
       {:jido_chat, path: "../jido_chat/jido_chat"},
-      {:jido_connect, path: "../jido_connect/jido_connect/apps/jido_connect"},
+      {:jido_connect, path: Path.join(connect, "apps/jido_connect")},
       {:arbor_mcp, "== 2.0.0-rc.7"},
-      {:jido_connect_github, path: "../jido_connect/jido_connect/apps/jido_connect_github"},
-      {:jido_connect_gmail, path: "../jido_connect/jido_connect/apps/jido_connect_gmail"},
+      {:jido_connect_github, path: Path.join(connect, "apps/jido_connect_github")},
+      {:jido_connect_gmail, path: Path.join(connect, "apps/jido_connect_gmail")},
       {:jido_connect_google_calendar,
-       path: "../jido_connect/jido_connect/apps/jido_connect_google_calendar"},
-      {:jido_connect_google_docs,
-       path: "../jido_connect/jido_connect/apps/jido_connect_google_docs"},
-      {:jido_connect_hubspot, path: "../jido_connect/jido_connect/apps/jido_connect_hubspot"},
-      {:jido_connect_notion, path: "../jido_connect/jido_connect/apps/jido_connect_notion"},
-      {:jido_connect_zendesk, path: "../jido_connect/jido_connect/apps/jido_connect_zendesk"},
+       path: Path.join(connect, "apps/jido_connect_google_calendar")},
+      {:jido_connect_google_docs, path: Path.join(connect, "apps/jido_connect_google_docs")},
+      {:jido_connect_hubspot, path: Path.join(connect, "apps/jido_connect_hubspot")},
+      {:jido_connect_notion, path: Path.join(connect, "apps/jido_connect_notion")},
+      {:jido_connect_zendesk, path: Path.join(connect, "apps/jido_connect_zendesk")},
       {:ash_jido, github: "agentjido/ash_jido", ref: "ae6ebdfadad0676ce5047a6b8aa580cd66ad7012"},
       # Keep the Lab on the patched IDNA line through JSV.
       {:jsv, "~> 0.28.0", override: true},
       {:jido_realm, path: "../jido_workspace/jido_realm"},
+      {:jido_shell,
+       github: "agentjido/jido_shell",
+       ref: "1de8d0299d63acb2d1e85655d63310906b16f178",
+       override: true},
+      # Keep Shell and Realm on Realm's VFS revision.
+      {:jido_vfs,
+       github: "agentjido/jido_vfs",
+       ref: "d8e473ca68c6e230f9aac2e63b9da47cc5382c0d",
+       override: true},
       {:jido_memory, path: "../jido_memory/jido_memory"},
       {:jido_praxis, path: "../jido_workflow/jido_praxis"},
       {:jido_ui, github: "agentjido/jido_ui", ref: "6cce8e7f6c852e03366a8c7cd39dcdd346e3126b"},
@@ -85,6 +96,11 @@ defmodule Jido.Lab.MixProject do
       {:lumis_wasm_elixir, "~> 0.26.8"},
       {:bandit, "~> 1.5"}
     ]
+  end
+
+  defp sdk_checkout(name, sibling) do
+    checkout = Path.join(".jido_lab/sdk", name)
+    if File.regular?(Path.join(checkout, "mix.exs")), do: checkout, else: sibling
   end
 
   # Aliases are shortcuts or tasks specific to the current project.

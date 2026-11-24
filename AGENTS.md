@@ -12,8 +12,9 @@ connector effects. Leave model answer quality to model evaluations.
 Use the [integration journey map](docs/integration-journey-map.md) to find
 coverage and gaps. Update the map when you add a use case or change the SDK
 coverage of a journey.
-See [Jido implementation practices](docs/jido-implementation-practices.md)
-for patterns verified by Lab integration checks.
+Use the [Jido Lab best practices](docs/jido-implementation-practices.md#best-practices)
+when you design or review a case. The numbered records provide the checks
+that established each practice.
 
 Read the [scenario instructions](lib/jido_lab/journeys/AGENTS.md) before you
 add or change a Lab scenario. Preserve IDs when you move a scenario or

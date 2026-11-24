@@ -1,5 +1,6 @@
 defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
   alias Jido.{AgentServer, Chat, Loom, Signal}
+  alias Jido.Connect.Error.ProviderError
   alias Jido.Lab.{ApprovalPanel, Runtime, SQLite}
   alias Jido.Lab.Chat.Telegram.Fixture, as: Telegram
   alias Jido.Lab.Journeys.PlanningMonitoring.{Agent, CalendarFixture, Request, Reservation}
@@ -211,9 +212,13 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
 
   defp recover_winner(%{lose_reply?: false}, agent, _id, {:ok, winner}), do: {:ok, agent, winner}
 
-  defp recover_winner(%{lose_reply?: true} = state, agent, id, {:error, error}) do
-    with true <- inspect(error) =~ "Calendar reply lost after creation",
-         {:ok, %{room: room, status: "reserved", event: nil}} <- saved(state, id),
+  defp recover_winner(
+         %{lose_reply?: true} = state,
+         agent,
+         id,
+         {:error, %ProviderError{reason: :write_reply_lost, status: 503}}
+       ) do
+    with {:ok, %{room: room, status: "reserved", event: nil}} <- saved(state, id),
          1 <- CalendarFixture.creates(state.id),
          :ok <- Runtime.stop_agent(agent),
          false <- Process.alive?(agent),

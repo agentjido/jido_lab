@@ -33,6 +33,10 @@ for this map. Proposed combinations require their own compatibility check.
 | [`jido_memory`](../../jido_memory/jido_memory/README.md) | Declare memory collections and grants. Store and recall facts, decisions, or evidence across turns under the correct scope. | Lab path dependency. Rank 6 verified `2.0.0` at `83927cd` with a scoped ETS collection and durable Ash grants. |
 | [`jido_praxis`](../../jido_workflow/jido_praxis/README.md) | Private work-system execution. HTN selects a versioned procedure and Loom executes it and records waits and history. Holon adds an inbox and recovery. VSM supplies coordination when a scenario needs separate roles. | Private Lab workspace dependency. Rank 1 verified `3006b51` with the Lab Core revision and the pinned private Tune dependency. |
 
+Jido V3 provides opt-in browser tools for search and fetch. Use Core for
+these cases. Form input and screenshots require a separate V3-compatible
+integration. [Core Browser merge](https://github.com/agentjido/jido/pull/526)
+
 ### AshJido as the persistence foundation
 
 - **Domain records.** Use Ash resources for durable cases, jobs, approvals,
@@ -241,6 +245,8 @@ cases exercise. GitHub calls use a local transport fixture.
 
 ## Completion checks
 
+Use the [Lab best practices](jido-implementation-practices.md#best-practices)
+when you check a journey.
 For each new case, record the ingress, package handoff, ID or revision that
 must survive it, and the independent observation that decides the result.
 Use fixture responses and controlled event order to reproduce any failure.
@@ -248,3 +254,5 @@ Use the trace to explain the result and ExUnit to decide the verdict. Record
 package defects in the [sharp-edge backlog](plans/jido-sharp-edge-backlog.md).
 Keep provider and credential setup at the run boundary so a future live check
 can use the same agent and observations.
+The [catalog test](../test/jido_lab/catalog_test.exs) exercises every default
+offline Workbench case. The named Realm Docker test runs with `:stress`.

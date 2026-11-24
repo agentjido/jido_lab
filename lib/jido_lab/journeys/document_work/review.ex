@@ -124,11 +124,14 @@ defmodule Jido.Lab.Journeys.DocumentWork.Review do
   end
 
   defp write_input(record, document, revision) do
+    # Docs inserts before the body's final newline.
+    text = "\n" <> String.replace_suffix(record.comment, "\n", "")
+
     %{
       document_id: document,
       write_control: %{"requiredRevisionId" => revision},
       requests: [
-        %{"insert_text" => %{"end_of_segment_location" => %{}, "text" => record.comment}}
+        %{"insert_text" => %{"endOfSegmentLocation" => %{}, "text" => text}}
       ]
     }
   end
@@ -173,11 +176,25 @@ defmodule Jido.Lab.Journeys.DocumentWork.Review do
 
   def read_remote(%{id: id, options: options}) do
     case Connect.invoke(Connect.Google.Docs, @get, %{document_id: id}, options) do
-      {:ok, %{document: %{document_id: ^id}}} = result -> result
+      {:ok, %{document: %{document_id: ^id} = document}} -> review_document(document)
       {:ok, _} -> {:error, :review_document_changed}
       {:error, _} = error -> error
     end
   end
+
+  defp review_document(%{document_id: id, revision_id: revision, body: %{"content" => content}})
+       when is_binary(revision) and is_list(content) do
+    text =
+      for %{"paragraph" => %{"elements" => elements}} <- content,
+          %{"textRun" => %{"content" => text}} <- elements,
+          is_binary(text),
+          into: "",
+          do: text
+
+    {:ok, %{document: %{document_id: id, revision_id: revision, text: text}}}
+  end
+
+  defp review_document(_document), do: {:error, :unsupported_review_document}
 
   def draft_path, do: @draft
   def digest(bytes), do: Base.encode16(:crypto.hash(:sha256, bytes), case: :lower)

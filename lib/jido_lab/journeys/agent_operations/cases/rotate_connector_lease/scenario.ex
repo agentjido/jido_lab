@@ -195,13 +195,14 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
     end
   end
 
-  defp expired(state, error) do
-    with true <- inspect(error) =~ "credential_lease_expired",
-         ["west-original", "east-original"] <- requests(state),
+  defp expired(state, %Error.AuthError{reason: :credential_lease_expired}) do
+    with ["west-original", "east-original"] <- requests(state),
          {:ok, %{rotated: false, receipt: nil}} <- job(state, "west") do
       {:ok, state, [{"Provider requests", 2}, {"Expired lease reached provider", false}]}
     end
   end
+
+  defp expired(_state, error), do: {:error, error}
 
   defp wrong_connection(state, %{details: %{reason: :rotation_scope_changed}}) do
     with ["west-original", "east-original"] <- requests(state),

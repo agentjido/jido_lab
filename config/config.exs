@@ -12,9 +12,21 @@ config :jido_lab,
 
 config :jido_lab,
   ash_domains: [
-    Jido.Lab.MarketplaceListing.Domain,
-    Jido.Lab.TelegramFileIntake.Domain
+    Jido.Lab.Journeys.SoftwareDelivery.Domain,
+    Jido.Lab.LoomStore.Domain,
+    Jido.Lab.Journeys.AgentOperations.Domain,
+    Jido.Lab.Journeys.IncidentResponse.Domain,
+    Jido.Lab.Journeys.TeamCommunication.Domain,
+    Jido.Lab.Journeys.PlanningMonitoring.Domain,
+    Jido.Lab.Journeys.DocumentWork.Domain,
+    Jido.Lab.Journeys.SupportOperations.Domain,
+    Jido.Lab.Journeys.ContentPublishing.Domain,
+    Jido.Lab.Journeys.WorkSystems.Domain
   ]
+
+config :jido_praxis, Jido.Loom,
+  storage: Jido.Loom.Storage.JidoStore,
+  store: {AshJido.Persistence.Adapter, resource: Jido.Lab.LoomStore.Record}
 
 config :ash, default_string_length_count: :codepoints
 

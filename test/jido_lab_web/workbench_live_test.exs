@@ -59,6 +59,20 @@ defmodule Jido.Lab.Web.WorkbenchLiveTest do
     assert has_element?(view, "#missing-scenario-title", "Scenario unavailable")
   end
 
+  test "the factory Workbench recovers a draft after a lost reply", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/workbench/lost-publication-reply")
+
+    view
+    |> form("#run-config")
+    |> render_submit(%{"config" => %{"failure" => "after-create"}})
+
+    view |> element("button[phx-click=run-all]") |> render_click()
+
+    assert has_element?(view, "#wb-run-status", "Completed")
+    assert has_element?(view, "#latest-evidence", "already_published")
+    assert has_element?(view, "#latest-evidence", "Chat replies")
+  end
+
   test "the issue-to-draft Workbench keeps the replies and calls under their own steps", %{
     conn: conn
   } do

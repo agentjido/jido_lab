@@ -1,5 +1,5 @@
-defmodule Jido.Lab.Journeys.CodingAgent.GitFixture do
-  @moduledoc "Temporary local Git history for Coding Agent cases."
+defmodule Jido.Lab.GitFixture do
+  @moduledoc "Temporary local Git history for Lab cases."
 
   @git_config [
     "-c",
@@ -52,6 +52,16 @@ defmodule Jido.Lab.Journeys.CodingAgent.GitFixture do
   end
 
   def read(root, commit, path), do: git(root, ["show", commit <> ":" <> path])
+  def changed_paths(root, base, commit), do: git(root, ["diff", "--name-only", base, commit])
+
+  def clean(root) do
+    case git(root, ["status", "--porcelain"]) do
+      {:ok, ""} -> :ok
+      {:ok, _} -> {:error, :checkout_has_local_changes}
+      error -> error
+    end
+  end
+
   def close(root), do: File.rm_rf(root)
 
   defp write_files(root, files) do

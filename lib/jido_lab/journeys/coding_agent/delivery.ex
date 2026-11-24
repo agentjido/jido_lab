@@ -1,9 +1,10 @@
 defmodule Jido.Lab.Journeys.CodingAgent.Delivery do
+  alias Jido.Lab.GitFixture
   @moduledoc "Checks, reviews, and publishes an exact candidate commit."
 
   alias Jido.{Connect, Joi, Realm}
   alias Jido.Connect.GitHub.Client.Transport
-  alias Jido.Lab.Journeys.CodingAgent.{GitFixture, Workspace}
+  alias Jido.Lab.Journeys.CodingAgent.Workspace
   alias Jido.Lab.Scenario.Trace
 
   use Jido.Action,

@@ -1,13 +1,25 @@
 # Jido Lab instructions
 
+**Jido Lab is an SDK integration eval suite.**
+
+Use this purpose to decide which journeys, use cases, and scenarios belong in
+the Lab. Each scenario must name the Jido SDK contract it exercises and the
+observable effect that determines its verdict. Run the real Jido packages at
+that boundary. Use scripted model responses as test inputs. Judge SDK behavior
+such as signal routing, tool dispatch, grants, revisions, recovery, and
+connector effects. Leave model answer quality to model evaluations.
+
+Use the [integration journey map](docs/integration-journey-map.md) to find
+coverage and gaps. Update the map when you add a use case or change the SDK
+coverage of a journey.
+
 Read the [scenario instructions](lib/jido_lab/journeys/AGENTS.md) before you
 add or change a Lab scenario. Preserve IDs when you move a scenario or
 change the order of the catalog.
 
-Use runnable scenarios to verify Jido integrations. Name the package boundary
-and the observable result. Send inputs as Jido signals to a running agent
-through its runtime or package ingress API. Keep fixture setup, cleanup, and
-independent checks in the scenario harness.
+Send inputs as Jido signals to a running agent through its runtime or package
+ingress API. Keep fixture setup, cleanup, and independent checks in the
+scenario harness.
 
 Use `Jido.Lab` for Lab code and `Jido.Lab.Web` for Phoenix code. Keep shared
 code under `lib/jido_lab/` and shared Phoenix code under `lib/jido_lab_web/`.
@@ -51,11 +63,14 @@ or when Lab already owns the resource lifecycle. Put shared code under
   of the real tools and package integrations.
 - Reuse `Jido.Lab.LocalChat` and `Jido.Lab.Workspace` when they supply the
   fixture behavior the example needs.
-- Keep Ash domains and resources with the journeys that own them. Use
-  `Ash.DataLayer.Ets` for repeatable checks that only need in-process data.
-  Use separate storage for a scenario that demonstrates persistence across
-  BEAM restarts. Add a shared SQLite Repo when actual scenarios can share
-  its lifecycle and migrations. Give each test isolated data.
+- Use AshJido as the domain integration and persistence foundation for
+  journeys that need Ash records or an Ash-backed Jido store. Keep Ash
+  domains, resources, and policies with their journeys. Give Jido
+  checkpoints a separate private store resource. Use `Ash.DataLayer.Ets`
+  for in-process domain checks. Use a real local database with the adapter's
+  atomic operations for durable checkpoint checks. Share database setup
+  when scenarios can use the same lifecycle and migrations. Give each
+  test isolated data.
 
 ### Settings and test modes
 

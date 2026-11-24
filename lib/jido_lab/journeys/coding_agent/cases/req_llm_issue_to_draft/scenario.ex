@@ -1,8 +1,9 @@
 defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft do
+  alias Jido.Lab.GitFixture
+
   alias Jido.Lab.Journeys.CodingAgent.{
     Agent,
     DeliveryFixture,
-    GitFixture,
     PatchFixture,
     Workspace
   }

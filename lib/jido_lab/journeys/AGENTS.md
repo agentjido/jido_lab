@@ -1,5 +1,9 @@
 # Lab scenario instructions
 
+Use the [integration journey map](../../../docs/integration-journey-map.md)
+to find the use case and SDK contract. Add a scenario when it proves a
+contract or a failure case that the current scenarios do not cover.
+
 Put each scenario directly under `lib/jido_lab/journeys/<journey>/cases/`.
 Use lowercase folder names with underscores. Assign each stable scenario ID
 to one use case in the [journey index](../journeys.exs). If a scenario shows
@@ -48,10 +52,12 @@ For an agent-owned Chat connection, declare it with `chat do` and admit
 messages through `Jido.Chat.Plugin.ingest/3`. Use `Agent.cmd/3` and direct
 Action calls in focused tests where those calls are the subject of the test.
 
-Use scripted inference when a scenario needs a model to select tools. Run
-the real Jido integration and use its behavior to decide pass or fail. Check
-reply content when fields or values are part of the public contract. Leave
-judgments about model answer quality to model evaluations.
+Use scripted inference when the scenario needs a model response or tool
+request. Run the real Jido integration and use its behavior to decide pass
+or fail. For tool calls, check dispatch, the observed effect or rejection,
+and the result returned to the correct turn when those behaviors are part
+of the contract. Check reply fields and values that the public contract
+specifies.
 
 Tag the repeatable workbench tests with `:lab_verification`. Give slower or
 live-provider checks their own `:stress` or `:live` tag and leave them out of

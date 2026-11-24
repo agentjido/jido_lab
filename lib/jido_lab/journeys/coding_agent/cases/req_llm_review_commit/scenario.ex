@@ -1,6 +1,7 @@
 defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewCommit do
+  alias Jido.Lab.GitFixture
   alias Jido.Connect.GitHub.Webhook
-  alias Jido.Lab.Journeys.CodingAgent.{Agent, GitFixture, PatchFixture, Workspace}
+  alias Jido.Lab.Journeys.CodingAgent.{Agent, PatchFixture, Workspace}
   alias Jido.Lab.Scenario.Step
   alias Jido.Signal
 

@@ -24,9 +24,11 @@ requirements for new examples.
 Open [Jido Lab](http://127.0.0.1:4000). To use a different port, start with
 `PORT=4016 mix phx.server` and open port 4016 in the browser.
 
-The app binds to loopback. Core, Chat, Realm, and Connect use workspace
-checkouts. Use Chat V3 with Core V3. Use the Connect V3 umbrella for
+The app binds to loopback. Core, Chat, Realm, Connect, Memory, and Praxis
+use workspace checkouts. Use the V3-compatible Chat and Memory checkouts
+with Core V3. Use the Connect V3 umbrella for
 core and its providers. AshJido uses a pinned V3 Git revision.
+Praxis needs SSH access to the private Tune dependency recorded in the lockfile.
 The Lab overrides the transitive Core pin and keeps JSV at 0.28, which
 uses IDNA 8. The lockfile records the resolved versions of the remote
 dependencies.
@@ -58,6 +60,9 @@ Enum.each(ReqLLM.StreamResponse.tokens(stream), &IO.write/1)
 ```
 
 ## Journeys
+
+See the [integration journey map](docs/integration-journey-map.md) for active
+the 14 ranked fixture results, scenario guides, and deferred Studio work.
 
 The Coding Agent journey starts with a [ReqLLM patch example](lib/jido_lab/journeys/coding_agent/cases/req_llm_verified_patch/README.md).
 Run it to verify an edit made by the coding agent in a memory Realm.

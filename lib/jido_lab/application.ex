@@ -11,7 +11,13 @@ defmodule Jido.Lab.Application do
       Jido.Lab.Web.Telemetry,
       {Phoenix.PubSub, name: Jido.Lab.PubSub},
       {Jido, name: Jido.Lab.Runtime, namespace: "jido-lab/runtime"},
+      {Jido,
+       name: Jido.Lab.Journeys.AgentOperations.Workers,
+       namespace: "jido-lab/rollout-workers",
+       persistence: {Jido.Persistence.ETS, table: :jido_lab_rollout_workers}},
       Jido.Lab.Inference.Settings,
+      Jido.Lab.Journeys.TeamCommunication.MemoryStore,
+      {Registry, keys: :unique, name: Jido.Lab.Journeys.WorkSystems.Cells},
       {Task.Supervisor, name: Jido.Lab.FixtureTasks},
       # Start to serve requests, typically the last entry
       Jido.Lab.Web.Endpoint

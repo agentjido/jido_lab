@@ -1,9 +1,10 @@
 defmodule Jido.Lab.Journeys.CodingAgent.DeliveryFixture do
+  alias Jido.Lab.GitFixture
   @moduledoc "Owns local Git, the fixed Realm check, and captured GitHub requests."
 
   alias Jido.Connect.{Connection, Context, CredentialLease}
   alias Jido.Connect.GitHub.{Client, Webhook}
-  alias Jido.Lab.Journeys.CodingAgent.{Delivery, GitFixture, PatchFixture, Workspace}
+  alias Jido.Lab.Journeys.CodingAgent.{Delivery, PatchFixture, Workspace}
   alias Jido.Lab.Scenario.Step
   alias Jido.Realm.Session
 

@@ -70,6 +70,66 @@ mix test lib/jido_lab/journeys/<journey>/cases/<scenario>
 mix test lib/jido_lab/journeys/<journey>/cases/<scenario> --only lab_verification
 ```
 
+## SDK integration checks
+
+- Use a Jido Flow for steps that share an observation or depend on each
+  other. Pass the observed value and its revision to the next step.
+  Use the Jido execution boundary for Actions where the resources support
+  task execution. Keep local database work in the process that owns its
+  repository and transaction. Use a Flow map for repeated Actions and a
+  parallel component for independent checks on the same saved input. Use a
+  choice when the result of one check selects an external effect.
+- Get verified actor and service identities from runtime context. Keep
+  deployment identity in the agent definition. Use route defaults for
+  values that callers can override. Use the SDK signal schema at each package
+  ingress. Use the normalized Chat item ID for admission. Keep the provider
+  room and message IDs for replies. Check supported content in the route.
+- Bind a durable request to its target, content, revision, and approval
+  where they control its effects. Accept an exact replay. Reject a conflicting
+  replay before the affected integration runs. Check the saved connector
+  destination and Realm workspace identity before recovery performs I/O.
+- Save intent before an external write that can lose its reply. Read the
+  external state before you retry the write. Save the provider receipt ID
+  in the business record and the Signal ID in trace evidence.
+- Resolve the runtime target before committing an approval. Commit related
+  database changes together when they share a repository. Keep the saved wait
+  and worker run identifiers with their respective results. Create the wait
+  and the domain record in the same transaction when they share a store.
+  Confirm provider effects before the transaction that saves the receipt.
+  When a review authorizes a prepared connector action, save the portable
+  plan with the draft and include its ID in the approval.
+- Bind completions to the original worker, session, or revision. Check its
+  status before recording the effect. Replay a Harness terminal event from
+  its output cursor before pruning the journal. After a rejected maintenance operation,
+  verify that the saved definition can still serve its address.
+- Declare managed agents and their report destinations in the topology.
+  Observe delivery at the receiving agent's store. For a waiting Flow,
+  verify that its matching signal, cancellation, or timer settles the
+  original turn.
+- Follow connector page metadata before declaring a record absent. Limit the
+  search to a finite request budget and report an incomplete search
+  as such. Use a provider read to confirm the exact target of a write.
+  Carry the prior revision into an explicit checkpoint save.
+- Verify the active branch, base commit, and permitted paths around worker file changes.
+  Re-read the proposed bytes after a Harness review turn.
+  Restore a rejected path only while its intended checkout identity matches.
+- Use the package's normalized SDK result shape in fixtures. Check stored
+  data, provider calls, and resource cleanup in addition to the agent reply.
+  Keep the agent trace if a later observation fails. Match events to the
+  submitted signal span. Show a lost call reply as unknown and keep the
+  submitted turn ID for recovery. Add selected tool arguments to the span
+  before execution so exception evidence keeps them.
+- Bind a Memory read grant to the Flow that uses it. Keep record fields
+  outside the grant out of the reply. Verify the current access policy
+  before recall and again before delivery.
+- For Jido AI Thread checks, match tool call and result IDs through the
+  public projection. Check that a failed request stays out of later
+  context. When the caller owns the Session, keep the returned Thread
+  entries with that caller and verify the agent Session is unchanged.
+
+See the [verified implementation practices](../../../docs/jido-implementation-practices.md)
+for examples and checks.
+
 ## Planned scenarios
 
 Use the same folder, README, and journey index. In `scenario.ex`, use

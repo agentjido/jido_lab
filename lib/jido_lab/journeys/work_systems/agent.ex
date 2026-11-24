@@ -18,11 +18,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.Agent do
         schema:
           Joi.object(%{item: Joi.enum(["bearings", "belts"]), cost: Joi.integer() |> Joi.min(1)}),
         context: context do
-        Cell.start(
-          context.stockroom_services.cells[item],
-          context.stockroom_services.options,
-          cost
-        )
+        Cell.reserve(context.agent_state.stockroom, item, cost, context.stockroom_services)
       end
 
       state(:unchanged)
@@ -45,13 +41,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.Agent do
     route "stockroom.recover" do
       action %{}, context: context do
         %{cells: cells, options: options} = context.stockroom_services
-        results = Cell.recover(context.agent_state.stockroom, cells, options)
-
-        with true <- Enum.all?(results, &match?({:ok, _pid}, &1)) do
-          {:ok, %{queued_cells: length(results)}}
-        else
-          false -> {:error, :cell_recovery_failed}
-        end
+        Cell.recover(context.agent_state.stockroom, cells, options)
       end
 
       state(:unchanged)
@@ -59,22 +49,46 @@ defmodule Jido.Lab.Journeys.WorkSystems.Agent do
     end
 
     route "stockroom.budget.approve" do
-      action %{"input" => %{"entry" => entry, "revision" => revision}},
-        schema:
-          Joi.object(%{
-            "input" => Joi.object(%{"entry" => Joi.string(), "revision" => Joi.integer()})
-          }),
-        context: context do
-        %{cells: cells, options: options} = context.stockroom_services
+      flow schema:
+             Joi.object(%{
+               "input" => Joi.object(%{"entry" => Joi.string(), "revision" => Joi.integer()})
+             }) do
+        step "resolve_approval_cell", request <- input("input"), inline: [context: context] do
+          entry = request["entry"]
+          revision = request["revision"]
+          stockroom = context.agent_state.stockroom
 
-        with {:ok, queued} <- Store.approve(context.agent_state.stockroom, entry, revision),
-             {_, cell} <- Enum.find(cells, fn {_item, cell} -> cell.id == queued.cell_id end),
-             :ok <- Holon.wake(cell, options) do
-          {:ok, %{entry: queued.id, approved_revision: revision}}
-        else
-          nil -> {:error, :unknown_cell}
-          {:error, _} = error -> error
+          with {:ok, %{cell_id: cell_id}} <- Store.fetch(stockroom, entry),
+               {_, cell} <-
+                 Enum.find(context.stockroom_services.cells, fn {_item, cell} ->
+                   cell.id == cell_id
+                 end) do
+            {:ok, %{stockroom: stockroom, entry: entry, revision: revision, cell: cell}}
+          else
+            nil -> {:error, :unknown_cell}
+            {:error, _} = error -> error
+          end
         end
+
+        step "approve_reservation", request <- result("resolve_approval_cell") do
+          with {:ok, entry} <- Store.approve(request.stockroom, request.entry, request.revision),
+               do: {:ok, Map.put(request, :phase, entry.phase)}
+        end
+
+        step "wake_approved_cell",
+             approved <- result("approve_reservation"),
+             inline: [context: context] do
+          wake =
+            if approved.phase == "spent",
+              do: :ok,
+              else: Holon.wake(approved.cell, context.stockroom_services.options)
+
+          with :ok <- wake do
+            {:ok, %{entry: approved.entry, approved_revision: approved.revision}}
+          end
+        end
+
+        output(result("wake_approved_cell"))
       end
 
       state(:unchanged)

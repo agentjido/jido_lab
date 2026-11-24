@@ -27,6 +27,12 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMMultiFileConflict do
 
     [
       read_step("Read the option definition", @definition, &observe_file/2),
+      %Step{
+        label: "Reject a malformed patch before editing",
+        signal: {"coding.patch.apply_set", &malformed_patch/1},
+        observe: fn _, reply -> {:error, {:malformed_patch_was_processed, reply}} end,
+        observe_error: &malformed_rejected/2
+      },
       read_step("Read the caller before the host edit", @caller, &advance_caller/2),
       %Step{label: "Restore the partial rename", signal: apply_set, observe: &verify_rollback/2},
       read_step("Read the restored definition", @definition, &observe_file/2),
@@ -81,6 +87,20 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMMultiFileConflict do
 
     %{edits: edits}
   end
+
+  defp malformed_patch(workspace) do
+    file = workspace.read[@definition]
+    edit = %{path: @definition, revision: file.revision, content: rename(file.content)}
+    %{edits: [edit, %{edit | path: "lib/./req_llm/options.ex"}]}
+  end
+
+  defp malformed_rejected(workspace, %{details: %{reason: :invalid_patch_path}}) do
+    with :ok <- Workspace.check_unchanged(workspace) do
+      {:ok, workspace, [{"Malformed patch", "Rejected before edits"}]}
+    end
+  end
+
+  defp malformed_rejected(_workspace, reason), do: {:error, reason}
 
   defp verify_rollback(workspace, reply) do
     expected = Map.put(workspace.before, @caller, workspace.host_edit)

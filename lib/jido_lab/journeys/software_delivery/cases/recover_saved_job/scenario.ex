@@ -130,19 +130,35 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.RecoverSavedJob do
 
   defp options(state), do: [context: %{factory_services: state.services}, timeout: 25_000]
 
-  defp staged(state, %{artifact: digest, base: base, harness_run: worker}) do
+  defp staged(state, %{
+         artifact: digest,
+         base: base,
+         harness_session: session,
+         harness_edit_turn: edit,
+         harness_review_turn: review
+       })
+       when is_binary(session) and is_binary(edit) and is_binary(review) and edit != review do
     with true <- base == state.base,
          {:ok, @proposed} <- File.read(artifact(state)),
          ^digest <- Candidate.digest(@proposed),
          :ok <- GitFixture.clean(state.checkout),
-         {:ok, %{artifact: ^digest, harness_run: ^worker, candidate: nil}} <- record(state) do
-      {:ok, Map.merge(state, %{digest: digest, worker: worker}),
-       [{"Harness run", worker}, {"Saved digest", digest}, {"Candidate committed", false}]}
+         {:ok, %{artifact: ^digest, candidate: nil} = job} <- record(state),
+         %{harness_session: ^session, harness_edit_turn: ^edit, harness_review_turn: ^review} <-
+           job do
+      {:ok, Map.merge(state, %{digest: digest, session: session, review_turn: review}),
+       [
+         {"Harness session", session},
+         {"Edit turn", edit},
+         {"Review turn", review},
+         {"Saved digest", digest},
+         {"Candidate committed", false}
+       ]}
     end
   end
 
   defp restart(state) do
-    worker = state.worker
+    session = state.session
+    review = state.review_turn
     digest = state.digest
 
     with :ok <- Runtime.stop_agent(state.agent),
@@ -150,9 +166,14 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.RecoverSavedJob do
          :ok <- Supervisor.stop(GenServer.whereis(Storage.name(state.id))),
          {:ok, _} <- Storage.start(state.id, state.database),
          {:ok, agent} <- start_agent(state),
-         {:ok, %{artifact: ^digest, harness_run: ^worker, candidate: nil}} <- record(state) do
+         {:ok, %{artifact: ^digest, candidate: nil} = job} <- record(state),
+         %{harness_session: ^session, harness_review_turn: ^review} <- job do
       {:ok, %{state | agent: agent},
-       [{"Recovered Harness run", worker}, {"Saved digest", digest}]}
+       [
+         {"Recovered Harness session", session},
+         {"Recovered review turn", review},
+         {"Saved digest", digest}
+       ]}
     end
   end
 

@@ -4,6 +4,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.Approval do
   alias Jido.{Joi, Loom}
   alias Jido.HTN.{Domain, Playbook}
   alias Jido.Lab.SQLite
+  alias Jido.Lab.SQLite.Repo
 
   defmodule ReleaseProcedure do
     use Jido.Action,
@@ -17,13 +18,32 @@ defmodule Jido.Lab.Journeys.WorkSystems.Approval do
 
   def open(id) do
     SQLite.in_run(id, fn ->
-      with {:ok, definition} <- definition(),
-           {:ok, run} <- Loom.start_run(definition, %{procedure: "cycle-count"}, id: id),
-           {:ok, %{wait_points: [%{id: wait}]}} <- Loom.open_wait(run, %{kind: :approval}) do
-        {:ok, %{run: id, wait: wait}}
-      end
+      Repo.transact(fn ->
+        with {:ok, run} <- find_or_start(id),
+             {:ok, %{wait_points: [%{kind: :approval, id: wait}]}} <- ensure_wait(run) do
+          {:ok, %{run: id, wait: wait}}
+        else
+          {:error, _} = error -> error
+          _ -> {:error, :procedure_wait_invalid}
+        end
+      end)
     end)
   end
+
+  defp find_or_start(id) do
+    case Loom.Storage.get_run(id) do
+      {:error, %Loom.Error{type: :not_found}} ->
+        with {:ok, definition} <- definition() do
+          Loom.start_run(definition, %{procedure: "cycle-count"}, id: id)
+        end
+
+      result ->
+        result
+    end
+  end
+
+  defp ensure_wait(%{wait_points: []} = run), do: Loom.open_wait(run, %{kind: :approval})
+  defp ensure_wait(run), do: {:ok, run}
 
   def approve(id, id, wait) do
     SQLite.in_run(id, fn ->

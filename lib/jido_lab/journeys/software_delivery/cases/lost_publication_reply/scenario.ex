@@ -176,9 +176,12 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
          candidate: commit,
          check_id: check,
          review_id: review,
-         harness_run: worker
+         harness_run: worker,
+         harness_completion: cursor
        }) do
-    with {:ok, %{candidate: ^commit, check_id: ^check, review_id: ^review} = job, 1} <-
+    with {:ok,
+          %{candidate: ^commit, check_id: ^check, review_id: ^review, harness_run: ^worker} = job,
+          1} <-
            saved(state),
          {:ok, ^commit} <- GitFixture.resolve(state.checkout, "candidate"),
          {:ok, %{status: :waiting}} <- loom_snapshot(state),
@@ -191,10 +194,11 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
              revision: 1,
              input: %{"job" => job.id, "commit" => commit}
            }) do
-      {:ok, Map.merge(state, %{approval: signal, commit: commit}),
+      {:ok, Map.merge(state, %{approval: signal, commit: commit, harness_run: worker}),
        [
          {"Candidate commit", commit},
          {"Harness run", worker},
+         {"Harness completion cursor", cursor},
          {"Check ID", check},
          {"Review ID", review},
          {"Loom status", "waiting for approval"}
@@ -236,7 +240,8 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
     with :ok <- Runtime.stop_agent(state.agent),
          :ok <- Supervisor.stop(repo),
          {:ok, new_repo} when new_repo != repo <- Storage.start(state.id, state.database),
-         {:ok, %{run_id: run}, 1} when run == state.run_id <- saved(state),
+         {:ok, %{run_id: run, harness_run: harness}, 1}
+         when run == state.run_id and harness == state.harness_run <- saved(state),
          {:ok, %{status: :succeeded}} <- loom_snapshot(state),
          {:ok, agent} <- start_agent(state.id) do
       %{agent_activation_id: new} = AgentServer.snapshot(agent)
@@ -245,7 +250,12 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
         services = %{state.services | chat: chat_client(agent)}
 
         {:ok, %{state | agent: agent, services: services},
-         [{"Stopped activation", old}, {"New activation", new}, {"Restored Loom run", run}]}
+         [
+           {"Stopped activation", old},
+           {"New activation", new},
+           {"Restored Loom run", run},
+           {"Restored Harness run", harness}
+         ]}
       else
         Runtime.stop_agent(agent)
         {:error, :activation_did_not_change}
@@ -293,7 +303,8 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
          {"Draft disposition", Atom.to_string(disposition)},
          {"Create requests", creates},
          {"Draft count", 1},
-         {"Chat replies", 1}
+         {"Chat replies", 1},
+         {"Telegram message ID", receipt}
        ]}
     else
       result -> {:error, {:publication_evidence_mismatch, result}}

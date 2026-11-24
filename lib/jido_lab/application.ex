@@ -18,7 +18,6 @@ defmodule Jido.Lab.Application do
       Jido.Lab.Inference.Settings,
       Jido.Lab.Journeys.TeamCommunication.MemoryStore,
       {Registry, keys: :unique, name: Jido.Lab.Journeys.WorkSystems.Cells},
-      {Task.Supervisor, name: Jido.Lab.FixtureTasks},
       # Start to serve requests, typically the last entry
       Jido.Lab.Web.Endpoint
     ]

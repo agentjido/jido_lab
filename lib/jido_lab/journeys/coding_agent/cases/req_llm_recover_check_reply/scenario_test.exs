@@ -12,6 +12,8 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMRecoverCheckReplyVerification do
 
     evidence = Map.new(Enum.flat_map(history, &elem(&1, 1)))
     assert evidence["First reply"] == "Dropped"
+    assert evidence["Caller handle released"]
+    assert evidence["Agent activation replaced"]
     assert evidence["Recovered run"] == id
     assert evidence["Check runs"] == "1"
     assert evidence["Changed request"] == "Rejected"

@@ -39,7 +39,14 @@ defmodule Jido.Lab.Runtime do
 
   @doc "Calls a ready agent with a signal and returns the committed reply data."
   def call(agent, %Jido.Signal{} = signal, opts \\ []) do
-    agent |> Jido.AgentServer.call(signal, opts) |> reply()
+    agent |> call_turn(signal, opts) |> reply()
+  end
+
+  @doc false
+  def call_turn(agent, %Jido.Signal{} = signal, opts) do
+    Jido.AgentServer.call(agent, signal, opts)
+  catch
+    :exit, {reason, {:gen_statem, :call, _}} when is_atom(reason) -> {:error, reason}
   end
 
   def reply({:ok, %{status: :committed, reply: %Jido.Signal{data: data}}}), do: {:ok, data}

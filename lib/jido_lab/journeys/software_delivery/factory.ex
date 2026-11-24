@@ -1,10 +1,11 @@
 defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
   @moduledoc "Keeps the checked commit, approval, and provider receipt together across activations."
 
-  alias Jido.{Chat, Connect}
+  alias Jido.{Chat, Connect, Signal}
   alias Jido.Connect.GitHub.Client.Transport
   alias Jido.Lab.GitFixture
   alias Jido.Lab.Journeys.SoftwareDelivery.{Candidate, Job, Playbook, Storage}
+  alias Jido.Lab.SQLite.Repo
 
   def intake(id, %{"item_id" => delivery, "room_id" => room, "message_id" => message}) do
     Storage.in_run(id, fn ->
@@ -33,34 +34,49 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
     end)
   end
 
-  def prepare(id, services, instruction) do
+  def pending_job(id) do
     Storage.in_run(id, fn ->
-      with {:ok, %{candidate: nil} = job} <- Ash.get(Job, id),
-           {:ok, result} <- Candidate.prepare(services, instruction),
-           {:ok, _run} <- Playbook.start(job.run_id, result.candidate),
-           {:ok, _job} <-
-             Ash.update(job, Map.take(result, [:candidate, :check_id, :review_id]),
-               action: :record_candidate
-             ) do
-        {:ok, result}
-      else
+      case Ash.get(Job, id) do
+        {:ok, %{candidate: nil} = job} -> {:ok, Map.take(job, [:id, :run_id])}
         {:ok, %Job{}} -> {:error, :candidate_already_prepared}
         {:error, _} = error -> error
       end
     end)
   end
 
+  def record_candidate(%{id: id, run_id: run_id}, result) do
+    Storage.in_run(id, fn ->
+      Repo.transact(fn ->
+        with {:ok, %{candidate: nil, run_id: ^run_id} = job} <- Ash.get(Job, id),
+             {:ok, _run} <- Playbook.start(run_id, result.candidate),
+             {:ok, _job} <-
+               Ash.update(
+                 job,
+                 Map.take(result, [:candidate, :check_id, :review_id, :harness_run]),
+                 action: :record_candidate
+               ) do
+          {:ok, result}
+        else
+          {:ok, %Job{}} -> {:error, :candidate_already_prepared}
+          {:error, _} = error -> error
+        end
+      end)
+    end)
+  end
+
   def approve(id, %{"job" => id, "commit" => commit}) when is_binary(commit) do
     Storage.in_run(id, fn ->
-      with {:ok, %{candidate: ^commit, check_id: check, review_id: review} = job}
-           when is_binary(check) and is_binary(review) <- Ash.get(Job, id),
-           {:ok, %{status: :succeeded} = run} <- Playbook.approve(job.run_id),
-           %{accepted_commit: ^commit} <- Jido.Loom.snapshot(run).projected_state do
-        record_approval(job, commit)
-      else
-        {:error, _} = error -> error
-        _ -> {:error, :approval_does_not_match_checked_candidate}
-      end
+      Repo.transact(fn ->
+        with {:ok, %{candidate: ^commit, check_id: check, review_id: review} = job}
+             when is_binary(check) and is_binary(review) <- Ash.get(Job, id),
+             {:ok, %{status: :succeeded} = run} <- Playbook.approve(job.run_id),
+             %{accepted_commit: ^commit} <- Jido.Loom.snapshot(run).projected_state do
+          record_approval(job, commit)
+        else
+          {:error, _} = error -> error
+          _ -> {:error, :approval_does_not_match_checked_candidate}
+        end
+      end)
     end)
   end
 
@@ -90,6 +106,15 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
     end)
   end
 
+  @saved_result [
+    :id,
+    :artifact,
+    :base,
+    :harness_session,
+    :harness_edit_turn,
+    :harness_review_turn
+  ]
+
   def stage_saved(id, delivery, services, instruction) do
     Storage.in_run(id, fn ->
       case Ash.get(Job, id, not_found_error?: false) do
@@ -99,11 +124,11 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
                  Ash.create(Job, Map.merge(saved, %{id: id, delivery_id: delivery, run_id: id}),
                    action: :save_worker_result
                  ) do
-            {:ok, Map.take(job, [:id, :artifact, :base, :harness_run])}
+            {:ok, Map.take(job, @saved_result)}
           end
 
         {:ok, %{delivery_id: ^delivery, artifact: artifact} = job} when is_binary(artifact) ->
-          {:ok, Map.take(job, [:id, :artifact, :base, :harness_run])}
+          {:ok, Map.take(job, @saved_result)}
 
         {:ok, _job} ->
           {:error, :job_already_started}
@@ -163,12 +188,12 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
   defp publish_checked(job, services) do
     with {:ok, pr, disposition} <- find_or_create(job, services.github),
          {:ok, job} <- Ash.update(job, %{draft: pr.number}, action: :record_draft),
-         {:ok, receipt} <-
+         {:ok, %Signal{data: %{"result" => %{"id" => message_id}}}} <-
            Chat.send_text(services.chat, job.room_id, "Draft PR ##{pr.number}: #{pr.url}",
              reply_to_id: job.message_id
            ),
          {:ok, _job} <-
-           Ash.update(job, %{chat_receipt: receipt.id}, action: :record_chat_receipt) do
+           Ash.update(job, %{chat_receipt: message_id}, action: :record_chat_receipt) do
       {:ok, %{number: pr.number, commit: job.candidate, disposition: disposition}}
     end
   end

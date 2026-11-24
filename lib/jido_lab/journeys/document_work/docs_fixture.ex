@@ -3,9 +3,12 @@ defmodule Jido.Lab.Journeys.DocumentWork.DocsFixture do
 
   alias Jido.Connect.{Connection, Context, CredentialLease, Error}
 
-  def start(id) do
+  def start(id, lose_reply?) do
     document = %{document_id: "release", revision_id: "rev-1", text: "Draft release\n"}
-    Agent.start_link(fn -> %{document: document, writes: []} end, name: name(id))
+
+    Agent.start_link(fn -> %{document: document, writes: [], lose_reply?: lose_reply?} end,
+      name: name(id)
+    )
   end
 
   def name(id), do: {:global, {__MODULE__, id}}
@@ -50,7 +53,8 @@ defmodule Jido.Lab.Journeys.DocumentWork.DocsFixture do
     [context: context, credential_lease: lease, binding_ref: "lab-docs-review"]
   end
 
-  def get_document(%{document_id: "release"}, id), do: {:ok, snapshot(id).document}
+  def get_document(%{document_id: document}, id) when document in ["release", "release-copy"],
+    do: {:ok, %{snapshot(id).document | document_id: document}}
 
   def batch_update(
         %{
@@ -66,7 +70,15 @@ defmodule Jido.Lab.Journeys.DocumentWork.DocsFixture do
           document = %{previous | text: previous.text <> addition, revision_id: "rev-3"}
           entry = %{revision: revision, accepted: true, addition: addition}
           result = %{document: document, replies: []}
-          {{:ok, result}, %{state | document: document, writes: [entry | state.writes]}}
+          next = %{state | document: document, writes: [entry | state.writes], lose_reply?: false}
+
+          if state.lose_reply? do
+            {{:error,
+              Error.provider("Docs write reply lost", reason: :write_reply_lost, status: 503)},
+             next}
+          else
+            {{:ok, result}, next}
+          end
 
         _ ->
           refusal =

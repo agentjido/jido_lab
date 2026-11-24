@@ -27,18 +27,22 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Agent do
     signal_source("/lab/planning")
 
     route "jido.chat.message.received" do
-      action %{"room_id" => room, "message_id" => message, "text" => "Book the review slot"},
-        schema:
-          Joi.object(%{
-            "room_id" => Joi.string(),
-            "message_id" => Joi.string(),
-            "text" => Joi.enum(["Book the review slot"])
-          }),
-        context: context do
-        if room == context.agent_state.room do
-          Booking.request(context.agent_state.run, room, message)
-        else
-          {:error, :booking_room_mismatch}
+      action message, schema: Chat.Signal.MessageReceived.schema(), context: context do
+        case message do
+          %{
+            "room_id" => room,
+            "item_id" => item,
+            "message_id" => message_id,
+            "text" => "Book the review slot"
+          } ->
+            if room == context.agent_state.room do
+              Booking.request(context.agent_state.run, room, item, message_id)
+            else
+              {:error, :booking_room_mismatch}
+            end
+
+          _ ->
+            {:error, :unsupported_booking_request}
         end
       end
 

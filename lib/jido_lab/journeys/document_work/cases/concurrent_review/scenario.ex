@@ -14,7 +14,14 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
       primary_agent: %{module: Agent, file: "agent.ex"},
       packages: ~w(jido jido_chat jido_connect jido_realm ash_jido jido_ui),
       fixture: "A Telegram review and a Google Docs revision conflict",
-      fields: [],
+      fields: [
+        %{
+          id: "write_reply",
+          label: "First Docs write reply",
+          default: "normal",
+          choices: ["normal", "lost"]
+        }
+      ],
       trace: true
     }
 
@@ -27,13 +34,13 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
   @final_draft @changed <> @comment <> "\n"
 
   @impl true
-  def setup(_params) do
+  def setup(%{"write_reply" => reply}) do
     id = Jido.Id.uuid7()
     root = Path.join(System.tmp_dir!(), "lab-docs-" <> id)
 
     with :ok <- File.mkdir(root),
          {:ok, realm} <- Host.open(adapter: Jido.VFS.Adapter.Local, adapter_opts: [prefix: root]) do
-      start(%{id: id, root: root, realm: realm})
+      start(%{id: id, root: root, realm: realm, lose_reply?: reply == "lost"})
     else
       error ->
         File.rm_rf(root)
@@ -43,7 +50,7 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
 
   defp start(state) do
     with {:ok, _} <- Record.start(state.id, Path.join(state.root, "review.sqlite")),
-         {:ok, _} <- DocsFixture.start(state.id),
+         {:ok, _} <- DocsFixture.start(state.id, state.lose_reply?),
          {:ok, agent} <- Runtime.start_agent(Agent, id: state.id, state: %{run: state.id}) do
       docs = %{id: "release", options: DocsFixture.options(state.id), realm: state.realm}
       {:ok, Map.merge(state, %{agent: agent, docs: docs})}
@@ -68,6 +75,7 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
   def steps do
     [
       {"Accept a review comment from Chat", &comment/1},
+      {"Replay the review comment and reject changed content", &replay_comment/1},
       %Step{
         label: "Stage a draft against the first revision",
         signal: {@stage, %{}},
@@ -92,7 +100,8 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
         label: "Approve and write the reconciled draft",
         signal: {@approve, & &1.approval},
         call_options: &options/1,
-        observe: &published/2
+        observe: &published/2,
+        observe_error: &lost_reply/2
       },
       %Step{
         label: "Replay the provider change notice",
@@ -106,32 +115,65 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
   defp options(state), do: [context: %{docs: state.docs}]
 
   defp comment(state) do
-    [%{client: client}] = Chat.Plugin.connections(state.agent)
-    update = Telegram.update(42, 42, @comment)
-
-    with {:ok, %{signals: [signal]}} <- Chat.normalize(client, update),
-         {:ok, %{message: message}} <-
-           Chat.Plugin.ingest(state.agent, :documents, signal) |> Runtime.reply(),
+    with {:ok, %{message: message}} <- send_comment(state, @comment),
          {:ok, %{message: ^message, comment: @comment <> "\n"}} <- record(state) do
-      {:ok, state, [{"Input signal", signal.type}, {"Review message", message}]}
+      {:ok, state, [{"Input signal", "jido.chat.message.received"}, {"Review message", message}]}
     end
   end
 
-  defp staged(state, %{revision: rev, digest: digest, status: :waiting}, rev, draft, version) do
+  defp replay_comment(state) do
+    with {:ok, %{message: message}} <- send_comment(state, @comment),
+         {:error, reason} <- send_comment(state, "Replace the approved release plan."),
+         true <- inspect(reason) =~ "review_comment_payload_changed",
+         {:ok, %{message: ^message, comment: @comment <> "\n"}} <- record(state) do
+      {:ok, state, [{"Identical replay accepted", true}, {"Changed replay refused", true}]}
+    else
+      result -> {:error, {:comment_replay_mismatch, result}}
+    end
+  end
+
+  defp send_comment(state, text) do
+    [%{client: client}] = Chat.Plugin.connections(state.agent)
+    update = Telegram.update(42, 42, text)
+
+    with {:ok, %{signals: [signal]}} <- Chat.normalize(client, update) do
+      Chat.Plugin.ingest(state.agent, :documents, signal) |> Runtime.reply()
+    end
+  end
+
+  defp staged(
+         state,
+         %{revision: rev, digest: digest, plan_id: plan, status: :waiting},
+         rev,
+         draft,
+         version
+       ) do
     %{agent_address: owner} = AgentServer.snapshot(state.agent)
+
+    approval = %{
+      id: "document-review",
+      label: "Approve draft for #{rev}",
+      event: @approve,
+      revision: version,
+      input: %{"revision" => rev, "digest" => digest, "plan_id" => plan}
+    }
 
     with {:ok, ^draft} <- Host.read(state.realm, Review.draft_path()),
          ^digest <- Review.digest(draft),
-         {:ok, %{base: ^rev, digest: ^digest}} <- record(state),
-         {:ok, signal} <-
-           ApprovalPanel.signal(owner, %{
-             id: "document-review",
-             label: "Approve draft for #{rev}",
-             event: @approve,
-             revision: version,
-             input: %{"revision" => rev, "digest" => digest}
-           }) do
-      {:ok, Map.put(state, :approval, signal), [{"Base revision", rev}, {"Draft digest", digest}]}
+         {:ok, %{base: ^rev, digest: ^digest, prepared: %{"id" => ^plan}}} <- record(state),
+         {:error, %Jido.UI.Error{code: :unexpected_values, details: %{values: ["plan_id"]}}} <-
+           ApprovalPanel.signal(owner, approval, %{"plan_id" => "browser-plan"}),
+         {:ok, %{data: %{"input" => %{"plan_id" => ^plan}}} = signal} <-
+           ApprovalPanel.signal(owner, approval) do
+      {:ok, Map.put(state, :approval, signal),
+       [
+         {"Base revision", rev},
+         {"Draft digest", digest},
+         {"Prepared action ID", plan},
+         {"Browser plan override", "Rejected"}
+       ]}
+    else
+      result -> {:error, {:review_approval_boundary_failed, result}}
     end
   end
 
@@ -151,6 +193,19 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
       {:ok, state, [{"Rejected base revision", "rev-1"}, {"Successful writes", 0}]}
     end
   end
+
+  defp lost_reply(%{lose_reply?: true} = state, error) do
+    with true <- inspect(error) =~ "write_reply_lost",
+         {:ok, %{published: nil, approved_digest: digest, digest: digest}} <- record(state),
+         %{document: %{text: @final_draft, revision_id: "rev-3"}} <-
+           DocsFixture.snapshot(state.id) do
+      {:ok, state, [{"Provider accepted the write", true}, {"Published receipt", "Pending"}]}
+    else
+      result -> {:error, {:write_recovery_mismatch, result}}
+    end
+  end
+
+  defp lost_reply(_state, error), do: {:error, error}
 
   defp published(state, %{status: :published, revision: "rev-3", digest: digest}) do
     with {:ok, @final_draft} <- Host.read(state.realm, Review.draft_path()),

@@ -6,6 +6,7 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Incident do
   alias Jido.HTN.{Domain, Playbook}
   alias Jido.Lab.Journeys.IncidentResponse.Record
   alias Jido.Lab.SQLite
+  alias Jido.Lab.SQLite.Repo
   alias Jido.Realm.Host
 
   defmodule ApproveEvidence do
@@ -20,13 +21,15 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Incident do
 
   def start(id) do
     SQLite.in_run(id, fn ->
-      with {:ok, definition} <- definition(),
-           {:ok, run} <- Loom.start_run(definition, %{}),
-           {:ok, _run} <-
-             Loom.open_wait(run, %{kind: :external_signal, payload: %{state_key: :evidence}}),
-           {:ok, record} <- Ash.create(Record, %{id: id, run: run.id}) do
-        {:ok, %{owner: record.owner, revision: record.revision, run: record.run}}
-      end
+      Repo.transact(fn ->
+        with {:ok, definition} <- definition(),
+             {:ok, run} <- Loom.start_run(definition, %{}),
+             {:ok, _run} <-
+               Loom.open_wait(run, %{kind: :external_signal, payload: %{state_key: :evidence}}),
+             {:ok, record} <- Ash.create(Record, %{id: id, run: run.id}) do
+          {:ok, %{owner: record.owner, revision: record.revision, run: record.run}}
+        end
+      end)
     end)
   end
 
@@ -57,42 +60,91 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Incident do
 
   def report(id, %{"component" => component, "revision" => revision} = report) do
     with_incident(id, fn record ->
-      if revision == record.revision do
+      cond do
+        revision == record.revision ->
+          save_current_report(record, component, report)
+
+        revision < record.revision ->
+          with {:ok, _} <- Ash.update(record, %{obsolete: report}) do
+            {:ok, %{status: :obsolete, revision: revision}}
+          end
+
+        true ->
+          {:error, :future_specialist_report}
+      end
+    end)
+  end
+
+  defp save_current_report(record, component, report) do
+    case Map.fetch(record.reports, component) do
+      :error ->
         with {:ok, _} <-
                Ash.update(record, %{reports: Map.put(record.reports, component, report)}) do
-          {:ok, %{status: :current, revision: revision}}
+          {:ok, %{status: :current, revision: record.revision}}
         end
-      else
-        with {:ok, _} <- Ash.update(record, %{obsolete: report}) do
-          {:ok, %{status: :obsolete, revision: revision}}
-        end
-      end
-    end)
+
+      {:ok, ^report} ->
+        {:ok, %{status: :current, revision: record.revision}}
+
+      {:ok, _} ->
+        {:error, :specialist_report_changed}
+    end
   end
 
-  def stage(id, services) do
+  def collect_evidence(id) do
     with_incident(id, fn record ->
-      with ["database", "gateway"] <- Enum.sort(Map.keys(record.reports)),
-           reports = Map.values(record.reports) |> Enum.sort_by(& &1["component"]),
-           bytes = Jason.encode!(%{revision: record.revision, reports: reports}),
-           digest = digest(bytes),
-           :ok <- Host.write(services.realm, "/evidence.json", bytes),
-           {:ok, run} <- Loom.Storage.get_run(record.run),
-           {:ok, run} <-
-             resolve(run, :external_signal, :external_signal, %{
-               digest: digest,
-               revision: record.revision
-             }),
-           {:ok, _} <- Loom.open_wait(run, %{kind: :approval}) do
-        {:ok, %{owner: record.owner, revision: record.revision, digest: digest}}
-      else
-        {:error, _} = error -> error
-        _ -> {:error, :incomplete_incident_evidence}
+      case record.reports do
+        %{"database" => database, "gateway" => gateway} ->
+          bytes = Jason.encode!(%{revision: record.revision, reports: [database, gateway]})
+          evidence = %{digest: digest(bytes), revision: record.revision}
+          {:ok, %{owner: record.owner, run: record.run, bytes: bytes, evidence: evidence}}
+
+        _ ->
+          {:error, :incomplete_incident_evidence}
       end
     end)
   end
 
-  def approve(id, %{"owner" => owner, "revision" => revision, "digest" => digest}, services) do
+  def stage(id, %{owner: owner, run: run_id, bytes: bytes, evidence: evidence}, realm) do
+    SQLite.in_run(id, fn ->
+      with {:ok, run} <- Loom.Storage.get_run(run_id),
+           :ok <- stage_evidence(run, evidence, bytes, realm) do
+        {:ok, Map.put(evidence, :owner, owner)}
+      end
+    end)
+  end
+
+  defp stage_evidence(run, evidence, bytes, realm) do
+    case Loom.snapshot(run).projected_state do
+      %{evidence: ^evidence} ->
+        case Host.read(realm, "/evidence.json") do
+          {:ok, ^bytes} -> :ok
+          {:ok, _} -> {:error, :staged_incident_evidence_changed}
+          {:error, _} = error -> error
+        end
+
+      %{evidence: _} ->
+        {:error, :staged_incident_evidence_changed}
+
+      %{} ->
+        with :ok <- Host.write(realm, "/evidence.json", bytes),
+             {:ok, _} <-
+               Repo.transact(fn ->
+                 with {:ok, resolved} <-
+                        resolve(run, :external_signal, :external_signal, evidence),
+                      do: Loom.open_wait(resolved, %{kind: :approval})
+               end) do
+          :ok
+        end
+    end
+  end
+
+  def approve(
+        id,
+        %{id: owner},
+        %{"owner" => owner, "revision" => revision, "digest" => digest},
+        services
+      ) do
     with_incident(id, fn record ->
       with true <- owner == record.owner and revision == record.revision,
            {:ok, bytes} <- Host.read(services.realm, "/evidence.json"),
@@ -109,6 +161,8 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Incident do
       end
     end)
   end
+
+  def approve(_id, _actor, _input, _services), do: {:error, :incident_approver_mismatch}
 
   defp approve_run(%{status: :succeeded} = run), do: {:ok, run}
 

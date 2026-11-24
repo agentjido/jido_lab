@@ -15,7 +15,7 @@ defmodule Jido.Lab.Chat.Telegram.Fixture do
     %{
       "update_id" => id,
       "message" => %{
-        "message_id" => id,
+        "message_id" => Keyword.get(options, :message_id, id),
         "chat" => %{"id" => room, "type" => Keyword.get(options, :type, "group")},
         "from" => %{"id" => Keyword.get(options, :sender, 42), "first_name" => "Lab sender"},
         "text" => text

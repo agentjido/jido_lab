@@ -5,6 +5,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.Rollout do
   alias Jido.HTN.Domain
   alias Jido.Lab.Journeys.AgentOperations.{Record, Worker, Workers}
   alias Jido.Lab.SQLite
+  alias Jido.Lab.SQLite.Repo
   alias Jido.Realm.Host
 
   defmodule ApproveArtifact do
@@ -20,46 +21,52 @@ defmodule Jido.Lab.Journeys.AgentOperations.Rollout do
   def stage(id, realm) do
     SQLite.in_run(id, fn ->
       with {:ok, bytes} <- Host.read(realm, "/worker-2.json"),
-           {:ok, _definition} <- Codec.decode_json(bytes, Worker.codec_options()),
-           digest = digest(bytes),
-           {:ok, run} <- start_approval(digest),
-           {:ok, _} <- Ash.create(Record, %{id: id, candidate: digest, run_id: run.id}) do
-        {:ok, %{digest: digest, run: run.id}}
+           {:ok, _definition} <- decode_release(bytes, 2),
+           {:ok, rollback} <- Host.read(realm, "/worker-1.json"),
+           {:ok, _definition} <- decode_release(rollback, 1) do
+        Repo.transact(fn ->
+          digest = digest(bytes)
+
+          with {:ok, run} <- start_approval(digest),
+               attrs = %{id: id, candidate: digest, rollback: digest(rollback), run_id: run.id},
+               {:ok, _} <- Ash.create(Record, attrs) do
+            {:ok, %{digest: digest, run: run.id}}
+          end
+        end)
       end
     end)
   end
 
   def approve(id, digest) do
     SQLite.in_run(id, fn ->
-      with {:ok, %{candidate: ^digest, phase: "staged"} = record} <- Ash.get(Record, id),
-           {:ok, %{wait_points: [%{id: wait}]} = run} <- Loom.Storage.get_run(record.run_id),
-           {:ok, approved} <-
-             Loom.signal(run, %{kind: :approval_granted, run_id: run.id, wait_point_id: wait}),
-           {:ok, %{status: :succeeded} = completed} <- Loom.step(approved),
-           %{approved_digest: ^digest} <- Loom.snapshot(completed).projected_state,
-           {:ok, _} <- Ash.update(record, %{phase: "approved"}) do
-        {:ok, %{digest: digest, run: run.id}}
-      else
-        {:error, _} = error -> error
-        _ -> {:error, :stale_rollout_approval}
-      end
+      Repo.transact(fn ->
+        with {:ok, %{candidate: ^digest, phase: "staged"} = record} <- Ash.get(Record, id),
+             {:ok, %{wait_points: [%{id: wait}]} = run} <- Loom.Storage.get_run(record.run_id),
+             {:ok, approved} <-
+               Loom.signal(run, %{kind: :approval_granted, run_id: run.id, wait_point_id: wait}),
+             {:ok, %{status: :succeeded} = completed} <- Loom.step(approved),
+             %{approved_digest: ^digest} <- Loom.snapshot(completed).projected_state,
+             {:ok, _} <- Ash.update(record, %{phase: "approved"}) do
+          {:ok, %{digest: digest, run: run.id}}
+        else
+          {:error, _} = error -> error
+          _ -> {:error, :stale_rollout_approval}
+        end
+      end)
     end)
   end
 
-  def apply(id, "advance", services), do: replace(id, services, "approved", "canary", 1, 2)
-  def apply(id, "rollback", services), do: replace(id, services, "canary", "restored", 2, 1)
+  def apply(id, "advance", services), do: replace(id, services, "approved", "canary", :advance)
+  def apply(id, "rollback", services), do: replace(id, services, "canary", "restored", :rollback)
 
-  defp replace(id, %{realm: realm, canary: address}, from, to, expected, target) do
+  defp replace(id, %{realm: realm, canary: address}, from, to, operation) do
     SQLite.in_run(id, fn ->
       with {:ok, %{phase: ^from} = record} <- Ash.get(Record, id),
-           {:ok, candidate} <- Host.read(realm, "/worker-2.json"),
-           true <- digest(candidate) == record.candidate,
-           {:ok, old} <- load(realm, expected),
-           {:ok, new} <- load(realm, target),
-           {:ok, pid} <- Jido.resolve_agent(Workers, address),
-           :ok <- Jido.stop_agent(Workers, pid),
-           {:ok, ^address} <- Jido.replace_agent(Workers, address, new, expected: old),
-           {:ok, restored} <- Jido.activate_agent(Workers, address),
+           {:ok, rollback} <- approved_definition(realm, 1, record.rollback),
+           {:ok, candidate} <- approved_definition(realm, 2, record.candidate),
+           {old, new} =
+             if(operation == :advance, do: {rollback, candidate}, else: {candidate, rollback}),
+           {:ok, restored} <- replace_worker(address, old, new),
            {:ok, _record} <- Ash.update(record, %{phase: to}) do
         snapshot = AgentServer.snapshot(restored)
 
@@ -79,15 +86,32 @@ defmodule Jido.Lab.Journeys.AgentOperations.Rollout do
   def probe_stale_replacement(%{canary: address, realm: realm}) do
     with {:ok, previous} <- Jido.resolve_agent(Workers, address),
          %{agent_revision: revision} <- AgentServer.snapshot(previous),
-         :ok <- Jido.stop_agent(Workers, previous),
          {:ok, v1} <- load(realm, 1),
-         {:error, {:agent_definition_conflict, _}} <-
-           Jido.replace_agent(Workers, address, v1, expected: v1),
-         {:ok, restarted} <- Jido.activate_agent(Workers, address),
+         {:error, {:agent_definition_conflict, _}} <- replace_worker(address, v1, v1),
+         {:ok, restarted} <- Jido.resolve_agent(Workers, address),
          %{agent_revision: ^revision, agent: %{vsn: 2}} <- AgentServer.snapshot(restarted) do
       {:ok, %{release: 2, revision: revision}}
     else
       other -> {:error, {:unexpected_stale_replace, other}}
+    end
+  end
+
+  defp replace_worker(address, old, new) do
+    with {:ok, pid} <- Jido.resolve_agent(Workers, address),
+         :ok <- Jido.stop_agent(Workers, pid) do
+      case Jido.replace_agent(Workers, address, new, expected: old) do
+        {:ok, ^address} ->
+          Jido.activate_agent(Workers, address)
+
+        {:error, {:agent_definition_conflict, _}} = conflict ->
+          case Jido.activate_agent(Workers, address) do
+            {:ok, _pid} -> conflict
+            {:error, reason} -> {:error, {:restore_after_conflict_failed, reason}}
+          end
+
+        {:error, _} = error ->
+          error
+      end
     end
   end
 
@@ -106,7 +130,8 @@ defmodule Jido.Lab.Journeys.AgentOperations.Rollout do
     end
   end
 
-  defp finish(%{completed_by: revision}, revision), do: {:ok, %{status: :replayed}}
+  defp finish(%{completed_by: recorded}, _activation) when is_binary(recorded),
+    do: {:ok, %{status: :replayed, completed_by: recorded}}
 
   defp finish(%{completed_by: nil} = record, activation) do
     with {:ok, _record} <- Ash.update(record, %{completed_by: activation}) do
@@ -131,7 +156,25 @@ defmodule Jido.Lab.Journeys.AgentOperations.Rollout do
 
   def load(realm, version) do
     with {:ok, bytes} <- Host.read(realm, "/worker-#{version}.json") do
-      Codec.decode_json(bytes, Worker.codec_options())
+      decode_release(bytes, version)
+    end
+  end
+
+  defp approved_definition(realm, version, expected_digest) do
+    with {:ok, bytes} <- Host.read(realm, "/worker-#{version}.json"),
+         true <- digest(bytes) == expected_digest do
+      decode_release(bytes, version)
+    else
+      false -> {:error, :rollout_preconditions_changed}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp decode_release(bytes, version) do
+    case Codec.decode_json(bytes, Worker.codec_options()) do
+      {:ok, %{vsn: ^version} = definition} -> {:ok, definition}
+      {:ok, %{vsn: other}} -> {:error, {:wrong_worker_release, version, other}}
+      {:error, _} = error -> error
     end
   end
 

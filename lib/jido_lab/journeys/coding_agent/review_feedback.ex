@@ -12,7 +12,12 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReviewFeedback do
         repo: Joi.string(),
         pull_request_number: Joi.integer(),
         comment_id: Joi.integer(),
-        comment: Joi.map()
+        comment:
+          Joi.map(%{
+            commit_id: Joi.string() |> Joi.min(1),
+            path: Joi.string() |> Joi.min(1),
+            body: Joi.string()
+          })
       })
 
   @impl true

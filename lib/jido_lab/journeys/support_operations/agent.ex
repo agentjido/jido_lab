@@ -7,7 +7,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.Agent do
   alias Jido.Lab.Journeys.SupportOperations.{Escalation, Identity}
 
   state do
-    schema(Joi.object(%{run: Joi.string()}))
+    schema(Joi.object(%{run: Joi.string(), case_id: Joi.string()}))
   end
 
   chat do
@@ -29,10 +29,14 @@ defmodule Jido.Lab.Journeys.SupportOperations.Agent do
     signal_source("/lab/support")
 
     route "jido.chat.message.received" do
-      action %{"text" => "Escalate this case"},
-        schema: Joi.object(%{"text" => Joi.enum(["Escalate this case"])}),
-        context: context do
-        Escalation.request(context.agent_state.run, context.chat.principal)
+      action message, schema: Chat.Signal.MessageReceived.schema(), context: context do
+        case message do
+          %{"text" => "Escalate this case"} ->
+            Escalation.request(context.agent_state, context.chat.principal)
+
+          _ ->
+            {:error, :unsupported_support_request}
+        end
       end
 
       state(:unchanged)
@@ -41,7 +45,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.Agent do
 
     route "support.case.evidence" do
       action %{}, context: context do
-        Escalation.evidence(context.agent_state.run, context.actor, context.realm)
+        Escalation.evidence(context.agent_state, context.actor, context.realm)
       end
 
       state(:unchanged)
@@ -56,7 +60,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.Agent do
           }),
         context: context do
         Escalation.approve(
-          context.agent_state.run,
+          context.agent_state,
           context.actor,
           revision,
           digest,
@@ -70,7 +74,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.Agent do
 
     route "support.case.publish_requested" do
       action %{id: id}, schema: Joi.object(%{id: Joi.string()}), context: context do
-        Escalation.publish_requested(context.agent_state.run, id, context.actor, context.github)
+        Escalation.publish_requested(context.agent_state, id, context.actor, context.github)
       end
 
       state(:unchanged)

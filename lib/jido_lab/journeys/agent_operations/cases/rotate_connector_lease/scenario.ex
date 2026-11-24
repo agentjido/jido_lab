@@ -1,5 +1,6 @@
 defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
   alias Jido.{AgentServer, Loom, Signal, UI}
+  alias Jido.Connect.{Context, Error}
   alias Jido.Lab.{ApprovalPanel, ConnectFixture, Runtime, SQLite}
   alias Jido.Lab.Journeys.AgentOperations.{Agent, ConnectorJob}
   alias Jido.Lab.Scenario.Step
@@ -21,6 +22,36 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
   @rotate "ops.connector.rotate"
   @complete "ops.connector.complete"
 
+  defmodule Credentials do
+    @behaviour Jido.Connect.CredentialResolver
+
+    @impl true
+    def resolve_lease(
+          %Context{
+            tenant_id: "west",
+            actor: %{type: :user, id: "operator"},
+            connection: %{id: "west-github", credential_ref: ref},
+            metadata: %{store: store}
+          },
+          "github.repo.get" = operation,
+          %{owner: "lab", name: "shared"} = target
+        ) do
+      Elixir.Agent.get_and_update(store, fn journal ->
+        case Map.fetch(journal.credentials, ref) do
+          {:ok, lease} ->
+            {{:ok, lease}, %{journal | resolutions: [{operation, target} | journal.resolutions]}}
+
+          :error ->
+            {denied(), journal}
+        end
+      end)
+    end
+
+    def resolve_lease(_, _, _), do: denied()
+
+    defp denied, do: {:error, Error.auth("Fixture grant absent", reason: :credential_not_granted)}
+  end
+
   @impl true
   def setup(_params) do
     id = Jido.Id.uuid7()
@@ -29,7 +60,11 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
 
     with :ok <- File.mkdir(root),
          {:ok, _} <- ConnectorJob.start(id, Path.join(root, "jobs.sqlite")),
-         {:ok, journal} <- Elixir.Agent.start_link(fn -> [] end, name: journal_name(id)),
+         {:ok, journal} <-
+           Elixir.Agent.start_link(
+             fn -> %{requests: [], resolutions: [], credentials: %{}} end,
+             name: journal_name(id)
+           ),
          {:ok, agent} <- Runtime.start_agent(Agent, id: id, state: %{rollout_id: id}) do
       {:ok, Map.merge(state, %{agent: agent, journal: journal})}
     else
@@ -54,7 +89,13 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
   def steps do
     [
       {"Start two tenant jobs and hold their receipts", &start_jobs/1},
-      {"Let the original lease expire", &expire/1},
+      %Step{
+        label: "Replay the job start on its original connection",
+        signal: {@start, %{tenant: "west"}},
+        call_options: &[context: %{provider: &1.original}],
+        observe: &start_replayed/2
+      },
+      {"Load the expired lease fixture", &expire/1},
       %Step{
         label: "Reject a new call with the expired lease",
         signal: {@rotate, & &1.approval},
@@ -63,9 +104,17 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
         observe_error: &expired/2
       },
       %Step{
+        label: "Reject a different connection in the same tenant",
+        signal: {@rotate, & &1.approval},
+        call_options:
+          &[context: %{provider: provider(&1, "west", "west-alternate", connection: "alternate")}],
+        observe: fn _, _ -> {:error, :wrong_connection_was_accepted} end,
+        observe_error: &wrong_connection/2
+      },
+      %Step{
         label: "Refresh the lease from the matching UI view",
         signal: {@rotate, & &1.approval},
-        call_options: &[context: %{provider: provider(&1, "west", "west-renewed")}],
+        call_options: &[context: %{provider: &1.renewal}],
         observe: &rotated/2
       },
       %Step{
@@ -74,6 +123,14 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
         call_options: [context: %{callback_tenant: "east"}],
         observe: fn _, _ -> {:error, :wrong_tenant_was_accepted} end,
         observe_error: &wrong_tenant/2
+      },
+      {"Save the callback before its Loom step runs", &pause_after_callback/1},
+      %Step{
+        label: "Reject a different receipt for the resolved wait",
+        signal: {@complete, &%{&1.west | receipt: "different-receipt"}},
+        call_options: [context: %{callback_tenant: "west"}],
+        observe: fn _, _ -> {:error, :different_receipt_accepted} end,
+        observe_error: &conflicting_receipt/2
       },
       %Step{
         label: "Accept the held callback under its original operation",
@@ -92,8 +149,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
   end
 
   defp start_jobs(state) do
-    expires_at = DateTime.add(DateTime.utc_now(), 2000, :millisecond)
-    original = provider(state, "west", "west-original", expires_at: expires_at)
+    original = provider(state, "west", "west-original")
     other = provider(state, "east", "east-original")
 
     with {:ok, %{record: 17, run: west_run} = west} <-
@@ -107,7 +163,6 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
       {:ok,
        Map.merge(state, %{
          original: original,
-         expires_at: expires_at,
          approval: approval,
          west: callback(west),
          east: callback(east),
@@ -125,10 +180,19 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
   end
 
   defp expire(state) do
-    wait = max(0, DateTime.diff(state.expires_at, DateTime.utc_now(), :millisecond) + 5)
-    Process.sleep(wait)
+    expired_at = DateTime.add(DateTime.utc_now(), -1, :second)
+    state = put_in(state.original.options[:credential_lease].expires_at, expired_at)
+    {:ok, Map.put(state, :renewal, renewable_provider(state)), [{"Lease expired", true}]}
+  end
 
-    {:ok, state, [{"Lease expired", true}]}
+  defp start_replayed(state, %{tenant: "west", record: 17, run: run, operation: op}) do
+    with true <- run == state.west_run and op == state.west.operation,
+         ["west-original", "east-original"] <- requests(state),
+         {:ok, %{run: ^run, operation: ^op, receipt: nil}} <- job(state, "west") do
+      {:ok, state, [{"Original operation", op}, {"Provider reads", 2}]}
+    else
+      result -> {:error, {:job_start_replay_changed_operation, result}}
+    end
   end
 
   defp expired(state, error) do
@@ -139,12 +203,27 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
     end
   end
 
+  defp wrong_connection(state, %{details: %{reason: :rotation_scope_changed}}) do
+    with ["west-original", "east-original"] <- requests(state),
+         {:ok, %{connection_id: "west-github", rotated: false}} <- job(state, "west") do
+      {:ok, state, [{"Provider requests", 2}, {"Connection", "west-github"}]}
+    end
+  end
+
   defp rotated(state, %{tenant: "west", run: run, operation: operation}) do
     with true <- run == state.west_run and operation == state.west.operation,
+         [{resolved_operation, %{owner: owner, name: name}}] <-
+           Elixir.Agent.get(state.journal, & &1.resolutions),
          ["west-original", "east-original", "west-renewed"] <- requests(state),
          {:ok, %{rotated: true, receipt: nil}} <- job(state, "west"),
          {:ok, "west · waiting"} <- view(state, %{tenant: "west", run: run}) do
-      {:ok, state, [{"Provider requests", 3}, {"Waiting run", run}]}
+      {:ok, state,
+       [
+         {"Provider requests", 3},
+         {"Waiting run", run},
+         {"Resolved operation", resolved_operation},
+         {"Resolved target", owner <> "/" <> name}
+       ]}
     end
   end
 
@@ -157,10 +236,38 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
     end
   end
 
+  defp pause_after_callback(state) do
+    SQLite.in_run(state.id, fn ->
+      with {:ok, %{wait_points: [%{id: wait}]} = run} <- Loom.Storage.get_run(state.west_run),
+           {:ok, %{status: :paused}} <-
+             Loom.signal(run, %{
+               kind: :external_signal,
+               run_id: state.west_run,
+               wait_point_id: wait,
+               payload: state.west
+             }),
+           {:ok, %{receipt: nil}} <- Ash.get(ConnectorJob, "west") do
+        {:ok, state, [{"Resolved wait", wait}, {"Saved receipt", "Pending"}]}
+      end
+    end)
+  end
+
+  defp conflicting_receipt(state, %{details: %{reason: :connector_receipt_changed}}) do
+    with {:ok, %{receipt: nil}} <- job(state, "west"),
+         {:ok, "west · paused"} <- view(state, %{tenant: "west", run: state.west_run}) do
+      {:ok, state, [{"Different receipt", "Rejected"}, {"Loom status", "Paused"}]}
+    end
+  end
+
+  defp conflicting_receipt(_state, error), do: {:error, error}
+
   defp completed(state, %{status: status, receipt: receipt, run: run}, status) do
     with true <- receipt == state.west.receipt and run == state.west_run,
          {:ok, %{receipt: ^receipt}} <- job(state, "west"),
          {:ok, %{receipt: nil}} <- job(state, "east"),
+         {:ok, %{event_log: events}} <-
+           SQLite.in_run(state.id, fn -> Loom.Storage.get_snapshot(:run, run) end),
+         [%{type: :wait_resolved}] <- Enum.filter(events, &(&1.type == :wait_resolved)),
          {:ok, "west · succeeded" = view} <- view(state, %{tenant: "west", run: run}),
          {:ok, "east · waiting"} <- view(state, %{tenant: "east", run: state.east_run}) do
       {:ok, state, [{"West view", view}, {"West receipt", receipt}, {"Completed jobs", 1}]}
@@ -228,20 +335,40 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
     do: SQLite.in_run(state.id, fn -> Ash.get(ConnectorJob, tenant) end)
 
   defp provider(state, tenant, token, opts \\ []) do
+    {connection, opts} = Keyword.pop(opts, :connection, tenant <> "-github")
+
     options =
       ConnectFixture.github_options(
-        tenant <> "-github",
+        connection,
         Keyword.merge(opts, tenant: tenant, token: token)
       )
 
     %{options: options, transport: [plug: &request(&1, state.journal)]}
   end
 
-  defp requests(state), do: Elixir.Agent.get(state.journal, &Enum.reverse/1)
+  defp renewable_provider(state) do
+    %{options: options} = provider = provider(state, "west", "west-renewed")
+    ref = "west-renewed-ref"
+    lease = Keyword.fetch!(options, :credential_lease)
+    Elixir.Agent.update(state.journal, &put_in(&1.credentials[ref], lease))
+
+    context = Keyword.fetch!(options, :context)
+
+    context = %{
+      context
+      | connection: %{context.connection | credential_ref: ref},
+        credential_resolver: Credentials,
+        metadata: %{store: state.journal}
+    }
+
+    %{provider | options: [context: context]}
+  end
+
+  defp requests(state), do: Elixir.Agent.get(state.journal, &Enum.reverse(&1.requests))
 
   defp request(%Plug.Conn{method: "GET", request_path: "/repos/lab/shared"} = conn, journal) do
     ["Bearer " <> token] = Plug.Conn.get_req_header(conn, "authorization")
-    Elixir.Agent.update(journal, &[token | &1])
+    Elixir.Agent.update(journal, &update_in(&1.requests, fn calls -> [token | calls] end))
 
     response = %{
       id: 17,

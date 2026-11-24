@@ -33,6 +33,7 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
 
   @finalize "content.release.finalize"
   @approve "content.release.approve"
+  @stage "content.release.stage"
 
   @impl true
   def setup(%{"source" => mode}) do
@@ -81,9 +82,15 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
     [
       %Step{
         label: "Stage the release manifest",
-        signal: {"content.release.stage", %{}},
+        signal: {@stage, %{}},
         call_options: &options/1,
         observe: &staged/2
+      },
+      %Step{
+        label: "Replay the stage signal",
+        signal: {@stage, %{}},
+        call_options: &options/1,
+        observe: &stage_replayed/2
       },
       %Step{
         label: "Approve the digest and send the first announcement",
@@ -91,7 +98,22 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
         call_options: &options/1,
         observe: &approved/2
       },
+      %Step{
+        label: "Reject a different release source",
+        signal: {@finalize, %{}},
+        call_options: &foreign_source_options/1,
+        observe: fn _, _ -> {:error, :different_source_accepted} end,
+        observe_error: &source_refused/2
+      },
       {"Apply the source update", &update_source/1},
+      %Step{
+        label: "Reject changed destinations after approval",
+        signal: {@finalize, %{}},
+        call_options:
+          &options(%{&1 | services: %{&1.services | first_room: "99", second_room: "100"}}),
+        observe: fn _, _ -> {:error, :changed_destinations_accepted} end,
+        observe_error: &destination_refused/2
+      },
       %Step{
         label: "Check the source before the second announcement",
         signal: {@finalize, %{}},
@@ -117,11 +139,15 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
 
   defp options(state), do: [context: %{release_services: state.services}]
 
+  defp foreign_source_options(state) do
+    options(put_in(state.services.source.repo, "other/releases"))
+  end
+
   defp staged(state, %{run_id: run, digest: digest}) do
     with {:ok, manifest} <- Host.read(state.realm, "/manifest.txt"),
          ^digest <- Publishing.digest(manifest),
          {:ok, %{digest: ^digest, approved_digest: nil, run_id: ^run}} <- saved(state),
-         {:ok, %{status: :waiting}} <- snapshot(state, run),
+         {:ok, %{status: :waiting, event_log: events}} <- snapshot(state, run),
          %{agent_address: owner} <- AgentServer.snapshot(state.agent),
          {:ok, approval} <-
            ApprovalPanel.signal(owner, %{
@@ -131,12 +157,26 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
              revision: 1,
              input: %{"digest" => digest}
            }) do
-      {:ok, Map.merge(state, %{run_id: run, digest: digest, approval: approval}),
+      {:ok,
+       Map.merge(state, %{run_id: run, digest: digest, approval: approval, stage_events: events}),
        [{"Manifest digest", digest}, {"Loom run", run}]}
     else
       result -> {:error, {:release_not_staged, result}}
     end
   end
+
+  defp stage_replayed(state, %{run_id: run, digest: digest})
+       when run == state.run_id and digest == state.digest do
+    with %{sources: ["lab/releases"], sends: []} <- ProviderFixture.snapshot(state.journal),
+         {:ok, %{wait_points: [%{status: :open}], event_log: log}} <- snapshot(state, run),
+         true <- log == state.stage_events do
+      {:ok, state, [{"Original Loom run", run}, {"Source reads", 1}]}
+    else
+      result -> {:error, {:stage_replay_changed_state, result}}
+    end
+  end
+
+  defp stage_replayed(_state, result), do: {:error, {:stage_replay_changed_run, result}}
 
   defp approved(state, %{first_message: message, second_message: nil, digest: digest})
        when digest == state.digest do
@@ -159,6 +199,24 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
   end
 
   defp update_source(state), do: {:ok, state, [{"Source", "Valid"}]}
+
+  defp source_refused(state, %{details: %{reason: :release_source_changed}}) do
+    with %{sends: [%{room: "42"}], deletes: [], sources: ["lab/releases", "lab/releases"]} <-
+           ProviderFixture.snapshot(state.journal),
+         {:ok, %{status: :waiting}} <- snapshot(state, state.run_id) do
+      {:ok, state, [{"Changed source", "Rejected"}, {"Provider sends", 1}]}
+    end
+  end
+
+  defp source_refused(_state, error), do: {:error, error}
+
+  defp destination_refused(state, %{details: %{reason: :release_destinations_changed}}) do
+    with %{sends: [%{room: "42"}], deletes: []} <- ProviderFixture.snapshot(state.journal),
+         {:ok, %{first_room: "42", second_room: "84"}} <- saved(state),
+         {:ok, %{status: :waiting}} <- snapshot(state, state.run_id) do
+      {:ok, state, [{"Provider sends", 1}, {"Provider delete calls", 0}]}
+    end
+  end
 
   defp published(%{mode: "retain"} = state, reply), do: verified(state, reply)
   defp published(_state, _reply), do: {:error, :expected_lost_deletion_reply}

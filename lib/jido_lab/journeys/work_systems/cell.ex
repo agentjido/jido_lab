@@ -21,7 +21,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.Cell do
     Map.new(["bearings", "belts"], fn item ->
       {item,
        %{
-         id: id <> "/" <> item,
+         id: cell_id(id, item),
          item: item,
          root: Path.join(root, item),
          signals: profile["signals"],
@@ -31,19 +31,44 @@ defmodule Jido.Lab.Journeys.WorkSystems.Cell do
     end)
   end
 
-  def start(cell, options, cost) do
-    signal =
-      Jido.Signal.new!("stockroom.purchase.requested", %{cost: cost}, source: "/lab/stockroom")
+  def reserve(stockroom, item, cost, %{cells: cells, options: options}) do
+    expected_id = cell_id(stockroom, item)
 
-    Holon.signal(cell, signal, options)
+    case Map.get(cells, item) do
+      %{id: ^expected_id, item: ^item} = cell ->
+        signal =
+          Jido.Signal.new!("stockroom.purchase.requested", %{cost: cost},
+            source: "/lab/stockroom"
+          )
+
+        Holon.signal(cell, signal, options)
+
+      _ ->
+        {:error, :stockroom_cell_changed}
+    end
   end
 
-  def recover(id, cells, options) do
-    by_id = Map.new(cells, fn {_item, cell} -> {cell.id, cell} end)
+  defp cell_id(stockroom, item), do: stockroom <> "/" <> item
 
-    SQLite.in_run(id, fn ->
-      Holon.recover(&Map.fetch(by_id, &1), options)
-    end)
+  def recover(stockroom, cells, options) do
+    by_id =
+      for {item, %{id: id, item: item} = cell} <- cells,
+          id == cell_id(stockroom, item),
+          into: %{},
+          do: {id, cell}
+
+    queued = SQLite.in_run(stockroom, &Store.queued_cells/0)
+    resolved = Enum.map(queued, &Map.get(by_id, &1))
+
+    if Enum.any?(resolved, &is_nil/1) do
+      {:error, :unknown_cell}
+    else
+      results = Enum.map(resolved, &Holon.activate(&1, options))
+
+      if Enum.all?(results, &match?({:ok, _pid}, &1)),
+        do: {:ok, %{queued_cells: length(results)}},
+        else: {:error, :cell_recovery_failed}
+    end
   end
 
   @impl true

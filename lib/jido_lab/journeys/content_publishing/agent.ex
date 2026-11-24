@@ -1,10 +1,22 @@
+defmodule Jido.Lab.Journeys.ContentPublishing.Finalize do
+  alias Jido.Joi
+  alias Jido.Lab.Journeys.ContentPublishing.Publishing
+
+  use Jido.Action, name: "finalize_release", schema: Joi.map()
+
+  @impl true
+  def run(decision, context), do: Publishing.finish(decision, context.release_services)
+end
+
 defmodule Jido.Lab.Journeys.ContentPublishing.Agent do
   @moduledoc "Stages a release and rechecks its source before each announcement."
 
   use Jido.Agent, name: "lab_content_publisher"
 
   alias Jido.Joi
-  alias Jido.Lab.Journeys.ContentPublishing.Publishing
+  alias Jido.Lab.Journeys.ContentPublishing.{Finalize, Publishing}
+
+  require Finalize
 
   state do
     schema(Joi.object(%{release_id: Joi.string()}))
@@ -34,8 +46,38 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Agent do
     end
 
     route "content.release.finalize" do
-      action %{}, context: context do
-        Publishing.finalize(context.agent_state.release_id, context.release_services)
+      flow schema: Joi.object(%{}) do
+        step "check_approved_source", [], inline: [context: context] do
+          Publishing.prepare_finalization(
+            context.agent_state.release_id,
+            context.release_services
+          )
+        end
+
+        choice "finish_release" do
+          option("return_existing",
+            condition: result("check_approved_source", :decision) == :completed,
+            action: Finalize,
+            params: %{decision: :completed, release: result("check_approved_source", :release)}
+          )
+
+          option("announce_to_second_room",
+            condition: result("check_approved_source", :decision) == :publish,
+            action: Finalize,
+            params: %{
+              decision: :publish,
+              release: result("check_approved_source", :release),
+              manifest: result("check_approved_source", :manifest)
+            }
+          )
+
+          otherwise(
+            action: Finalize,
+            params: %{decision: :retract, release: result("check_approved_source", :release)}
+          )
+        end
+
+        output(result("finish_release"))
       end
 
       state(:unchanged)

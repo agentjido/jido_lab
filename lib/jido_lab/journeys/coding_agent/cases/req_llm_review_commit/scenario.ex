@@ -55,6 +55,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewCommit do
     with {:ok, head} <- GitFixture.commit(root, %{path => fixed}, "Fix atom-key false lookup"),
          {:ok, _} <- Workspace.write(workspace, path, fixed),
          {:ok, file} <- Workspace.read(workspace, path),
+         {:ok, invalid} <- review_signal(123, head, 500),
          {:ok, stale} <- review_signal(old, head, 501),
          {:ok, current} <- review_signal(head, head, 502) do
       candidate = %{
@@ -73,6 +74,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewCommit do
          git: root,
          candidate: candidate,
          file: file,
+         invalid: invalid,
          stale: stale,
          current: current
        })}
@@ -101,9 +103,27 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewCommit do
   @impl true
   def steps do
     [
+      %Step{
+        review_step("Reject feedback with an invalid commit", :invalid, fn _, _ ->
+          {:error, :invalid_review_was_accepted}
+        end)
+        | observe_error: &observe_invalid/2
+      },
       review_step("Deliver feedback on the older commit", :stale, &observe_stale/2),
       review_step("Deliver feedback on the current commit", :current, &observe_applied/2)
     ]
+  end
+
+  defp observe_invalid(state, error) do
+    file = state.file
+
+    with %Jido.Error.ValidationError{message: message} <- error,
+         true <- String.contains?(message, "comment.commit_id"),
+         {:ok, ^file} <- Workspace.read(state, state.candidate.path) do
+      {:ok, state, [{"Invalid commit", "Rejected"}, {"Realm writes", 0}]}
+    else
+      result -> {:error, {:unexpected_invalid_review_result, result}}
+    end
   end
 
   defp review_step(label, key, observe) do

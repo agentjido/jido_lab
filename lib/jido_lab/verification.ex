@@ -45,11 +45,7 @@ defmodule Jido.Lab.Verification do
       {^port, {:exit_status, status}} ->
         {output, checks} = extract_checks(String.replace_invalid(output))
 
-        %{
-          status: if(status == 0, do: :passed, else: :failed),
-          output: output,
-          checks: checks
-        }
+        result(status, output, checks)
     after
       remaining ->
         Port.close(port)
@@ -60,6 +56,17 @@ defmodule Jido.Lab.Verification do
         }
     end
   end
+
+  defp result(0, output, checks) do
+    if Enum.any?(checks, &match?(%{"status" => "Passed"}, &1)) do
+      %{status: :passed, output: output, checks: checks}
+    else
+      %{status: :error, output: output <> "\nNo selected tests ran.", checks: checks}
+    end
+  end
+
+  defp result(_exit_status, output, checks),
+    do: %{status: :failed, output: output, checks: checks}
 
   defp extract_checks(output) do
     case Regex.run(~r/^JIDO_LAB_TEST_SUMMARY (.*)\n/m, output) do

@@ -26,7 +26,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.Workspace do
            |> Keyword.put_new(:provider, {Placement, :memory})
            |> Keyword.put(:owner, self())
            |> Session.start_link() do
-      case prepare(session, profile, files, grants) do
+      case prepare(session, profile, files, grants, Keyword.get(opts, :agent, [])) do
         {:ok, _} = ready ->
           ready
 
@@ -37,8 +37,8 @@ defmodule Jido.Lab.Journeys.CodingAgent.Workspace do
     end
   end
 
-  defp prepare(session, profile, files, grants) do
-    binding = %{target: {:session, session, profile}, grants: [:read, :write]}
+  defp prepare(session, profile, files, grants, agent_opts) do
+    binding = %{target: {:session, session, profile}, grants: Enum.uniq([:read, :write | grants])}
     host = %{plugin_inputs: %{Plugin => %{runtime: %{bindings: %{"work" => binding}}}}}
     paths = Map.keys(files)
 
@@ -46,7 +46,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.Workspace do
          :ok <- seed(host, files),
          {:ok, before} <- observe(%{host: host, paths: paths}),
          :ok <- check_baseline(before, files),
-         {:ok, agent} <- start_agent(%{session: session, grants: grants}, Agent) do
+         {:ok, agent} <- start_agent(%{session: session, grants: grants}, Agent, agent_opts) do
       {:ok,
        %{
          agent: agent,
@@ -62,13 +62,16 @@ defmodule Jido.Lab.Journeys.CodingAgent.Workspace do
     end
   end
 
-  def start_agent(workspace, definition) do
+  def start_agent(workspace, definition, opts \\ []) do
     work = [session: workspace.session, grants: workspace.grants]
 
-    Runtime.start_agent(definition,
-      turn_timeout: 250_000,
-      plugin_runtime_options: [{Plugin, bindings: %{work: work}}]
-    )
+    opts =
+      Keyword.merge(opts,
+        turn_timeout: 250_000,
+        plugin_runtime_options: [{Plugin, bindings: %{work: work}}]
+      )
+
+    Runtime.start_agent(definition, opts)
   end
 
   def read(workspace, path), do: Realm.file(workspace.host, :work, :read_revision, path)

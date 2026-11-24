@@ -9,7 +9,16 @@ defmodule Jido.Lab.Journeys.ContentPublishing.ProviderFixture do
 
   def start(id) do
     Agent.start_link(
-      fn -> %{revoked: false, sends: [], deletes: [], removed: []} end,
+      fn ->
+        %{
+          revoked: false,
+          sends: [],
+          deletes: [],
+          removed: [],
+          sources: [],
+          lose_send_reply?: false
+        }
+      end,
       name: name(id)
     )
   end
@@ -35,6 +44,7 @@ defmodule Jido.Lab.Journeys.ContentPublishing.ProviderFixture do
   end
 
   def revoke(journal), do: Agent.update(journal, &%{&1 | revoked: true})
+  def lose_send_reply(journal), do: Agent.update(journal, &%{&1 | lose_send_reply?: true})
   def snapshot(journal), do: Agent.get(journal, & &1)
 
   def call(run, "sendMessage", %{"chat_id" => room, "text" => text}, _opts) do
@@ -43,7 +53,10 @@ defmodule Jido.Lab.Journeys.ContentPublishing.ProviderFixture do
       reply = %{"message_id" => id, "chat" => %{"id" => String.to_integer(room)}, "text" => text}
       delivery = %{room: room, id: Integer.to_string(id), text: text}
 
-      {{:ok, reply}, %{state | sends: state.sends ++ [delivery]}}
+      result =
+        if state.lose_send_reply?, do: {:error, {:unknown, :timeout, %{}}}, else: {:ok, reply}
+
+      {result, %{state | sends: state.sends ++ [delivery], lose_send_reply?: false}}
     end)
   end
 
@@ -66,7 +79,16 @@ defmodule Jido.Lab.Journeys.ContentPublishing.ProviderFixture do
     end)
   end
 
-  defp respond(%Plug.Conn{request_path: "/repos/" <> @repo <> "/releases"} = conn, journal) do
+  defp respond(%Plug.Conn{request_path: "/repos/" <> path} = conn, journal) do
+    case String.split(path, "/") do
+      [owner, repo, "releases"] -> release_feed(conn, journal, owner <> "/" <> repo)
+      [_, _, "tags"] -> json(conn, [])
+    end
+  end
+
+  defp release_feed(conn, journal, repo) do
+    :ok = Agent.update(journal, &%{&1 | sources: &1.sources ++ [repo]})
+
     releases =
       if snapshot(journal).revoked,
         do: [],
@@ -74,9 +96,6 @@ defmodule Jido.Lab.Journeys.ContentPublishing.ProviderFixture do
 
     json(conn, releases)
   end
-
-  defp respond(%Plug.Conn{request_path: "/repos/" <> @repo <> "/tags"} = conn, _journal),
-    do: json(conn, [])
 
   defp json(conn, payload) do
     conn

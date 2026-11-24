@@ -4,13 +4,15 @@ defmodule Jido.Lab.Journeys.CodingAgent.FileTools.Glob do
   alias Jido.Joi
   alias Jido.Realm.Coding
 
-  use Jido.Action,
+  use Jido.Flow,
     name: "glob",
     description: "List files matching a relative glob such as **/*.ex.",
     schema: Joi.object(%{pattern: Joi.string()})
 
-  @impl true
-  def run(params, context), do: Coding.Glob.run(Map.put(params, :realm, "work"), context)
+  flow do
+    step("glob", action: Coding.Glob, params: %{pattern: input(:pattern), realm: "work"})
+    output(result("glob"))
+  end
 end
 
 defmodule Jido.Lab.Journeys.CodingAgent.FileTools.Grep do
@@ -19,13 +21,15 @@ defmodule Jido.Lab.Journeys.CodingAgent.FileTools.Grep do
   alias Jido.Joi
   alias Jido.Realm.Coding
 
-  use Jido.Action,
+  use Jido.Flow,
     name: "grep",
     description: "Find lines containing literal text across the repository.",
     schema: Joi.object(%{query: Joi.string() |> Joi.min(1) |> Joi.max(256)})
 
-  @impl true
-  def run(params, context), do: Coding.Grep.run(Map.put(params, :realm, "work"), context)
+  flow do
+    step("grep", action: Coding.Grep, params: %{query: input(:query), realm: "work"})
+    output(result("grep"))
+  end
 end
 
 defmodule Jido.Lab.Journeys.CodingAgent.FileTools.Read do
@@ -34,13 +38,15 @@ defmodule Jido.Lab.Journeys.CodingAgent.FileTools.Read do
   alias Jido.Joi
   alias Jido.Realm.Coding
 
-  use Jido.Action,
+  use Jido.Flow,
     name: "read",
     description: "Read a relative file path. Keep the revision for edits.",
     schema: Joi.object(%{path: Joi.string()})
 
-  @impl true
-  def run(params, context), do: Coding.Read.run(Map.put(params, :realm, "work"), context)
+  flow do
+    step("read", action: Coding.Read, params: %{path: input(:path), realm: "work"})
+    output(result("read"))
+  end
 end
 
 defmodule Jido.Lab.Journeys.CodingAgent.FileTools.Edit do
@@ -49,7 +55,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.FileTools.Edit do
   alias Jido.Joi
   alias Jido.Realm.Coding
 
-  use Jido.Action,
+  use Jido.Flow,
     name: "edit",
     description: "Replace one exact text match using the revision from read.",
     schema:
@@ -60,6 +66,18 @@ defmodule Jido.Lab.Journeys.CodingAgent.FileTools.Edit do
         new_text: Joi.string()
       })
 
-  @impl true
-  def run(params, context), do: Coding.Edit.run(Map.put(params, :realm, "work"), context)
+  flow do
+    step("edit",
+      action: Coding.Edit,
+      params: %{
+        path: input(:path),
+        revision: input(:revision),
+        old_text: input(:old_text),
+        new_text: input(:new_text),
+        realm: "work"
+      }
+    )
+
+    output(result("edit"))
+  end
 end

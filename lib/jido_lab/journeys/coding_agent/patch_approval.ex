@@ -13,13 +13,18 @@ defmodule Jido.Lab.Journeys.CodingAgent.PatchApproval.Propose do
   def run(%{path: path, revision: revision} = patch, %{agent_state: state} = context) do
     with {:ok, %{revision: ^revision, content: original}} <-
            Workspace.agent_file(context, :read_revision, path) do
-      id = Jido.Id.uuid7()
-      next = put_in(state.patches[id], Map.merge(patch, %{status: :pending, original: original}))
-      {:ok, %{next_state: next, receipt: %{patch_id: id, revision: revision, status: :pending}}}
+      record(state, patch, original)
     else
       {:ok, _file} -> {:error, :stale_revision}
       {:error, _} = error -> error
     end
+  end
+
+  @doc false
+  def record(state, %{revision: revision} = patch, original) do
+    id = Jido.Id.uuid7()
+    next = put_in(state.patches[id], Map.merge(patch, %{status: :pending, original: original}))
+    {:ok, %{next_state: next, receipt: %{patch_id: id, revision: revision, status: :pending}}}
   end
 end
 

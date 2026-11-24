@@ -24,13 +24,23 @@ defmodule Jido.Lab.Journeys.SupportOperations.CaseRecord do
     attribute(:evidence, :string, public?: true)
     attribute(:requested_by, :string, public?: true)
     attribute(:issue, :integer, public?: true)
+    attribute(:issue_repo, :string, public?: true)
+    attribute(:issue_connection, :string, public?: true)
   end
 
   actions do
     defaults([
       :read,
       create: [:id, :owner, :subject, :approval_required],
-      update: [:owner, :revision, :evidence, :requested_by, :issue]
+      update: [
+        :owner,
+        :revision,
+        :evidence,
+        :requested_by,
+        :issue,
+        :issue_repo,
+        :issue_connection
+      ]
     ])
 
     read :lookup do
@@ -55,7 +65,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.CaseRecord do
       CREATE TABLE support_cases (
         id TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, subject TEXT NOT NULL,
         revision INTEGER NOT NULL, approval_required INTEGER NOT NULL,
-        evidence TEXT, requested_by TEXT, issue INTEGER
+        evidence TEXT, requested_by TEXT, issue INTEGER, issue_repo TEXT, issue_connection TEXT
       )
       """
     ])

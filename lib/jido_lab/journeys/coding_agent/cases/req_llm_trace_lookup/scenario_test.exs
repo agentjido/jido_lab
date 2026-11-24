@@ -16,7 +16,12 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMTraceLookupVerification do
     assert evidence["Input signal"] == "jido.ai.request"
     assert evidence["Nil fallback"] =~ "string key or default"
     assert evidence["False fallback"] =~ "default"
+    assert is_binary(evidence["Thread ID"])
+    assert [grep, read] = evidence["Recorded tool call IDs"]
+    assert is_binary(grep) and is_binary(read) and grep != read
     assert evidence["Fixture files"] == "Unchanged"
+    assert evidence["Context decision"] == "Excluded"
+    assert is_binary(evidence["Failed request"])
     refute Process.alive?(session)
   end
 end

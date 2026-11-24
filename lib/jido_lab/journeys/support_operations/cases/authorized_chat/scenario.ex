@@ -2,7 +2,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
   alias Jido.Chat
   alias Jido.Lab.{Runtime, SQLite}
   alias Jido.Lab.Chat.Telegram.Fixture, as: Telegram
-  alias Jido.Lab.Journeys.SupportOperations.{Agent, CaseRecord, Escalation, GitHubFixture}
+  alias Jido.Lab.Journeys.SupportOperations.{Agent, CaseRecord, GitHubFixture}
   alias Jido.Lab.Scenario.Step
 
   use Jido.Lab.Scenario,
@@ -26,6 +26,8 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
   @owner "main/42"
   @publish "support.case.publish_requested"
 
+  @case_id "T-28"
+
   @impl true
   def setup(_params) do
     id = Jido.Id.uuid7()
@@ -35,7 +37,8 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
     with :ok <- File.mkdir(root),
          {:ok, _} <- CaseRecord.start(id, Path.join(root, "case.sqlite")),
          {:ok, _} <- GitHubFixture.start(id),
-         {:ok, _} <- open_case(id),
+         {:ok, _} <- open_case(id, "T-17", "Network support"),
+         {:ok, _} <- open_case(id, @case_id, "Printer support"),
          {:ok, agent} <- start_agent(state),
          {:ok, request} <- normalize(agent, :support, 42),
          {:ok, unauthorized} <- normalize(agent, :other, 43) do
@@ -53,14 +56,14 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
     end
   end
 
-  defp open_case(id) do
+  defp open_case(id, case_id, subject) do
     SQLite.in_run(id, fn ->
       Ash.create(
         CaseRecord,
         %{
-          id: Escalation.case_id(),
+          id: case_id,
           owner: @owner,
-          subject: "Printer support",
+          subject: subject,
           approval_required: false
         },
         authorize?: false
@@ -89,6 +92,13 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
         observe: &linked(&1, &2, false)
       },
       {"Restart the agent and replay the Chat delivery", &replay/1},
+      %Step{
+        label: "Reject another repository for the linked issue",
+        signal: {@publish, &payload/1},
+        call_options: &options(%{&1 | github: %{&1.github | repo: "lab/other"}}),
+        observe: fn _, _ -> {:error, :support_repository_was_substituted} end,
+        observe_error: &wrong_issue_repository/2
+      },
       %Step{
         label: "Return the existing issue",
         signal: {@publish, &payload/1},
@@ -124,9 +134,19 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
     end
   end
 
+  defp wrong_issue_repository(state, %{details: %{reason: :support_issue_target_changed}}) do
+    with {:ok, %{issue: 73, issue_repo: "lab/support"}} <- record(state),
+         [_] <- GitHubFixture.issues(state.id) do
+      {:ok, state, [{"Linked repository", "lab/support"}, {"Provider issues", 1}]}
+    end
+  end
+
+  defp wrong_issue_repository(_state, error), do: {:error, error}
+
   defp linked(state, %{id: id, issue: 73, replay: replay}, replay) do
     with true <- id == state.case,
          {:ok, %{id: ^id, issue: 73}} <- record(state),
+         {:ok, %{requested_by: nil, issue: nil}} <- record(state, "T-17"),
          [
            %{
              title: "Printer support",
@@ -138,9 +158,9 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
     end
   end
 
-  defp record(state) do
+  defp record(state, id \\ @case_id) do
     SQLite.in_run(state.id, fn ->
-      Ash.get(CaseRecord, Escalation.case_id(), authorize?: false)
+      Ash.get(CaseRecord, id, authorize?: false)
     end)
   end
 
@@ -155,7 +175,9 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
   defp ingest(state, name, signal),
     do: Chat.Plugin.ingest(state.agent, name, signal) |> Runtime.reply()
 
-  defp start_agent(state), do: Runtime.start_agent(Agent, id: state.id, state: %{run: state.id})
+  defp start_agent(state),
+    do: Runtime.start_agent(Agent, id: state.id, state: %{run: state.id, case_id: @case_id})
+
   defp payload(state), do: %{id: state.case}
   defp options(state), do: [context: %{actor: %{id: @owner}, github: state.github}]
 end

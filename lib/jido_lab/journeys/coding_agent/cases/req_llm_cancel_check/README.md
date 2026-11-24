@@ -3,7 +3,8 @@
 The Coding Agent starts a host-approved command in the Shell attached to a
 memory Realm. The scenario sends `coding.check.lifecycle` to start and
 cancel the same check. The observer identifies the running worker and checks
-that Shell clears the command and the worker exits after cancellation.
+that an early result leaves it running with no report. After cancellation,
+Shell clears the command and the worker exits.
 
 The fixture then delivers a passing result for the cancelled ID. The agent
 ignores it. Read the agent snapshot and the Realm to verify that the check

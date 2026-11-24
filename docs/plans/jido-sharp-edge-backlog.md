@@ -354,6 +354,247 @@ credentials and private data from evidence.
   [Bridge guide](../../../jido_connect/jido_connect/apps/jido_connect/guides/mcp_bridge.md#L3)
   · [Dependency declaration](../../../jido_connect/jido_connect/apps/jido_connect/mix.exs#L47)
 
+### LAB-EDGE-016 · Inline route Flow steps cannot see agent-local functions
+
+- **Package and revision** — `jido` at
+  `b0e63c543dc78a312cc592d41d7ca0a605b5dd7b`.
+- **Found in** — Team Communication, `withdraw-remembered-evidence`.
+- **Reproduction** — From the Lab, run `MIX_ENV=test mix run --no-start` with
+  `-e` and the following module.
+
+  ```elixir
+  defmodule LabInlineFlowScopeRepro do
+    use Jido.Agent, name: "lab_inline_flow_scope_repro"
+
+    routes do
+      route "probe.run" do
+        flow do
+          step "compute", [] do
+            local_value()
+          end
+
+          output result("compute")
+        end
+
+        state(:unchanged)
+      end
+    end
+
+    defp local_value, do: {:ok, %{value: 1}}
+  end
+  ```
+
+- **Expected** — A step declared in an agent route can call the agent-local
+  function, or the route guide states that only qualified calls to public
+  functions are available. The inline Action guide shows local calls in a
+  module-level Flow.
+- **Observed** — Compilation fails with `undefined function local_value/0`
+  in `Jido.Flow.Generated.Inline`. An unqualified call that works in a
+  module-level Flow fails when its body moves into an agent route Flow.
+- **Impact and status** — Improve lexical scope support or document the scope
+  difference and show a supported route example. The Lab uses a small inline
+  body and passes its focused check.
+  [Agent route guide](../../../jido_core/jido/guides/agents/build-agent-routes.livemd)
+  · [Inline Action guide](../../../jido_core/jido/guides/flows/inline-actions.md)
+  · [Lab test](../../lib/jido_lab/journeys/team_communication/cases/withdraw_evidence/scenario_test.exs)
+
+### LAB-EDGE-017 · Failed Shell cancellation removes the worker monitor
+
+- **Package and revision** — `jido_shell` at
+  `d2666d11cd082345b7c2b11328cfc5f6c89c88d5`.
+- **Found in** — Coding Agent, `req-llm-cancel-check`.
+- **Reproduction** — From the Lab, run `MIX_ENV=test mix run` with `-e` and
+  the code below. The test uses a local worker and a backend that rejects
+  cancellation.
+
+  ```elixir
+  defmodule RejectShellCancel do
+    @behaviour Jido.Shell.Backend
+    alias Jido.Shell.Backend.Local
+    defdelegate init(config), to: Local
+    defdelegate execute(state, command, args, opts), to: Local
+    defdelegate terminate(state), to: Local
+    defdelegate cwd(state), to: Local
+    defdelegate cd(state, path), to: Local
+    def cancel(_state, _ref), do: {:error, :fixture_cancel_rejected}
+  end
+
+  alias Jido.Shell.ShellSessionServer, as: Shell
+
+  {:ok, session} = Shell.start_link(
+    session_id: Jido.Id.uuid7(),
+    workspace_id: Jido.Id.uuid7(),
+    backend: RejectShellCancel
+  )
+
+  try do
+    {:ok, :accepted} = Shell.run_command(session, "sleep 30")
+    {:ok, %{current_command: %{task: worker}}} = Shell.get_state(session)
+    monitor = Process.monitor(worker)
+    {:error, _} = Shell.cancel(session)
+    {:monitors, []} = Process.info(session, :monitors)
+    Process.exit(worker, :kill)
+
+    receive do
+      {:DOWN, ^monitor, :process, ^worker, :killed} -> :ok
+    after
+      1_000 -> raise "worker did not exit"
+    end
+
+    {:ok, %{current_command: %{task: ^worker}}} = Shell.get_state(session)
+    {:error, _} = Shell.run_command(session, "echo retry")
+  after
+    GenServer.stop(session)
+  end
+  ```
+
+- **Expected** — When the backend refuses cancellation, the session keeps
+  monitoring the current worker. A later worker crash clears the command.
+- **Observed** — The server removes the monitor before it calls the backend.
+  A rejected cancellation leaves the command in state and removes its monitor.
+  The worker then exits without a completion message. The server stays busy.
+- **Impact and status** — Keep the monitor until the backend confirms
+  cancellation. The Lab closes its isolated session when a run fails.
+  [Shell cancellation](../../../jido_workspace/jido_shell/lib/jido_shell/shell_session_server.ex#L353)
+  · [Lab cancellation case](../../lib/jido_lab/journeys/coding_agent/cases/req_llm_cancel_check/scenario_test.exs)
+
+### LAB-EDGE-018 · GitHub issue list drops the first page selector
+
+- **Package and revision** — `jido_connect_github` 0.8.0 from `jido_connect`
+  at `1e50d823a27c9a1c94f04f29bd52823feb94cc18`.
+- **Found in** — Team Communication, `withdraw-remembered-evidence`.
+- **Reproduction** — In a fresh Lab test VM, give a GitHub credential lease
+  the built-in `Jido.Connect.GitHub.Client` module without loading it. Verify
+  `:code.is_loaded(client) == false`. With a Req Plug that records the query
+  and returns JSON `[]`, invoke `github.issue.list` twice with
+  `%{repo: "lab/dispatch", page: 2}` using the same lease.
+- **Expected** — Both provider requests include `page=2` and both replies
+  identify page 2.
+- **Observed** — The first provider request omits the page. The reply still
+  identifies page 2. The second provider request includes `page=2`.
+- **Impact and status** — Load the client module before checking whether it
+  exports the paginated function. A caller can otherwise accept page 1 as page
+  2 after a cold start. The Lab fixture explicitly loads the built-in client.
+  [Issue list handler](../../../jido_connect/jido_connect/apps/jido_connect_github/lib/jido_connect/github/handlers/actions/list_issues.ex)
+  · [Team Communication fixture](../../lib/jido_lab/journeys/team_communication/cases/withdraw_evidence/scenario.ex)
+
+### LAB-EDGE-019 · One Jido instance accepts colliding caller turn IDs
+
+- **Package and revision** — `jido` at
+  `b0e63c543dc78a312cc592d41d7ca0a605b5dd7b`.
+- **Found in** — Workbench trace capture, with two running agents.
+- **Reproduction** — In the Lab test environment, start two `Probe` agents
+  from `test/jido_lab/run_test.exs` in `Jido.Lab.Runtime`. Call the first
+  with `AgentServer.call/3`, `probe.hold`, an explicit `:turn_id` and a
+  `context: %{release: gate}`. Have the gate notify the test and block.
+  After notification, call the second agent with `probe.read` and a
+  different ID as a control. Then call it with the held ID. Release the gate
+  and collect the first call. This reproduction uses the raw SDK calls.
+- **Expected** — The worker ID includes the agent identity. If the contract
+  requires a unique ID per instance, document the scope and reject the
+  duplicate before it can affect the running turn.
+- **Observed** — The different ID commits. The shared ID returns an accepted
+  turn with `status: :failed, error: :already_started`. The held call
+  returns an execution error, “Owned Runic Worker stopped.” Separate
+  instances with the same ID both commit.
+- **Impact and status** — The runner uses the caller turn ID as its worker
+  ID. Generate unique IDs for the instance until the SDK defines and
+  enforces the scope. The Lab trace collector uses a separate trace span
+  for each capture.
+  [Call options](../../../jido_core/jido/lib/jido/agent_server.ex)
+  · [Worker creation](../../../jido_core/jido/lib/jido/agent_server/worker.ex#L2434)
+  · [Lab capture test](../../test/jido_lab/run_test.exs)
+
+### LAB-EDGE-020 · An inline Flow map can compile before its Action target
+
+- **Package and revision** — `jido` at
+  `b0e63c543dc78a312cc592d41d7ca0a605b5dd7b`, Elixir 1.20.4.
+- **Found in** — Incident Response, the coordinator's Flow map.
+- **Reproduction** — Compile two fresh files together with
+  `Kernel.ParallelCompiler.compile([agent_file, target_file], return_diagnostics: true)`
+  under the Lab test environment. In the first file, use `Jido.Agent`,
+  alias `Ordering.Specialist`, and add an inline route Flow with this map.
+
+  ```elixir
+  routes do
+    signal_source("/ordering")
+    route "ordering.run" do
+      flow schema: Jido.Joi.object(%{}) do
+        map "items",
+          collection: [1],
+          action: Specialist.Request,
+          params: %{item: item()}
+
+        output(%{items: result("items")})
+      end
+
+      state(:unchanged)
+      reply("ordering.done", from: output())
+    end
+  end
+  ```
+
+  In the target file, define `Ordering.Specialist` with `use Jido.Agent`.
+  Then place `Process.sleep(300)` before the definition of the nested
+  `Ordering.Specialist.Request` module, which uses `Jido.Action` and returns
+  `{:ok, params}`. Use a different namespace for the control run and add
+  `require Specialist.Request` to its coordinator.
+- **Expected** — The coordinator declares a compile-time dependency on
+  the Action and compilation waits for the target.
+- **Observed** — The bare target reference fails with
+  `unknown Instruction target: Ordering.Specialist.Request`. The explicit
+  `require` control compiles. The Lab uses the explicit dependency.
+- **Impact and status** — Review dependency tracking for Action modules in
+  generated, inline route Flows. Document the ordering requirement if the
+  target cannot be registered automatically.
+  [Instruction classification](../../../jido_core/jido/lib/jido/instruction.ex#L373)
+  · [Lab Flow](../../lib/jido_lab/journeys/incident_response/agent.ex)
+
+### LAB-EDGE-021 · Topology guides reference removed AgentServer functions
+
+- **Package and revision** — `jido` at `b0e63c543dc78a312cc592d41d7ca0a605b5dd7b`.
+- **Found in** — Incident Response now declares both specialists in the agent topology.
+- **Reproduction** — In the Lab test environment, run:
+
+  ```elixir
+  Code.ensure_loaded!(Jido.AgentServer)
+  for {name, arity} <- [members: 2, members: 3, children: 1, children: 2, spawn_child: 4,
+                       remove_topology_member: 4] do
+    IO.inspect({name, arity, function_exported?(Jido.AgentServer, name, arity)})
+  end
+  ```
+
+- **Expected** — The public functions in the topology and child lifecycle guides are available.
+- **Observed** — Only `remove_topology_member/4` is exported.
+- **Impact and status** — The examples cannot list or spawn members as written. The
+  Lab observes declared children through the instance registry and scoped snapshots.
+  The package can update its examples to use the current lifecycle API.
+  [Topology guide](../../../jido_core/jido/guides/composition/declare-agent-topology.livemd#L102)
+  · [Child lifecycle guide](../../../jido_core/jido/guides/agent-servers/child-agents-and-adoption.md#L107)
+  · [Incident fixture](../../lib/jido_lab/journeys/incident_response/cases/transfer_active_incident/scenario.ex)
+
+### LAB-EDGE-022 · Durable Flow guides use the removed wait delivery API
+
+- **Package and revision** — `jido` at `b0e63c543dc78a312cc592d41d7ca0a605b5dd7b`.
+- **Found in** — The rollout fixture resumes a waiting probe with a matching Signal.
+- **Reproduction** — In the Lab test environment, run:
+
+  ```elixir
+  Code.ensure_loaded!(Jido.AgentServer)
+  for arity <- [3, 4] do
+    IO.inspect({arity, function_exported?(Jido.AgentServer, :deliver_wait, arity)})
+  end
+  ```
+
+- **Expected** — The wait delivery calls in the guides can run with the public API.
+- **Observed** — Neither arity is exported. The Lab's
+  `Jido.call(instance, address, signal)` completes the original waiting turn
+  when the readiness Signal matches.
+- **Impact and status** — The guides need a current Signal delivery example.
+  [Flow waits](../../../jido_core/jido/guides/flow-runtime/flow-waits.md#L144)
+  · [Continuations](../../../jido_core/jido/guides/storage/flow-continuations.md#L169)
+  · [Rollout fixture](../../lib/jido_lab/journeys/agent_operations/cases/rollback_worker_rollout/scenario.ex)
+
 ## Add an item
 
 Use the next `LAB-EDGE-NNN` ID. Include:

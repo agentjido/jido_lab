@@ -4,7 +4,14 @@ defmodule Jido.Lab.ApprovalPanel do
   alias Jido.UI
   alias Jido.UI.{Catalog, Interaction, Surface}
 
-  def signal(owner, %{id: id, event: event, label: label, input: input, revision: revision}) do
+  def signal(owner, approval, values \\ %{}) do
+    with {:ok, surface} <- surface(owner, approval),
+         {:ok, ^owner, signal} <- click(surface, values) do
+      {:ok, signal}
+    end
+  end
+
+  def surface(owner, %{id: id, event: event, label: label, input: input, revision: revision}) do
     basic = Catalog.Basic.catalog()
 
     capability =
@@ -42,22 +49,24 @@ defmodule Jido.Lab.ApprovalPanel do
              owner: owner,
              revision: revision,
              catalog: catalog
-           ),
-         {:ok, surface} <- Surface.compose(id, region),
-         {:ok, ^owner, signal} <- click(surface) do
-      {:ok, signal}
+           ) do
+      Surface.compose(id, region)
     end
   end
 
-  defp click(surface) do
+  defp click(surface, values) do
     region = surface.regions[surface.root_region]
 
-    Interaction.new!(
-      surface_id: surface.id,
-      region_id: region.id,
-      region_revision: region.revision,
-      action_id: "approve"
-    )
-    |> Interaction.route(surface)
+    params = %{
+      "surface_id" => surface.id,
+      "region_id" => region.id,
+      "region_revision" => Integer.to_string(region.revision),
+      "action_id" => "approve",
+      "values" => values
+    }
+
+    with {:ok, interaction} <- Interaction.from_params(params) do
+      Interaction.route(interaction, surface)
+    end
   end
 end

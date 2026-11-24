@@ -14,6 +14,9 @@ Live setup needs a document ID, a scoped Google Docs lease, an authorized
 Chat reviewer, and authenticated revision notices. The same Connect input
 uses the provider's required-revision write control.
 
+Staging saves the prepared Connect action. The UI approves its exact ID
+with the digest and revision. Rebuilding the draft creates a new plan.
+
 ```sh
 mix test lib/jido_lab/journeys/document_work/cases/concurrent_review
 ```

@@ -26,10 +26,13 @@ defmodule Jido.Lab.Journeys.DocumentWork.Agent do
     signal_source("/lab/documents")
 
     route "jido.chat.message.received" do
-      action message, schema: Joi.map(), context: context do
+      action message, schema: Chat.Signal.MessageReceived.schema(), context: context do
         case message do
           %{"media" => [_]} ->
             Attachment.reserve(context.agent_state.run, message, context.chat)
+
+          %{"media" => [_ | _]} ->
+            {:error, :unsupported_document_media}
 
           %{"text" => text, "message_id" => id} ->
             Review.comment(context.agent_state.run, id, text)
@@ -53,13 +56,18 @@ defmodule Jido.Lab.Journeys.DocumentWork.Agent do
     end
 
     route "documents.review.approve" do
-      action %{"input" => %{"revision" => revision, "digest" => digest}},
+      action %{"input" => %{"revision" => revision, "digest" => digest, "plan_id" => plan_id}},
         schema:
           Joi.object(%{
-            "input" => Joi.object(%{"revision" => Joi.string(), "digest" => Joi.string()})
+            "input" =>
+              Joi.object(%{
+                "revision" => Joi.string(),
+                "digest" => Joi.string(),
+                "plan_id" => Joi.string()
+              })
           }),
         context: context do
-        Review.approve(context.agent_state.run, revision, digest, context.docs)
+        Review.approve(context.agent_state.run, revision, digest, plan_id, context.docs)
       end
 
       state(:unchanged)

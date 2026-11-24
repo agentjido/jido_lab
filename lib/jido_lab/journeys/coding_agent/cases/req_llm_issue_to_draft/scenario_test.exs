@@ -1,8 +1,11 @@
 defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraftVerification do
   use ExUnit.Case, async: true
 
-  alias Jido.Lab.Run
+  alias Jido.AgentServer
+  alias Jido.Lab.{Run, Runtime}
+  alias Jido.Lab.Journeys.CodingAgent.DeliveryFixture
   alias Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft, as: Scenario
+  alias Jido.Signal
 
   @tag :lab_verification
   test "one task carries the approved change, passing Realm check, and review to a captured draft" do
@@ -15,6 +18,9 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraftVerification do
     assert length(trace_rows) == length(Scenario.steps())
     assert Enum.uniq_by(trace_rows, & &1.trace_id) |> length() == 1
     assert Enum.uniq_by(trace_rows, & &1.turn.id) |> length() == length(trace_rows)
+
+    first_trace = Map.fetch!(traces, 0)
+    assert Enum.map(first_trace.calls, & &1.name) == ["Realm.read_revision"]
 
     issue = steps["Receive the issue and propose the patch"]
     failed = steps["Run the baseline check"]
@@ -45,5 +51,56 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraftVerification do
     refute File.exists?(run.state.git.root)
     refute Process.alive?(run.state.agent)
     refute Process.alive?(run.state.journal)
+  end
+
+  @tag :lab_verification
+  test "a task cannot be reassigned by a GitHub event with the same task ID" do
+    entry = Map.merge(Scenario.definition(), %{module: Scenario, fields: []})
+    assert {:ok, initial} = Run.start(entry, %{})
+
+    try do
+      assert %{status: :running, traces: %{0 => trace}} = Run.step(initial)
+      agent = initial.state.agent
+      %{agent: %{state: before}} = AgentServer.snapshot(agent)
+
+      for data <- [
+            %{trace.input | repo: "other/req_llm"},
+            put_in(trace.input, [:issue, :number], trace.input.issue.number + 1)
+          ] do
+        signal = Signal.new!(trace.signal_type, data, source: "/lab/connect/github")
+
+        assert {:error, %{details: %{reason: :task_issue_conflict}}} = Runtime.call(agent, signal)
+        assert %{agent: %{state: ^before}} = AgentServer.snapshot(agent)
+      end
+    after
+      Run.stop(initial)
+    end
+  end
+
+  @tag :lab_verification
+  test "the first issue must belong to the repository configured for the work Realm" do
+    entry = Map.merge(Scenario.definition(), %{module: Scenario, fields: []})
+    assert {:ok, initial} = Run.start(entry, %{})
+
+    try do
+      agent = initial.state.agent
+      %{agent: %{state: before}} = AgentServer.snapshot(agent)
+      assert {:ok, issue} = DeliveryFixture.issue()
+
+      data =
+        issue
+        |> Map.take([:repo, :action, :issue])
+        |> Map.merge(%{repo: "other/req_llm", task_id: initial.state.task_id})
+
+      signal = Signal.new!("coding.issue.received", data, source: "/lab/connect/github")
+
+      assert {:error, %{details: %{reason: :issue_repository_mismatch}}} =
+               Runtime.call(agent, signal)
+
+      assert %{agent: %{state: ^before}} = AgentServer.snapshot(agent)
+      assert %{status: :running, next: 1} = Run.step(initial)
+    after
+      Run.stop(initial)
+    end
   end
 end

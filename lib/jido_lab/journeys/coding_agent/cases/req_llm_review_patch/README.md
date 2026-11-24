@@ -10,6 +10,9 @@ revision through the host.
 
 Run the Workbench **Test** tab or run the following command.
 
+A repeat review uses a caller-owned Session. Its returned Thread entries
+contain one tool exchange. The running agent keeps its existing Session.
+
 ```sh
 mix test lib/jido_lab/journeys/coding_agent/cases/req_llm_review_patch --only lab_verification
 ```

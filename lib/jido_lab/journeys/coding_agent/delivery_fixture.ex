@@ -35,6 +35,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.DeliveryFixture do
            Workspace.start(
              files: files,
              grants: [:read, :write, :run],
+             agent: [state: %{issue_repository: @repo}],
              session: [commands: %{regression: command}]
            ) do
       case open_git(workspace, path) do
@@ -143,7 +144,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.DeliveryFixture do
     do: Map.merge(%{operation: operation, task_id: state.task_id, commit: state.commit}, extra)
 
   defp options(state) do
-    context = %{delivery_git: state.git, github_delivery: github(state.journal)}
+    context = %{delivery_git: state.git, github_delivery: github(state)}
     Keyword.put(@run_timeout, :context, context)
   end
 
@@ -160,16 +161,28 @@ defmodule Jido.Lab.Journeys.CodingAgent.DeliveryFixture do
 
   def requests(state), do: Agent.get(state.journal, &Enum.reverse/1)
 
-  def published(state, %{task_id: task, commit: commit, pr: %{number: number}}, label)
+  def published(
+        state,
+        %{
+          task_id: task,
+          commit: commit,
+          pr: %{number: number, draft: true, head: %{sha: commit}}
+        },
+        label
+      )
       when task == state.task_id and commit == state.commit do
     path = "/repos/#{@repo}/pulls"
+    draft_path = "#{path}/#{number}"
+    issue_path = "/repos/#{@repo}/issues/#{number}"
 
     with [
            %{
              method: "POST",
              path: ^path,
              body: %{"draft" => true, "base" => "main", "head" => head, "body" => body}
-           }
+           },
+           %{method: "GET", path: ^draft_path},
+           %{method: "GET", path: ^issue_path}
          ] <-
            requests(state),
          {:ok, ^commit} <- GitFixture.resolve(state.git.root, head),
@@ -195,7 +208,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.DeliveryFixture do
 
   def published(_state, reply, _label), do: {:error, {:unexpected_publication, reply}}
 
-  defp github(journal) do
+  defp github(state) do
     connection =
       Connection.new!(%{
         id: "lab-coding-agent-github",
@@ -224,14 +237,14 @@ defmodule Jido.Lab.Journeys.CodingAgent.DeliveryFixture do
 
     %{
       options: [context: context, credential_lease: lease],
-      transport: [plug: &capture(&1, journal)]
+      transport: [plug: &capture(&1, state)]
     }
   end
 
-  defp capture(conn, journal) do
+  defp capture(%Plug.Conn{method: "POST"} = conn, state) do
     {:ok, body, conn} = Plug.Conn.read_body(conn)
     request = %{method: conn.method, path: conn.request_path, body: Jason.decode!(body)}
-    :ok = Agent.update(journal, &[request | &1])
+    :ok = Agent.update(state.journal, &[request | &1])
 
     response = %{
       number: 73,
@@ -241,8 +254,35 @@ defmodule Jido.Lab.Journeys.CodingAgent.DeliveryFixture do
       draft: request.body["draft"]
     }
 
+    respond(conn, 201, response)
+  end
+
+  defp capture(%Plug.Conn{method: "GET"} = conn, state) do
+    request = %{method: conn.method, path: conn.request_path}
+    :ok = Agent.update(state.journal, &[request | &1])
+
+    case conn.request_path do
+      "/repos/#{@repo}/pulls/73" ->
+        {:ok, commit} = GitFixture.resolve(state.git.root, state.git.head)
+
+        respond(conn, 200, %{
+          number: 73,
+          html_url: "https://github.example.invalid/#{@repo}/pull/73",
+          title: @title,
+          state: "open",
+          draft: true,
+          head: %{ref: state.git.head, sha: commit, repo: %{full_name: @repo}},
+          base: %{ref: "main"}
+        })
+
+      "/repos/#{@repo}/issues/73" ->
+        respond(conn, 200, %{number: 73})
+    end
+  end
+
+  defp respond(conn, status, body) do
     conn
     |> Plug.Conn.put_resp_content_type("application/json")
-    |> Plug.Conn.send_resp(201, Jason.encode!(response))
+    |> Plug.Conn.send_resp(status, Jason.encode!(body))
   end
 end

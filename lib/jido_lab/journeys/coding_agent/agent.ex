@@ -26,7 +26,8 @@ defmodule Jido.Lab.Journeys.CodingAgent.Agent do
         patches: Joi.map() |> Joi.default(%{}),
         checks: Joi.map() |> Joi.default(%{}),
         deliveries: Joi.map() |> Joi.default(%{}),
-        issues: Joi.map() |> Joi.default(%{})
+        issues: Joi.map() |> Joi.default(%{}),
+        issue_repository: Joi.string() |> Joi.optional()
       })
     )
   end
@@ -105,10 +106,10 @@ defmodule Jido.Lab.Journeys.CodingAgent.Agent do
     end
 
     tools do
-      action(FileTools.Glob)
-      action(FileTools.Grep)
-      action(FileTools.Read)
-      action(FileTools.Edit)
+      flow(FileTools.Glob)
+      flow(FileTools.Grep)
+      flow(FileTools.Read)
+      flow(FileTools.Edit)
     end
   end
 end

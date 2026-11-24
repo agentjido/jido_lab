@@ -46,14 +46,10 @@ defmodule Jido.Lab.Scenario.Step do
   end
 
   @doc false
-  def run_traced(%__MODULE__{} = step, %{agent: agent} = state, root) do
-    case build_signal(step.signal, state) do
-      {:ok, signal} ->
-        {result, trace} = Trace.capture(root, agent, signal, resolve(step.call_options, state))
-        {finish(step, state, signal, Runtime.reply(result)), trace}
-
-      {:error, _} = error ->
-        {error, nil}
+  def capture(%__MODULE__{} = step, %{agent: agent} = state, root) do
+    with {:ok, signal} <- build_signal(step.signal, state) do
+      {result, trace} = Trace.capture(root, agent, signal, resolve(step.call_options, state))
+      {:ok, trace, fn -> finish(step, state, signal, Runtime.reply(result)) end}
     end
   end
 

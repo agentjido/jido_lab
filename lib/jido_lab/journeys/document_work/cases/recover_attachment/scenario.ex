@@ -203,7 +203,12 @@ defmodule Jido.Lab.Journeys.DocumentWork.RecoverAttachment do
   defp open_db(state), do: Import.start(state.id, state.database)
 
   defp open_realm(state),
-    do: Host.open(adapter: Jido.VFS.Adapter.Local, adapter_opts: [prefix: state.files])
+    do:
+      Host.open(
+        id: state.id,
+        adapter: Jido.VFS.Adapter.Local,
+        adapter_opts: [prefix: state.files]
+      )
 
   defp start_agent(state), do: Runtime.start_agent(Agent, id: state.id, state: %{run: state.id})
 

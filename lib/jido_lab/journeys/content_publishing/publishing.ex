@@ -5,36 +5,57 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
   alias Jido.Connect.GitHub.Client.Transport
   alias Jido.Lab.Journeys.ContentPublishing.{Playbook, Release}
   alias Jido.Lab.SQLite
+  alias Jido.Lab.SQLite.Repo
   alias Jido.Realm.Host
 
   @path "/manifest.txt"
 
   def stage(id, services) do
     SQLite.in_run(id, fn ->
-      with {:ok, manifest} when is_binary(manifest) <- source(services.source),
-           :ok <- Host.write(services.realm, @path, manifest),
-           digest = digest(manifest),
-           run_id = Jido.Id.uuid7(),
-           {:ok, _run} <- Playbook.stage(run_id, digest),
-           {:ok, release} <- Ash.create(Release, %{id: id, digest: digest, run_id: run_id}) do
-        {:ok, evidence(release)}
-      else
-        {:ok, nil} -> {:error, :source_unavailable}
-        {:error, _} = error -> error
+      case Ash.get(Release, id, not_found_error?: false) do
+        {:ok, nil} ->
+          stage_release(id, services)
+
+        {:ok, release} ->
+          with :ok <- validate_destinations(release, services),
+               :ok <- validate_source(release, services.source),
+               do: {:ok, evidence(release)}
+
+        {:error, _} = error ->
+          error
       end
     end)
   end
 
+  defp stage_release(id, services) do
+    with {:ok, manifest} when is_binary(manifest) <- source(services.source),
+         :ok <- Host.write(services.realm, @path, manifest) do
+      attrs = %{
+        id: id,
+        digest: digest(manifest),
+        run_id: Jido.Id.uuid7(),
+        source_repo: services.source.repo,
+        source_tag: services.source.tag
+      }
+
+      Repo.transact(fn ->
+        with {:ok, _run} <- Playbook.stage(attrs.run_id, attrs.digest),
+             {:ok, release} <- Ash.create(Release, Map.merge(attrs, destinations(services))) do
+          {:ok, evidence(release)}
+        end
+      end)
+    else
+      {:ok, nil} -> {:error, :source_unavailable}
+      {:error, _} = error -> error
+    end
+  end
+
   def approve(id, digest, services) do
     SQLite.in_run(id, fn ->
-      with {:ok, %{digest: ^digest, approved_digest: nil} = release} <- Ash.get(Release, id),
-           {:ok, bytes} <- Host.read(services.realm, @path),
-           ^digest <- digest(bytes),
-           {:ok, ^bytes} <- source(services.source),
-           {:ok, _run} <- Playbook.first_destination(release.run_id),
-           {:ok, message} <- announce(services.chat, services.first_room, bytes),
-           {:ok, saved} <- save(release, %{approved_digest: digest, first_message: message}) do
-        {:ok, evidence(saved)}
+      with {:ok, %{digest: ^digest} = release} <- Ash.get(Release, id),
+           :ok <- validate_destinations(release, services),
+           :ok <- validate_source(release, services.source) do
+        approve_release(release, services)
       else
         {:error, _} = error -> error
         _ -> {:error, :manifest_changed}
@@ -42,10 +63,39 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
     end)
   end
 
-  def finalize(id, services) do
+  defp approve_release(%{first_message: message} = release, _services) when is_binary(message),
+    do: {:ok, evidence(release)}
+
+  defp approve_release(%{approved_digest: digest}, _services) when is_binary(digest),
+    do: {:error, :first_announcement_unconfirmed}
+
+  defp approve_release(%{digest: digest} = release, services) do
+    with {:ok, bytes} <- Host.read(services.realm, @path),
+         ^digest <- digest(bytes),
+         {:ok, ^bytes} <- source(services.source),
+         {:ok, pending} <- prepare_first_destination(release),
+         {:ok, message} <- announce(services.chat, pending.first_room, bytes),
+         {:ok, saved} <- save(pending, %{first_message: message}) do
+      {:ok, evidence(saved)}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :manifest_changed}
+    end
+  end
+
+  defp prepare_first_destination(release) do
+    Repo.transact(fn ->
+      with {:ok, _run} <- Playbook.first_destination(release.run_id),
+           do: save(release, %{approved_digest: release.digest})
+    end)
+  end
+
+  def prepare_finalization(id, services) do
     SQLite.in_run(id, fn ->
-      with {:ok, %{digest: digest, approved_digest: digest} = release} <- Ash.get(Release, id) do
-        finalize_release(release, services)
+      with {:ok, %{digest: digest, approved_digest: digest} = release} <- Ash.get(Release, id),
+           :ok <- validate_destinations(release, services),
+           :ok <- validate_source(release, services.source) do
+        finalization(release, services)
       else
         {:ok, _} -> {:error, :approval_required}
         {:error, _} = error -> error
@@ -53,42 +103,80 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
     end)
   end
 
-  defp finalize_release(%{deleted: true} = release, _services), do: {:ok, evidence(release)}
+  defp destinations(services) do
+    %{
+      client_id: services.chat.id,
+      first_room: services.first_room,
+      second_room: services.second_room
+    }
+  end
 
-  defp finalize_release(%{second_message: message} = release, _services) when is_binary(message),
-    do: {:ok, evidence(release)}
+  defp validate_destinations(release, services) do
+    if Map.take(release, [:client_id, :first_room, :second_room]) == destinations(services),
+      do: :ok,
+      else: {:error, :release_destinations_changed}
+  end
 
-  defp finalize_release(release, services) do
+  defp validate_source(%{source_repo: repo, source_tag: tag}, %{repo: repo, tag: tag}), do: :ok
+  defp validate_source(_release, _source), do: {:error, :release_source_changed}
+
+  defp finalization(%{first_message: nil}, _services),
+    do: {:error, :first_announcement_unconfirmed}
+
+  defp finalization(%{deleted: true} = release, _services),
+    do: {:ok, %{decision: :completed, release: release}}
+
+  defp finalization(%{second_message: message} = release, _services) when is_binary(message),
+    do: {:ok, %{decision: :completed, release: release}}
+
+  defp finalization(%{second_pending: true}, _services),
+    do: {:error, :second_announcement_unconfirmed}
+
+  defp finalization(release, services) do
     with {:ok, manifest} <- Host.read(services.realm, @path),
          true <- digest(manifest) == release.approved_digest,
          {:ok, current} <- source(services.source) do
-      if current == manifest do
-        publish_second(release, services, manifest)
-      else
-        retract(release, services)
-      end
+      decision = if current == manifest, do: :publish, else: :retract
+      {:ok, %{decision: decision, release: release, manifest: manifest}}
     else
       false -> {:error, :manifest_changed}
       {:error, _} = error -> error
     end
   end
 
+  def finish(%{decision: :completed, release: release}, _services),
+    do: {:ok, evidence(release)}
+
+  def finish(%{decision: :publish, release: release, manifest: manifest}, services),
+    do: SQLite.in_run(release.id, fn -> publish_second(release, services, manifest) end)
+
+  def finish(%{decision: :retract, release: release}, services),
+    do: SQLite.in_run(release.id, fn -> retract(release, services) end)
+
   defp publish_second(release, services, manifest) do
-    with :ok <- Playbook.second_destination(release.run_id),
-         {:ok, message} <- announce(services.chat, services.second_room, manifest),
-         {:ok, saved} <- save(release, %{second_message: message}) do
-      {:ok, evidence(saved)}
+    with :ok <- Playbook.awaiting_second(release.run_id),
+         {:ok, pending} <- save(release, %{second_pending: true}),
+         {:ok, message} <- announce(services.chat, pending.second_room, manifest) do
+      Repo.transact(fn ->
+        with :ok <- Playbook.second_destination(pending.run_id),
+             {:ok, saved} <- save(pending, %{second_message: message, second_pending: false}) do
+          {:ok, evidence(saved)}
+        end
+      end)
     end
   end
 
   defp retract(release, services) do
     with :ok <-
            confirm_absence(
-             Chat.delete_message(services.chat, services.first_room, release.first_message)
-           ),
-         :ok <- Playbook.retract(release.run_id),
-         {:ok, saved} <- save(release, %{deleted: true}) do
-      {:ok, evidence(saved)}
+             Chat.delete_message(services.chat, release.first_room, release.first_message)
+           ) do
+      Repo.transact(fn ->
+        with :ok <- Playbook.retract(release.run_id),
+             {:ok, saved} <- save(release, %{deleted: true}) do
+          {:ok, evidence(saved)}
+        end
+      end)
     end
   end
 

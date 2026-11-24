@@ -1,7 +1,9 @@
 defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMRecoverCheckReply do
+  alias Jido.{AgentServer, Realm, Signal}
+  alias Jido.Lab.Runtime
   alias Jido.Lab.Journeys.CodingAgent.{Agent, Workspace}
   alias Jido.Lab.Scenario.Step
-  alias Jido.Realm.{Runner, Session}
+  alias Jido.Realm.Runner
 
   use Jido.Lab.Scenario,
     sources: ["../../agent.ex", "../../run_check.ex", "../../workspace.ex"],
@@ -39,11 +41,8 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMRecoverCheckReply do
     check = {"coding.check.run", &%{request_id: &1.request_id}}
 
     [
-      %Step{
-        label: "Run the check and drop the reply",
-        signal: check,
-        observe: &observe_first_run/2
-      },
+      {"Run the check and drop the reply", &observe_first_run/1},
+      {"Replace the agent without replacing its Realm", &restart_agent/1},
       %Step{label: "Recover the original reply", signal: check, observe: &verify_replay/2},
       %Step{
         label: "Reject a different request with the same ID",
@@ -66,14 +65,52 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMRecoverCheckReply do
     """
   end
 
-  defp observe_first_run(%{request_id: id} = workspace, _discarded_reply) do
-    with {:ok, %{id: ^id, status: :succeeded, output: "ReqLLM lookup found\n"} = result} <-
-           run_status(workspace),
+  defp observe_first_run(%{request_id: id} = workspace) do
+    signal = Signal.new!("coding.check.run", %{request_id: id}, source: "/lab/scenario")
+
+    with %AgentServer.Pending{} = handle <- AgentServer.submit(workspace.agent, signal),
+         :ok <- AgentServer.abandon(handle),
+         {:ok, %{id: ^id, status: :succeeded, output: "ReqLLM lookup found\n"} = result} <-
+           await_result(workspace, 200),
          {:ok, %{content: "1"} = counter} <- Workspace.read(workspace, @count) do
       {:ok, Map.merge(workspace, %{result: result, counter: counter}),
-       [{"Request ID", id}, {"First reply", "Dropped"}, {"Check runs", counter.content}]}
+       [
+         {"Input signal", signal.type},
+         {"Request ID", id},
+         {"First reply", "Dropped"},
+         {"Caller handle released", true},
+         {"Check runs", counter.content}
+       ]}
     else
       result -> {:error, {:expected_first_run, result}}
+    end
+  end
+
+  defp await_result(_workspace, 0), do: {:error, :check_result_timeout}
+
+  defp await_result(workspace, attempts) do
+    case run_status(workspace) do
+      {:error, :not_found} -> poll_result(workspace, attempts)
+      {:ok, %{status: :running}} -> poll_result(workspace, attempts)
+      result -> result
+    end
+  end
+
+  defp poll_result(workspace, attempts) do
+    Process.sleep(10)
+    await_result(workspace, attempts - 1)
+  end
+
+  defp restart_agent(workspace) do
+    previous = workspace.agent
+    %{agent: %{id: id}} = AgentServer.snapshot(previous)
+
+    with :ok <- Runtime.stop_agent(previous),
+         false <- Process.alive?(previous),
+         {:ok, replacement} <- Workspace.start_agent(workspace, Agent, id: id) do
+      {:ok, %{workspace | agent: replacement}, [{"Agent activation replaced", true}]}
+    else
+      reason -> {:error, {:check_agent_restart_failed, reason}}
     end
   end
 
@@ -98,6 +135,5 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMRecoverCheckReply do
     end
   end
 
-  defp run_status(workspace),
-    do: Session.run_status(workspace.session, workspace.profile, workspace.request_id)
+  defp run_status(workspace), do: Realm.run_status(workspace.host, :work, workspace.request_id)
 end

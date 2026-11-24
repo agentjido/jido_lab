@@ -1,5 +1,6 @@
 defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMCancelCheck do
-  alias Jido.AgentServer
+  alias Jido.{AgentServer, Signal}
+  alias Jido.Lab.Runtime
   alias Jido.Lab.Journeys.CodingAgent.{Agent, Workspace}
   alias Jido.Lab.Scenario.Step
   alias Jido.Realm.Host
@@ -16,6 +17,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMCancelCheck do
     }
 
   @report "check-report.txt"
+  @signal "coding.check.lifecycle"
 
   @impl true
   def setup(_inputs) do
@@ -49,8 +51,15 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMCancelCheck do
   def steps do
     [
       step("Start the Realm shell check", :start, &observe_running/2),
+      {"Reject a result from a different Shell session", &observe_wrong_session/1},
+      %Step{
+        step("Reject a result while Shell is running", :complete, &observe_early/2)
+        | observe_error: &observe_early/2
+      },
       step("Cancel the check and confirm worker exit", :cancel, &observe_cancelled/2),
       step("Deliver a late passing result", :complete, &observe_ignored/2),
+      step("Run a failing check in the same Shell", :start, &observe_failed_command/2),
+      step("Report a false success for the failed check", :complete, &observe_failed_report/2),
       step("Run a fresh check in the same Shell", :start, &observe_fresh/2),
       step("Record the fresh check result", :complete, &observe_report/2)
     ]
@@ -59,8 +68,9 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMCancelCheck do
   defp step(label, operation, observe) do
     %Step{
       label: label,
-      signal: {"coding.check.lifecycle", &input(&1.check_id, operation)},
-      call_options: &[context: %{shell_check: &1.check}],
+      signal: {@signal, &input(&1.check_id, operation)},
+      call_options:
+        &[context: %{shell_check: &1.check, shell_result: Map.get(&1, :shell_result)}],
       observe: observe
     }
   end
@@ -89,6 +99,41 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMCancelCheck do
 
   defp observe_running(_state, reply), do: {:error, {:expected_running, reply}}
 
+  defp observe_wrong_session(state) do
+    with {:ok, other} <- Host.open() do
+      try do
+        with {:ok, idle} <- Host.shell(other),
+             {:ok, %{current_command: nil}} <- ShellSessionServer.get_state(idle),
+             signal = Signal.new!(@signal, input(state.check_id, :complete), source: "/lab/check"),
+             {:error, %{details: %{reason: :check_binding_changed}}} <-
+               Runtime.call(state.agent, signal,
+                 context: %{shell_check: %{state.check | session: idle}}
+               ),
+             {:error, :not_found} <- Workspace.read(state, @report),
+             true <- Process.alive?(state.worker) do
+          {:ok, state, [{"Other session result", "Rejected"}]}
+        else
+          result -> {:error, {:unexpected_other_session_result, result}}
+        end
+      after
+        Host.close(other)
+      end
+    end
+  end
+
+  defp observe_early(%{check_id: id} = state, %{details: %{reason: :check_still_running}}) do
+    with %{agent: %{state: %{checks: %{^id => %{status: :running}}}}} <-
+           AgentServer.snapshot(state.agent),
+         {:error, :not_found} <- Workspace.read(state, @report),
+         true <- Process.alive?(state.worker) do
+      {:ok, state, [{"Early result", "Rejected"}]}
+    else
+      result -> {:error, {:early_result_changed_state, result}}
+    end
+  end
+
+  defp observe_early(_state, reply), do: {:error, {:expected_running_rejection, reply}}
+
   defp observe_cancelled(%{check_id: id} = state, %{check_id: id, status: :cancelled}) do
     with {:ok, %{current_command: nil}} <- ShellSessionServer.get_state(state.check.session),
          false <- Process.alive?(state.worker) do
@@ -101,11 +146,11 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMCancelCheck do
   defp observe_cancelled(_state, reply), do: {:error, {:expected_cancelled, reply}}
 
   defp observe_ignored(%{check_id: id} = state, %{check_id: id, status: :ignored}) do
-    with %{agent: %{state: %{checks: %{^id => :cancelled}}}} <-
+    with %{agent: %{state: %{checks: %{^id => %{status: :cancelled}}}}} <-
            AgentServer.snapshot(state.agent),
          {:error, :not_found} <- Workspace.read(state, @report),
          {:ok, :subscribed} <- ShellSessionServer.subscribe(state.check.session, self()) do
-      next = %{state | check_id: Jido.Id.uuid7(), check: %{state.check | command: "echo ready"}}
+      next = next_check(state, "cat /lab-file-that-does-not-exist")
       {:ok, next, [{"Late success", "Ignored"}, {"Check report", "Absent"}]}
     else
       result -> {:error, {:late_result_changed_state, result}}
@@ -114,13 +159,42 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMCancelCheck do
 
   defp observe_ignored(_state, reply), do: {:error, {:expected_ignored, reply}}
 
+  defp observe_failed_command(%{check_id: id} = state, %{check_id: id, status: :running}) do
+    session = state.check.session
+
+    with :ok <- await_shell_event(session, {:command_started, state.check.command}),
+         {:error, %Jido.Shell.Error{}} <- await_shell_event(session, :command_done) do
+      result = %{session: session, check_id: id, status: :failed}
+      {:ok, Map.put(state, :shell_result, result), [{"Shell result", "Failed"}]}
+    else
+      result -> {:error, {:expected_shell_failure, result}}
+    end
+  end
+
+  defp observe_failed_report(%{check_id: id} = state, %{check_id: id, status: :failed}) do
+    with {:error, :not_found} <- Workspace.read(state, @report) do
+      {:ok, next_check(state, "echo ready"), [{"Claimed success", "Rejected"}]}
+    end
+  end
+
+  defp observe_failed_report(_state, result),
+    do: {:error, {:failed_shell_check_overridden, result}}
+
+  defp next_check(state, command) do
+    %{state | check_id: Jido.Id.uuid7(), check: %{state.check | command: command}}
+    |> Map.delete(:shell_result)
+  end
+
   defp observe_fresh(%{check_id: id} = state, %{check_id: id, status: :running}) do
     session = state.check.session
 
     with :ok <- await_shell_event(session, {:command_started, "echo ready"}),
          :ok <- await_shell_event(session, {:output, "ready\n"}),
          :ok <- await_shell_event(session, :command_done) do
-      {:ok, state, [{"Fresh check", id}, {"Shell output", "ready"}]}
+      result = %{session: session, check_id: id, status: :passed}
+
+      {:ok, Map.put(state, :shell_result, result),
+       [{"Fresh check", id}, {"Shell output", "ready"}]}
     end
   end
 

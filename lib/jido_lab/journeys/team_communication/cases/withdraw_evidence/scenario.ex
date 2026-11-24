@@ -1,5 +1,5 @@
 defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
-  alias Jido.{Chat, Signal, UI}
+  alias Jido.{AgentServer, Chat, Memory, Signal, UI}
   alias Jido.Lab.{ConnectFixture, Runtime, SQLite}
   alias Jido.Lab.Chat.Telegram.Fixture, as: Telegram
   alias Jido.Lab.Journeys.TeamCommunication.{Agent, Evidence, Grant, MemoryStore}
@@ -16,7 +16,7 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
         "Revoke a source while a conversation agent is offline and resume with current evidence.",
       primary_agent: %{module: Agent, file: "agent.ex"},
       packages: ~w(jido jido_chat jido_memory ash_jido jido_connect jido_realm jido_ui),
-      fixture: "Two Telegram conversations and a GitHub source with two revisions",
+      fixture: "Two Telegram conversations and a GitHub source on the second result page",
       fields: [],
       trace: true
     }
@@ -28,6 +28,8 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
     title: "Current dispatch instructions",
     url: "https://example.invalid/instructions/2"
   }
+  @old_entry Map.put(@old, :issue_number, 17)
+  @current_entry Map.put(@current, :issue_number, 17)
   @empty "No current evidence is available."
 
   @impl true
@@ -117,33 +119,39 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
   end
 
   defp indexed(state, @old) do
-    with {:ok, [%{value: @old, source_signal_id: signal_id}]} <- room_memory(state, "42"),
+    with {:ok, [%{value: @old_entry, source_signal_id: signal_id}]} <- room_memory(state, "42"),
          true <- is_binary(signal_id),
          {:ok, bytes} <- Host.read(state.realm, Evidence.path("42")),
          {:ok, %{"title" => "Old dispatch instructions"}} <- Jason.decode(bytes) do
-      {:ok, state, [{"Memory entries", 1}, {"Realm digest", digest(bytes)}]}
+      {:ok, state,
+       [{"Memory source issue", @old_entry.issue_number}, {"Realm digest", digest(bytes)}]}
     end
   end
 
   defp original_view(state) do
-    batch = System.unique_integer([:positive, :monotonic])
-    {:ok, question} = question(state.agent, batch * 10 + 1, 42)
-
-    with {:ok, %{inputs: [@old], text: text}} <- ask(state.agent, question),
-         {:ok, %{data: %{"answer" => ^text}}} <- project(text),
-         true <- String.contains?(text, @old.url) do
-      {:ok, Map.merge(state, %{question: question, batch: batch}),
-       [{"Input signal", question.type}, {"Original view", text}]}
-    end
+    Telegram.with_delivery_ids(fn left, _right ->
+      with {:ok, question} <- question(state.agent, left, 42),
+           {:ok, %{inputs: [@old], text: text}} <- ask(state.agent, question),
+           {:ok, completion} <- observe_reply(state.agent, question, text),
+           {:ok, %{data: %{"answer" => ^text}}} <- project(text),
+           true <- String.contains?(text, @old.url) do
+        {:ok, Map.merge(state, %{question: question, batch: div(left, 10)}),
+         [
+           {"Input signal", question.type},
+           {"Original view", text},
+           {"Granted memory fields", Map.keys(@old) |> Enum.sort()},
+           {"Original completion signal", completion}
+         ]}
+      end
+    end)
   end
 
   defp revoke(state) do
     with :ok <- Runtime.stop_agent(state.agent),
          false <- Process.alive?(state.agent),
          :ok <- set_revoked(state),
-         :ok <- MemoryStore.delete(state.id, "42"),
-         {:ok, []} <- room_memory(state, "42") do
-      {:ok, state, [{"Grant active", false}, {"Entries after withdrawal", 0}]}
+         {:ok, [%{value: @old_entry}]} <- room_memory(state, "42") do
+      {:ok, state, [{"Grant active", false}, {"Stale entries awaiting cleanup", 1}]}
     end
   end
 
@@ -159,64 +167,73 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
     signal = Signal.new!(@index, %{}, source: "/lab/conversation")
 
     with {:ok, @current} <- Runtime.call(state.control, signal, options(state, @current)),
-         {:ok, [%{value: @current}]} <- room_memory(state, "43"),
-         {:ok, []} <- room_memory(state, "42") do
+         {:ok, [%{value: @current_entry}]} <- room_memory(state, "43"),
+         {:ok, [%{value: @old_entry}]} <- room_memory(state, "42") do
       {:ok, state, [{"Input signal", signal.type}, {"Current source", @current.url}]}
     end
   end
 
   defp resume(state) do
-    with {:ok, agent} <- start_agent(state.id, "42"),
-         {:ok, control_question} <- question(state.control, state.batch * 10 + 2, 43),
-         {:ok, %{recall_count: 0, inputs: [], text: @empty} = denied} <-
-           ask(agent, state.question),
-         {:ok, %{recall_count: 1, inputs: [@current], text: text} = current} <-
-           ask(state.control, control_question),
-         {:ok, %{data: %{"answer" => @empty}}} <- project(denied.text),
-         {:ok, %{data: %{"answer" => ^text}}} <- project(current.text),
-         true <- String.contains?(text, @current.url),
-         false <- String.contains?(text, @old.url),
-         {:ok, 2} <- deliver(state.batch, [{agent, denied}, {state.control, current}]) do
-      {:ok, %{state | agent: agent},
-       [
-         {"Input signal", state.question.type},
-         {"Replayed signal ID", state.question.id},
-         {"Revoked recall count", 0},
-         {"Response inputs", []},
-         {"Rebuilt view", @empty},
-         {"Current view", text},
-         {"Chat replies", 2}
-       ]}
-    end
-  end
-
-  defp deliver(batch, answers) do
-    registration = {Telegram, batch}
+    registration = {Telegram, state.batch}
     :yes = :global.register_name(registration, self())
 
     try do
-      Enum.reduce_while(answers, {:ok, 0}, fn {agent, answer}, {:ok, count} ->
-        case send_reply(agent, answer) do
-          :ok -> {:cont, {:ok, count + 1}}
-          error -> {:halt, error}
-        end
-      end)
+      with {:ok, agent} <- start_agent(state.id, "42"),
+           {:ok, control_question} <- question(state.control, state.batch * 10 + 2, 43),
+           {:ok, %{recall_count: 0, inputs: [], text: @empty}} <- ask(agent, state.question),
+           {:ok, replay_completion} <- observe_reply(agent, state.question, @empty),
+           {:ok, %{recall_count: 1, inputs: [@current], text: text}} <-
+             ask(state.control, control_question),
+           {:ok, control_completion} <- observe_reply(state.control, control_question, text),
+           {:ok, %{data: %{"answer" => @empty}}} <- project(@empty),
+           {:ok, %{data: %{"answer" => ^text}}} <- project(text),
+           true <- String.contains?(text, @current.url),
+           false <- String.contains?(text, @old.url) do
+        {:ok, %{state | agent: agent},
+         [
+           {"Input signal", state.question.type},
+           {"Replayed signal ID", state.question.id},
+           {"Revoked recall count", 0},
+           {"Response inputs", []},
+           {"Rebuilt view", @empty},
+           {"Current view", text},
+           {"Replay completion signal", replay_completion},
+           {"Control completion signal", control_completion},
+           {"Chat replies", 2}
+         ]}
+      end
     after
       :global.unregister_name(registration)
     end
   end
 
-  defp send_reply(agent, answer) do
-    message_id = String.to_integer(answer.message)
-    text = answer.text
+  defp observe_reply(agent, question, text) do
+    %{"room_id" => room, "message_id" => id} = question.data
+    message_id = String.to_integer(id)
+    request = question.data["item_id"] <> ":answer"
 
-    with {:ok, _} <-
-           Chat.send_text(client(agent), answer.room, text, reply_to_id: answer.message) do
-      receive do
-        {Telegram, ^message_id, %{"text" => ^text}} -> :ok
-      after
-        100 -> {:error, :missing_reply}
-      end
+    receive do
+      {Telegram, ^message_id,
+       %{"chat_id" => ^room, "text" => ^text, "reply_parameters" => %{"message_id" => ^id}}} ->
+        await_delivery(agent, request, %{room: room, id: "900"}, 100)
+    after
+      1_000 -> {:error, :missing_reply}
+    end
+  end
+
+  defp await_delivery(_agent, _request, _receipt, 0), do: {:error, :missing_chat_completion}
+
+  defp await_delivery(agent, request, receipt, attempts) do
+    case Memory.recall(AgentServer.snapshot(agent).agent, :deliveries) do
+      {:ok, [%{key: ^request, value: ^receipt, source_signal_id: signal_id}]} ->
+        {:ok, signal_id}
+
+      {:ok, _} ->
+        Process.sleep(10)
+        await_delivery(agent, request, receipt, attempts - 1)
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -264,7 +281,23 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
          %Plug.Conn{method: "GET", request_path: "/repos/lab/dispatch/issues"} = conn,
          record
        ) do
-    response = [%{number: 17, title: record.title, html_url: record.url, state: "open"}]
+    conn = Plug.Conn.fetch_query_params(conn)
+
+    response =
+      case conn.query_params["page"] do
+        "1" ->
+          for number <- 18..117 do
+            %{
+              number: number,
+              title: "Different issue",
+              html_url: "https://example.invalid/issues/#{number}",
+              state: "open"
+            }
+          end
+
+        "2" ->
+          [%{number: 17, title: record.title, html_url: record.url, state: "open"}]
+      end
 
     conn
     |> Plug.Conn.put_resp_content_type("application/json")

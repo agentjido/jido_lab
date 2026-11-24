@@ -12,18 +12,21 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Request do
   attributes do
     attribute(:id, :string, primary_key?: true, allow_nil?: false, public?: true)
     attribute(:room, :string, public?: true, allow_nil?: false)
+    attribute(:message_id, :string, allow_nil?: false, public?: true)
     attribute(:slot, :integer, public?: true, allow_nil?: false)
     attribute(:run, :string, public?: true, allow_nil?: false)
     attribute(:revision, :integer, public?: true, default: 1)
     attribute(:status, :string, public?: true, default: "waiting")
+    attribute(:calendar, :string, public?: true)
+    attribute(:calendar_connection, :string, public?: true)
     attribute(:event, :string, public?: true)
   end
 
   actions do
     defaults([
       :read,
-      create: [:id, :room, :slot, :run],
-      update: [:slot, :revision, :status, :event]
+      create: [:id, :room, :message_id, :slot, :run],
+      update: [:slot, :revision, :status, :calendar, :calendar_connection, :event]
     ])
   end
 
@@ -32,8 +35,10 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Request do
       LoomStore.table(),
       """
       CREATE TABLE booking_requests (
-        id TEXT PRIMARY KEY NOT NULL, room TEXT NOT NULL, slot INTEGER NOT NULL,
-        run TEXT NOT NULL, revision INTEGER NOT NULL, status TEXT NOT NULL, event TEXT
+        id TEXT PRIMARY KEY NOT NULL, room TEXT NOT NULL, message_id TEXT NOT NULL,
+        slot INTEGER NOT NULL,
+        run TEXT NOT NULL, revision INTEGER NOT NULL, status TEXT NOT NULL,
+        calendar TEXT, calendar_connection TEXT, event TEXT
       )
       """,
       """

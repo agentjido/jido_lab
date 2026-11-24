@@ -7,12 +7,21 @@ defmodule Jido.Lab.Journeys.TeamCommunication.Evidence do
   alias Jido.Lab.Journeys.TeamCommunication.{Domain, MemoryStore}
   alias Jido.Realm.Host
 
+  @page_limit 5
+
   def index(%{agent_state: state, realm: realm, source: source, signal: %{id: signal_id}}) do
     with {:ok, %{active: true}} <- grant(state),
          {:ok, issue} <- load(source),
+         {:ok, %{active: true}} <- grant(state),
          record = %{title: issue.title, url: issue.url},
          :ok <- Host.write(realm, path(state.room), Jason.encode!(record)),
-         :ok <- MemoryStore.put(state.run, state.room, record, signal_id) do
+         :ok <-
+           MemoryStore.put(
+             state.run,
+             state.room,
+             Map.put(record, :issue_number, issue.number),
+             signal_id
+           ) do
       {:ok, record}
     else
       {:ok, %{active: false}} -> {:error, :evidence_grant_revoked}
@@ -31,11 +40,24 @@ defmodule Jido.Lab.Journeys.TeamCommunication.Evidence do
     end
   end
 
-  def answer(state, records) do
-    with {:ok, %{active: active}} <- grant(state.agent_state) do
-      inputs = if active, do: Enum.map(records, & &1.value), else: []
-      {:ok, %{recall_count: length(records), inputs: inputs, text: compose(inputs)}}
+  def check_room(%{room: room} = state, room) do
+    with {:ok, %{active: active}} <- grant(state), do: {:ok, %{active: active}}
+  end
+
+  def check_room(_state, _room), do: {:error, :wrong_conversation}
+
+  def delivery_answer(state, room, recall) do
+    with {:ok, %{active: true}} <- check_room(state, room) do
+      answer(recall.records)
+    else
+      {:ok, %{active: false}} -> answer([])
+      {:error, _} = error -> error
     end
+  end
+
+  defp answer(records) do
+    inputs = Enum.map(records, & &1.value)
+    {:ok, %{recall_count: length(inputs), inputs: inputs, text: compose(inputs)}}
   end
 
   def path(room), do: "/evidence-" <> room <> ".json"
@@ -48,20 +70,30 @@ defmodule Jido.Lab.Journeys.TeamCommunication.Evidence do
   end
 
   defp load(source) do
-    Transport.with_request_options(source.transport, fn ->
-      with {:ok, %{issues: issues}} <-
-             Connect.invoke(
-               Connect.GitHub,
-               "github.issue.list",
-               %{repo: source.repo},
-               source.options
-             ) do
+    Transport.with_request_options(source.transport, fn -> load_page(source, 1) end)
+  end
+
+  defp load_page(source, page) do
+    case Connect.invoke(
+           Connect.GitHub,
+           "github.issue.list",
+           %{repo: source.repo, page: page},
+           source.options
+         ) do
+      {:ok, %{issues: issues, page: %{number: ^page, complete: complete}}} ->
         case Enum.find(issues, &(&1.number == source.number)) do
-          nil -> {:error, :source_issue_missing}
+          nil when complete -> {:error, :source_issue_missing}
+          nil when page == @page_limit -> {:error, :evidence_page_limit}
+          nil -> load_page(source, page + 1)
           issue -> {:ok, issue}
         end
-      end
-    end)
+
+      {:ok, _reply} ->
+        {:error, :unexpected_issue_page}
+
+      {:error, _reason} = error ->
+        error
+    end
   end
 
   defp compose([]), do: "No current evidence is available."

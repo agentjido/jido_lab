@@ -3,6 +3,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.PatchSet do
 
   alias Jido.Joi
   alias Jido.Realm
+  alias Jido.Realm.Host.Schemas
 
   use Jido.Action,
     name: "apply_patch_set",
@@ -24,10 +25,15 @@ defmodule Jido.Lab.Journeys.CodingAgent.PatchSet do
   def run(%{edits: edits}, context) do
     paths = Enum.map(edits, & &1.path)
 
-    if paths == Enum.uniq(paths) do
-      apply_edits(edits, context, [])
-    else
-      {:error, :duplicate_patch_path}
+    cond do
+      Enum.any?(paths, &(not Schemas.relative_path?(&1) or &1 == ".")) ->
+        {:error, :invalid_patch_path}
+
+      paths != Enum.uniq(paths) ->
+        {:error, :duplicate_patch_path}
+
+      true ->
+        apply_edits(edits, context, [])
     end
   end
 

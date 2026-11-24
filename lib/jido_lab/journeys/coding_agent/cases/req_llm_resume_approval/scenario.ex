@@ -41,6 +41,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMResumeApproval do
         observe: &restart_with_pending_patch/2
       },
       %Step{label: "Approve the restored proposal", signal: approve, observe: &verify_applied/2},
+      {"Try to save from the previous checkpoint", &verify_stale_checkpoint/1},
       %Step{label: "Replay the decision", signal: approve, observe: &verify_replay/2}
     ]
   end
@@ -77,15 +78,25 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMResumeApproval do
     with true <- revision == workspace.base.revision,
          :ok <- Workspace.check_unchanged(workspace),
          %{agent: agent} <- AgentServer.snapshot(workspace.agent),
-         :ok <- save(workspace, agent, 1),
+         :ok <- save(workspace, agent, 1, 0),
          :ok <- Runtime.stop_agent(workspace.agent),
          false <- Process.alive?(workspace.agent),
          {:ok, %{state: %{patches: %{^id => %{status: :pending, revision: ^revision}}}} = saved,
-          1} <-
+          saved_revision} <-
            load(workspace, agent.id),
          {:ok, restarted} <- Workspace.start_agent(workspace, saved) do
-      {:ok, Map.merge(workspace, %{agent: restarted, agent_id: agent.id, proposal: reply}),
-       [{"Restored agent", agent.id}, {"Restored patch", id}, {"Checkpoint revision", 1}]}
+      {:ok,
+       Map.merge(workspace, %{
+         agent: restarted,
+         agent_id: agent.id,
+         proposal: reply,
+         checkpoint: {saved, saved_revision}
+       }),
+       [
+         {"Restored agent", agent.id},
+         {"Restored patch", id},
+         {"Checkpoint revision", saved_revision}
+       ]}
     else
       result -> {:error, {:restore_pending_approval, result}}
     end
@@ -96,17 +107,44 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMResumeApproval do
 
   defp verify_applied(%{proposal: %{patch_id: id}, agent_id: agent_id} = workspace, reply) do
     expected = proposal(workspace).content
+    {_saved, expected_revision} = workspace.checkpoint
+    committed_revision = expected_revision + 1
 
     with %{status: :applied, patch_id: ^id, revision: revision} <- reply,
          true <- revision != workspace.base.revision,
          {:ok, %{content: ^expected, revision: ^revision} = file} <-
            Workspace.read(workspace, Workspace.target()),
          %{agent: %{id: ^agent_id} = agent} <- AgentServer.snapshot(workspace.agent),
-         :ok <- save(workspace, agent, 2) do
+         :ok <- save(workspace, agent, committed_revision, expected_revision) do
       {:ok, Map.put(workspace, :applied, file),
-       [{"Approved patch", id}, {"Applied revision", revision}, {"Decision checkpoint", 2}]}
+       [
+         {"Approved patch", id},
+         {"Applied revision", revision},
+         {"Decision checkpoint", committed_revision}
+       ]}
     else
       result -> {:error, {:expected_restored_approval_to_apply, result}}
+    end
+  end
+
+  defp verify_stale_checkpoint(
+         %{checkpoint: {saved, observed}, proposal: %{patch_id: id}} = workspace
+       ) do
+    revision = workspace.applied.revision
+    committed = observed + 1
+    attempted = committed + 1
+
+    with {:error, :conflict} <- save(workspace, saved, attempted, observed),
+         {:ok, %{state: %{patches: %{^id => %{status: :applied, applied_revision: ^revision}}}},
+          ^committed} <- load(workspace, saved.id) do
+      {:ok, workspace,
+       [
+         {"Stale writer revision", observed},
+         {"Rejected proposed checkpoint", attempted},
+         {"Retained checkpoint", committed}
+       ]}
+    else
+      result -> {:error, {:expected_checkpoint_conflict, result}}
     end
   end
 
@@ -125,11 +163,11 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMResumeApproval do
     end
   end
 
-  defp save(workspace, agent, revision) do
+  defp save(workspace, agent, revision, expected_revision) do
     Persistence.save_agent(workspace.store, agent,
       namespace: @namespace,
       revision: revision,
-      expected_revision: revision - 1
+      expected_revision: expected_revision
     )
   end
 

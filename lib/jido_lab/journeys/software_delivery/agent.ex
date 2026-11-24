@@ -4,7 +4,7 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Agent do
   use Jido.Agent, name: "lab_software_factory", plugins: [Jido.Chat.Plugin]
 
   alias Jido.{Chat, Joi}
-  alias Jido.Lab.Journeys.SoftwareDelivery.Factory
+  alias Jido.Lab.Journeys.SoftwareDelivery.{Candidate, Factory}
 
   state do
     schema(Joi.object(%{job_id: Joi.string()}))
@@ -27,14 +27,7 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Agent do
     signal_source("/lab/software-factory")
 
     route "jido.chat.message.received" do
-      action message,
-        schema:
-          Joi.object(%{
-            "item_id" => Joi.string(),
-            "room_id" => Joi.string(),
-            "message_id" => Joi.string()
-          }),
-        context: context do
+      action message, schema: Chat.Signal.MessageReceived.schema(), context: context do
         Factory.intake(context.agent_state.job_id, message)
       end
 
@@ -43,10 +36,57 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Agent do
     end
 
     route "factory.candidate.prepare" do
-      action %{instruction: instruction},
-        schema: Joi.object(%{instruction: Joi.string()}),
-        context: context do
-        Factory.prepare(context.agent_state.job_id, context.factory_services, instruction)
+      flow schema: Joi.object(%{instruction: Joi.string()}) do
+        step "load_pending_job", [], inline: [context: context] do
+          Factory.pending_job(context.agent_state.job_id)
+        end
+
+        step "run_worker_and_commit",
+             [job <- result("load_pending_job"), instruction <- input(:instruction)],
+             inline: [context: context] do
+          with {:ok, candidate} <- Candidate.prepare(context.factory_services, instruction) do
+            {:ok, %{job: job, candidate: candidate}}
+          end
+        end
+
+        parallel "verify_commit" do
+          action "check_committed_bytes",
+                 candidate <- result("run_worker_and_commit", :candidate),
+                 inline: [context: context] do
+            with {:ok, id} <-
+                   Candidate.check(
+                     context.factory_services.checkout,
+                     candidate.candidate,
+                     candidate.bytes
+                   ) do
+              {:ok, %{check_id: id}}
+            end
+          end
+
+          action "review_committed_paths",
+                 candidate <- result("run_worker_and_commit", :candidate),
+                 inline: [context: context] do
+            %{checkout: root, base: base} = context.factory_services
+
+            with {:ok, id} <- Candidate.review(root, base, candidate.candidate) do
+              {:ok, %{review_id: id}}
+            end
+          end
+        end
+
+        step "record_candidate_and_wait",
+             [
+               preparation <- result("run_worker_and_commit"),
+               check <- result("verify_commit", [0, :value]),
+               review <- result("verify_commit", [1, :value])
+             ] do
+          candidate =
+            preparation.candidate |> Map.delete(:bytes) |> Map.merge(check) |> Map.merge(review)
+
+          Factory.record_candidate(preparation.job, candidate)
+        end
+
+        output(result("record_candidate_and_wait"))
       end
 
       state(:unchanged)

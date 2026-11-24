@@ -24,6 +24,10 @@ lease, a disposable repository, and a host-published branch whose tip matches
 the checked commit. The live Chat ingress needs a connection with the same
 room policy. The offline path uses fixture transports for both providers.
 
+Read the final Harness event by cursor before pruning its journal. The
+Flow checks committed bytes and changed paths independently. It saves
+the candidate after both checks pass.
+
 ```sh
 mix test lib/jido_lab/journeys/software_delivery/cases/lost_publication_reply
 ```

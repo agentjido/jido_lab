@@ -13,7 +13,16 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLeaseTest do
 
     evidence = Map.new(result.history, fn {label, values} -> {label, Map.new(values)} end)
     assert evidence["Reject a new call with the expired lease"]["Provider requests"] == 2
+    assert evidence["Reject a different connection in the same tenant"]["Provider requests"] == 2
+
+    assert evidence["Refresh the lease from the matching UI view"]["Resolved operation"] ==
+             "github.repo.get"
+
+    assert evidence["Refresh the lease from the matching UI view"]["Resolved target"] ==
+             "lab/shared"
+
     assert evidence["Reject a callback from the other tenant"]["Completed jobs"] == 0
+    assert evidence["Reject a different receipt for the resolved wait"]["Loom status"] == "Paused"
     assert evidence["Replay the held callback"]["Completed jobs"] == 1
     assert evidence["Complete the other tenant's own job"]["Completed jobs"] == 2
   end

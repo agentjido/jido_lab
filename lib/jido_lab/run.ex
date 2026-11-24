@@ -24,7 +24,7 @@ defmodule Jido.Lab.Run do
     step = Enum.fetch!(steps, run.next)
     label = Step.label(step)
 
-    {result, run} = perform_step(step, run)
+    {result, run} = check_step(step, run)
 
     case result do
       :await_command ->
@@ -35,7 +35,10 @@ defmodule Jido.Lab.Run do
         if advanced.next == length(steps), do: finish(advanced, :passed), else: advanced
 
       {:error, reason} ->
-        run |> record(label, error(reason)) |> finish(:failed)
+        fail_step(run, label, reason)
+
+      unexpected ->
+        fail_step(run, label, {:invalid_step_result, unexpected})
     end
   end
 
@@ -68,25 +71,46 @@ defmodule Jido.Lab.Run do
   def stop(%__MODULE__{status: :running} = run), do: finish(run, :stopped)
   def stop(run), do: run
 
-  defp perform_step(%Step{} = step, %{trace_root: %Jido.Trace{} = root} = run) do
-    {result, trace} = Step.run_traced(step, run.state, root)
-    {result, if(trace, do: put_in(run.traces[run.next], trace), else: run)}
+  defp check_step(%Step{} = step, %{trace_root: %Jido.Trace{} = root} = run) do
+    case check(fn -> Step.capture(step, run.state, root) end) do
+      {:ok, trace, observe} -> {check(observe), put_in(run.traces[run.next], trace)}
+      {:error, _} = error -> {error, run}
+    end
   end
 
-  defp perform_step(step, run), do: {perform(step, run.state), run}
+  defp check_step(step, run), do: {check(fn -> perform(step, run.state) end), run}
+
+  defp check(work, phase \\ :step_exception) do
+    work.()
+  rescue
+    error ->
+      [{module, function, _args, location} | _] = __STACKTRACE__
+      {:error, {phase, error.__struct__, module, function, location[:line]}}
+  end
 
   defp perform(%Step{} = step, state), do: Step.run(step, state)
   defp perform({_label, %SignalStep{} = step}, state), do: SignalStep.run(step, state)
   defp perform({_label, operation}, state), do: operation.(state)
 
+  defp fail_step(run, label, reason) do
+    run |> record(label, error(reason)) |> finish(:failed)
+  end
+
   defp finish(run, status) do
-    case run.module.close(run.state) do
+    case check(fn -> run.module.close(run.state) end, :cleanup_exception) do
       :ok ->
         %{run | status: status, state: nil}
 
       {:error, reason} ->
-        record(%{run | status: :failed}, "Close run resources", error(reason))
+        fail_cleanup(run, reason)
+
+      unexpected ->
+        fail_cleanup(run, {:invalid_cleanup_result, unexpected})
     end
+  end
+
+  defp fail_cleanup(run, reason) do
+    record(%{run | status: :failed}, "Close run resources", error(reason))
   end
 
   defp record(run, label, evidence) do

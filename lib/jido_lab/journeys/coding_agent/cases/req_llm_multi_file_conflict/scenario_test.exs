@@ -11,6 +11,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMMultiFileConflictVerification do
     assert %{status: :passed, state: nil, history: history} = Run.complete(run)
 
     evidence = Map.new(Enum.flat_map(history, &elem(&1, 1)))
+    assert evidence["Malformed patch"] == "Rejected before edits"
     assert evidence["Conflict"] == "lib/req_llm.ex"
     assert evidence["Restored file"] == "lib/req_llm/options.ex"
     assert evidence["Host edit"] == "Preserved"

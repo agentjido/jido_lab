@@ -2,6 +2,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
   @moduledoc "Reserves capacity in Ash before it submits an approved calendar event."
 
   alias Jido.{Connect, Loom}
+  alias Jido.Connect.Error.ProviderError
   alias Jido.HTN.{Domain, Playbook}
   alias Jido.Lab.Journeys.PlanningMonitoring.{Request, Reservation}
   alias Jido.Lab.SQLite
@@ -24,45 +25,68 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
     def run(_, _), do: {:error, :approval_required}
   end
 
-  def request(run, room, id) do
+  def request(run, room, id, message_id) do
     SQLite.in_run(run, fn ->
       case Ash.get(Request, id, not_found_error?: false) do
-        {:ok, nil} -> open_request(room, id)
-        {:ok, %{room: ^room} = request} -> {:ok, project(request)}
+        {:ok, nil} -> open_request(room, id, message_id)
+        {:ok, %{room: ^room, message_id: ^message_id} = request} -> {:ok, project(request)}
         {:ok, _} -> {:error, :booking_room_mismatch}
         error -> error
       end
     end)
   end
 
-  defp open_request(room, id) do
-    with {:ok, definition} <- definition(),
-         {:ok, run} <- Loom.start_run(definition, %{selection: %{slot: @preferred}}),
-         {:ok, _} <- Loom.open_wait(run, %{kind: :approval}),
-         {:ok, request} <-
-           Ash.create(Request, %{id: id, room: room, slot: @preferred, run: run.id}) do
-      {:ok, project(request)}
-    end
-  end
-
-  def approve(%{run: run, room: room}, %{"id" => id, "slot" => slot, "revision" => rev}) do
-    SQLite.in_run(run, fn ->
-      with {:ok, %{room: ^room, slot: ^slot, revision: ^rev, status: "waiting"} = request} <-
-             Ash.get(Request, id),
-           {:ok, loom} <- Loom.Storage.get_run(request.run),
-           {:ok, _} <- signal_wait(loom, :approval_granted, %{}),
-           {:ok, saved} <- Ash.update(request, %{status: "approved"}) do
-        {:ok, project(saved)}
-      else
-        {:error, _} = error -> error
-        _ -> {:error, :booking_approval_changed}
+  defp open_request(room, id, message_id) do
+    Repo.transact(fn ->
+      with {:ok, definition} <- definition(),
+           {:ok, run} <- Loom.start_run(definition, %{selection: %{slot: @preferred}}),
+           {:ok, _} <- Loom.open_wait(run, %{kind: :approval}),
+           {:ok, request} <-
+             Ash.create(Request, %{
+               id: id,
+               room: room,
+               message_id: message_id,
+               slot: @preferred,
+               run: run.id
+             }) do
+        {:ok, project(request)}
       end
     end)
   end
 
+  def approve(%{run: run, room: room}, %{"id" => id, "slot" => slot, "revision" => rev}) do
+    SQLite.in_run(run, fn ->
+      Repo.transact(fn ->
+        case Ash.get(Request, id) do
+          {:ok, %{room: ^room, slot: ^slot, revision: ^rev} = request} ->
+            approve_request(request)
+
+          {:ok, _} ->
+            {:error, :booking_approval_changed}
+
+          {:error, _} = error ->
+            error
+        end
+      end)
+    end)
+  end
+
+  defp approve_request(%{status: "waiting"} = request) do
+    with {:ok, loom} <- Loom.Storage.get_run(request.run),
+         {:ok, _} <- signal_wait(loom, :approval_granted, %{}),
+         {:ok, saved} <- Ash.update(request, %{status: "approved"}) do
+      {:ok, project(saved)}
+    end
+  end
+
+  defp approve_request(%{status: status} = request)
+       when status in ["approved", "reserved", "booked"],
+       do: {:ok, project(request)}
+
   def due(%{run: run, room: room}, id, calendar) do
     SQLite.in_run(run, fn ->
-      with {:ok, request} <- reserve(id, room) do
+      with {:ok, target} <- calendar_target(calendar),
+           {:ok, request} <- reserve(id, room, target) do
         case request.status do
           "reserved" -> publish(request, calendar)
           _ -> {:ok, project(request)}
@@ -71,23 +95,32 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
     end)
   end
 
-  defp reserve(id, room) do
-    Repo.transaction(fn ->
-      with {:ok, %{room: ^room} = request} <- Ash.get(Request, id),
-           {:ok, result} <- claim(request) do
-        result
-      else
-        {:error, reason} -> Repo.rollback(reason)
-        _ -> Repo.rollback(:booking_room_mismatch)
+  defp calendar_target(%{id: id, options: options}) when is_binary(id) do
+    case Keyword.get(options, :context) do
+      %{connection: %{id: connection}} -> {:ok, {id, connection}}
+      _ -> {:error, :booking_calendar_connection_missing}
+    end
+  end
+
+  defp reserve(id, room, target) do
+    Repo.transact(fn ->
+      case Ash.get(Request, id) do
+        {:ok, %{room: ^room} = request} -> claim(request, target)
+        {:ok, _} -> {:error, :booking_room_mismatch}
+        {:error, _} = error -> error
       end
     end)
   end
 
-  defp claim(%{status: "approved"} = request) do
+  defp claim(%{status: "approved"} = request, {calendar, connection}) do
     case Ash.get(Reservation, request.slot, not_found_error?: false) do
       {:ok, nil} ->
         with {:ok, _} <- Ash.create(Reservation, %{slot: request.slot, request: request.id}) do
-          Ash.update(request, %{status: "reserved"})
+          Ash.update(request, %{
+            status: "reserved",
+            calendar: calendar,
+            calendar_connection: connection
+          })
         end
 
       {:ok, _} ->
@@ -98,7 +131,15 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
     end
   end
 
-  defp claim(request), do: {:ok, request}
+  defp claim(%{calendar: nil} = request, _target), do: {:ok, request}
+
+  defp claim(
+         %{calendar: calendar, calendar_connection: connection} = request,
+         {calendar, connection}
+       ),
+       do: {:ok, request}
+
+  defp claim(_request, _target), do: {:error, :booking_calendar_changed}
 
   defp offer_alternate(%{slot: @preferred} = request) do
     with {:ok, loom} <- Loom.Storage.get_run(request.run),
@@ -118,7 +159,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
     with {:ok, loom} <- Loom.Storage.get_run(request.run),
          {:ok, confirmed} <- finish(loom),
          %{confirmed: ^slot} <- Loom.snapshot(confirmed).projected_state,
-         {:ok, %{event: %{id: event}}} <- book(request, calendar),
+         {:ok, event} <- book(request, calendar),
          {:ok, saved} <- Ash.update(request, %{event: event, status: "booked"}) do
       {:ok, project(saved)}
     else
@@ -131,19 +172,54 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
   defp finish(loom), do: Loom.step(loom)
 
   defp book(request, calendar) do
-    Connect.invoke(
-      Connect.Google.Calendar,
-      "google.calendar.event.create",
-      %{
-        calendar_id: calendar.id,
-        event_id: "lab" <> request.id,
-        summary: "Review for conversation #{request.room}",
-        start: at(request.slot, "00"),
-        end: at(request.slot, "30"),
-        send_updates: "none"
-      },
-      calendar.options
-    )
+    input = %{
+      calendar_id: calendar.id,
+      event_id: "lab" <> Base.encode16(:crypto.hash(:sha256, request.id), case: :lower),
+      summary: "Review for conversation #{request.room}",
+      start: at(request.slot, "00"),
+      end: at(request.slot, "30"),
+      send_updates: "none"
+    }
+
+    with {:ok, %{event: event}} <- find_or_create_event(input, calendar.options),
+         true <- matches_event?(event, input) do
+      {:ok, input.event_id}
+    else
+      false -> {:error, :calendar_event_mismatch}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp matches_event?(
+         %{calendar_id: calendar, event_id: event, start: starts, end: ends, status: "confirmed"},
+         %{calendar_id: calendar, event_id: event, start: expected_start, end: expected_end}
+       ) do
+    same_instant?(starts, expected_start) and same_instant?(ends, expected_end)
+  end
+
+  defp matches_event?(_event, _input), do: false
+
+  defp same_instant?(actual, expected) when is_binary(actual) do
+    with {:ok, actual, _offset} <- DateTime.from_iso8601(actual),
+         {:ok, expected, _offset} <- DateTime.from_iso8601(expected) do
+      DateTime.compare(actual, expected) == :eq
+    else
+      {:error, _reason} -> false
+    end
+  end
+
+  defp same_instant?(_actual, _expected), do: false
+
+  defp find_or_create_event(input, options) do
+    lookup = Map.take(input, [:calendar_id, :event_id])
+
+    case Connect.invoke(Connect.Google.Calendar, "google.calendar.event.get", lookup, options) do
+      {:error, %ProviderError{status: 404}} ->
+        Connect.invoke(Connect.Google.Calendar, "google.calendar.event.create", input, options)
+
+      result ->
+        result
+    end
   end
 
   defp at(hour, minute),
@@ -158,7 +234,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
   end
 
   defp project(request),
-    do: Map.take(request, [:id, :room, :slot, :run, :revision, :status, :event])
+    do: Map.take(request, [:id, :room, :message_id, :slot, :run, :revision, :status, :event])
 
   defp definition do
     with {:ok, domain} <-

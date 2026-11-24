@@ -1,8 +1,10 @@
 defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
+  alias Jido.{Holon, Signal}
   alias Jido.Lab.{ApprovalPanel, Runtime, SQLite}
   alias Jido.Lab.Journeys.WorkSystems.{Agent, Cell, Store, SupplierFixture}
   alias Jido.Lab.Scenario.Step
   alias Jido.Realm.Host
+  alias Jido.Signal.Bus
 
   use Jido.Lab.Scenario,
     sources: ["../../agent.ex", "../../cell.ex", "../../store.ex", "../../supplier_fixture.ex"],
@@ -10,7 +12,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
       id: "recover-stockroom-cell",
       summary: "Recover the same Holon entry and apply a new budget before supplier dispatch.",
       primary_agent: %{module: Agent, file: "agent.ex"},
-      packages: ~w(jido jido_praxis ash_jido jido_realm jido_connect jido_ui),
+      packages: ~w(jido jido_signal jido_praxis ash_jido jido_realm jido_connect jido_ui),
       fixture: "Two stockroom workers, local Realm files, SQLite, and a fixture supplier",
       fields: [],
       trace: true
@@ -59,7 +61,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
     supplier = SupplierFixture.connection(state.journal)
 
     with :ok <- make_realms(cells),
-         {:ok, _repo} <- Store.start(state.id, Path.join(state.root, "stockroom.sqlite")),
+         {:ok, _repo} <- open_db(state),
          {:ok, agent} <- Runtime.start_agent(Agent, id: state.id, state: %{stockroom: state.id}) do
       options = [
         store: Store,
@@ -99,7 +101,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
 
         Elixir.Agent.update(observer, &Map.put(&1, entry.id, current))
 
-        if reused? do
+        if reused? and cell.item == "bearings" do
           :ok
         else
           receive do
@@ -125,6 +127,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
         signal: {"stockroom.budget.reduce", %{limit: 60}},
         observe: &reduced/2
       },
+      {"Reopen the stockroom ledger before recovery", &reopen_ledger/1},
       %Step{
         label: "Recover the interrupted worker",
         signal: {"stockroom.recover", %{}},
@@ -133,7 +136,21 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
       },
       {"Wait for the updated budget approval", &wait_for_approval/1},
       %Step{
-        label: "Approve the current budget revision",
+        label: "Reject approval when the target cell is unavailable",
+        signal: {"stockroom.budget.approve", & &1.approval},
+        call_options: &options(put_in(&1.services.cells, %{})),
+        observe: fn _, _ -> {:error, :missing_cell_approval_accepted} end,
+        observe_error: &missing_cell/2
+      },
+      %Step{
+        label: "Commit approval when the worker cannot start",
+        signal: {"stockroom.budget.approve", & &1.approval},
+        call_options: &unavailable_workspace/1,
+        observe: fn _, _ -> {:error, :unavailable_worker_accepted} end,
+        observe_error: &unavailable_worker/2
+      },
+      %Step{
+        label: "Replay the approval and wake the worker",
         signal: {"stockroom.budget.approve", & &1.approval},
         call_options: &options/1,
         observe: &approved/2
@@ -203,6 +220,26 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
     end
   end
 
+  defp reopen_ledger(state) do
+    old_repo = GenServer.whereis(SQLite.name(state.id))
+
+    with {:ok, before} <- Store.ledger(state.id),
+         :ok <- Supervisor.stop(old_repo),
+         {:ok, new_repo} when new_repo != old_repo <- open_db(state),
+         {:ok, ^before} <- Store.ledger(state.id) do
+      {:ok, state,
+       [
+         {"Restored budget", before.budget},
+         {"Restored revision", before.revision},
+         {"Inbox entries", length(before.entries)}
+       ]}
+    else
+      result -> {:error, {:ledger_reopen_failed, result}}
+    end
+  end
+
+  defp open_db(state), do: Store.start(state.id, Path.join(state.root, "stockroom.sqlite"))
+
   defp recovered(state, %{queued_cells: 2}) do
     worker = state["bearings"]
 
@@ -219,17 +256,19 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
 
   defp wait_for_approval(state) do
     worker = state["belts"]
-    send(worker.pid, {:proceed, worker.id})
 
-    with {:ok, _entry} <- completed(worker.id, "awaiting_approval"),
+    with {:ok, completion} <- release_worker(state, "belts", worker.pid, worker.id),
+         {:ok, %{status: "completed", phase: "awaiting_approval"}} <- Store.fetch(worker.id),
          {:ok, %{budget: 60, spent: 40, balance: 20, revision: revision}} <-
            Store.ledger(state.id),
          [_] <- requests(state),
+         :ok <- DynamicSupervisor.terminate_child(state.workers, worker.pid),
          {:ok, signal} <- approval(state.agent, worker.id, revision) do
       {:ok, Map.put(state, :approval, signal),
        [
          {"Approval for entry", worker.id},
          {"Budget revision", revision},
+         {"Holon completion signal", completion.id},
          {"Supplier requests", 1}
        ]}
     else
@@ -237,11 +276,55 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
     end
   end
 
-  defp approved(%{"belts" => %{id: id}} = state, %{entry: id}) do
-    with {:ok, %{supplier_number: 2}} <- completed(id, "spent") do
-      {:ok, state, [{"Approved entry", id}, {"Purchase request", 2}]}
+  defp unavailable_workspace(state) do
+    update_in(options(state), [:context, :stockroom_services, :options], fn options ->
+      Keyword.put(options, :open_workspace, fn _cell -> {:error, :workspace_unavailable} end)
+    end)
+  end
+
+  defp unavailable_worker(state, %{details: %{reason: :workspace_unavailable}}) do
+    with {:ok, %{budget: 100, revision: 3}} <- Store.ledger(state.id),
+         {:ok, %{phase: "authorized", status: "queued"}} <- Store.fetch(state["belts"].id),
+         [_] <- requests(state) do
+      {:ok, state, [{"Approval saved before wake", true}]}
+    else
+      result -> {:error, {:approval_did_not_survive_failed_wake, result}}
     end
   end
+
+  defp unavailable_worker(_state, error), do: {:error, error}
+
+  defp approved(%{"belts" => %{id: id}} = state, %{entry: id}) do
+    with {:ok, %{pid: worker}} <- await(fn -> artifact_event(state, id, true) end),
+         {:ok, %{phase: "authorized", status: "queued", supplier_number: nil}} <- Store.fetch(id),
+         [_] <- requests(state) do
+      with {:ok, completion} <- release_worker(state, "belts", worker, id),
+           {:ok, %{phase: "spent", status: "completed", supplier_number: 2}} <- Store.fetch(id) do
+        {:ok, state,
+         [
+           {"Approved entry", id},
+           {"Budget committed", true},
+           {"Holon completion signal", completion.id},
+           {"Purchase request", 2}
+         ]}
+      end
+    else
+      result -> {:error, {:approval_did_not_commit_budget, result}}
+    end
+  end
+
+  defp missing_cell(state, %{details: %{reason: :unknown_cell}}) do
+    with {:ok, %{budget: 60, revision: 2}} <- Store.ledger(state.id),
+         {:ok, %{status: "completed", phase: "awaiting_approval"}} <-
+           Store.fetch(state["belts"].id),
+         [_] <- requests(state) do
+      {:ok, state, [{"Budget unchanged", true}, {"Supplier requests", 1}]}
+    else
+      result -> {:error, {:missing_cell_changed_ledger, result}}
+    end
+  end
+
+  defp missing_cell(_state, error), do: {:error, error}
 
   defp replayed(state, %{id: id, phase: "spent", supplier_number: 2}) do
     if id == state["belts"].id do
@@ -255,7 +338,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
     bearings = state["bearings"].id
     belts = state["belts"].id
 
-    with {:ok, %{budget: 100, spent: 100, reserved: 0, balance: 0, entries: [_, _]}} <-
+    with {:ok, %{budget: 100, revision: 3, spent: 100, reserved: 0, balance: 0, entries: [_, _]}} <-
            Store.ledger(state.id),
          [
            %{"reservation" => ^bearings, "cost" => 40, "number" => 1},
@@ -278,6 +361,34 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
       label: "Approve budget for belts",
       input: %{"entry" => entry, "revision" => revision}
     })
+  end
+
+  defp release_worker(state, item, worker, entry) do
+    type = "jido.holon.purchase"
+    cell = state.services.cells[item]
+    source = "/cells/" <> cell.id
+
+    with {:ok, bus} <- Holon.bus(cell, state.services.options),
+         {:ok, subscription} <- Bus.subscribe(bus, type) do
+      try do
+        send(worker, {:proceed, entry})
+
+        receive do
+          {:signal,
+           %Signal{type: ^type, source: ^source, data: %{entry_id: ^entry, status: "completed"}} =
+               signal} ->
+            {:ok, signal}
+
+          {:signal,
+           %Signal{type: ^type, source: ^source, data: %{entry_id: ^entry, status: "failed"}}} ->
+            {:error, :worker_failed}
+        after
+          4_000 -> {:error, :missing_holon_completion}
+        end
+      after
+        Bus.unsubscribe(bus, subscription)
+      end
+    end
   end
 
   defp completed(id, phase) do

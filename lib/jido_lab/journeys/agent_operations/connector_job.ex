@@ -12,6 +12,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.ConnectorJob do
   attributes do
     attribute(:tenant, :string, primary_key?: true, public?: true, allow_nil?: false)
     attribute(:operation, :string, public?: true, allow_nil?: false)
+    attribute(:connection_id, :string, public?: true, allow_nil?: false)
     attribute(:provider_record, :integer, public?: true, allow_nil?: false)
     attribute(:run, :string, public?: true, allow_nil?: false)
     attribute(:rotated, :boolean, public?: true, default: false)
@@ -21,7 +22,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.ConnectorJob do
   actions do
     defaults([
       :read,
-      create: [:tenant, :operation, :provider_record, :run],
+      create: [:tenant, :operation, :provider_record, :connection_id, :run],
       update: [:rotated, :receipt]
     ])
   end
@@ -32,7 +33,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.ConnectorJob do
       """
       CREATE TABLE connector_jobs (
         tenant TEXT PRIMARY KEY NOT NULL, operation TEXT NOT NULL,
-        provider_record INTEGER NOT NULL, run TEXT NOT NULL,
+        provider_record INTEGER NOT NULL, connection_id TEXT NOT NULL, run TEXT NOT NULL,
         rotated INTEGER NOT NULL, receipt TEXT
       )
       """

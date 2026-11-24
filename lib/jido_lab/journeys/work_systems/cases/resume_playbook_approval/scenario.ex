@@ -53,6 +53,11 @@ defmodule Jido.Lab.Journeys.WorkSystems.ResumePlaybookApproval do
       },
       {"Restart the agent and reopen the Loom store", &restart/1},
       %Step{
+        label: "Replay the request to open the approval",
+        signal: {"stockroom.playbook.open", %{}},
+        observe: &reopened/2
+      },
+      %Step{
         label: "Submit the original UI approval",
         signal: {@approve, & &1.intent},
         observe: &released/2
@@ -69,6 +74,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.ResumePlaybookApproval do
     %{agent_address: owner} = AgentServer.snapshot(state.agent)
 
     with {:ok, %{source_type: :playbook, status: :waiting, step_history: []}} <- snapshot(state),
+         {:ok, events} <- events(state),
          {:ok, intent} <-
            ApprovalPanel.signal(owner, %{
              id: "procedure-" <> run,
@@ -77,7 +83,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.ResumePlaybookApproval do
              event: @approve,
              input: %{"run" => run, "wait" => wait}
            }) do
-      {:ok, Map.merge(state, %{run: run, wait: wait, intent: intent}),
+      {:ok, Map.merge(state, %{run: run, wait: wait, intent: intent, events: events}),
        [{"Run", run}, {"Wait", wait}]}
     end
   end
@@ -93,6 +99,12 @@ defmodule Jido.Lab.Journeys.WorkSystems.ResumePlaybookApproval do
          {:ok, %{status: :waiting, wait_points: [%{id: ^wait, status: :open}], step_history: []}} <-
            snapshot(state) do
       {:ok, %{state | agent: agent}, [{"Restored run", state.run}, {"Restored wait", wait}]}
+    end
+  end
+
+  defp reopened(%{run: run, wait: wait, events: events} = state, %{run: run, wait: wait}) do
+    with {:ok, ^events} <- events(state) do
+      {:ok, state, [{"Wait", wait}, {"New events", 0}]}
     end
   end
 
@@ -114,6 +126,9 @@ defmodule Jido.Lab.Journeys.WorkSystems.ResumePlaybookApproval do
 
   defp start_agent(state),
     do: Runtime.start_agent(Agent, id: state.id, state: %{stockroom: state.id})
+
+  defp events(state),
+    do: SQLite.in_run(state.id, fn -> Loom.Storage.list_run_events(state.id) end)
 
   defp snapshot(state),
     do: SQLite.in_run(state.id, fn -> Loom.Storage.get_snapshot(:run, state.id) end)

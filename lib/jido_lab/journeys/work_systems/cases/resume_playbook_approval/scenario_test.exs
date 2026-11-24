@@ -16,6 +16,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.ResumePlaybookApprovalTest do
     assert evidence["Restart the agent and reopen the Loom store"]["Restored run"] ==
              evidence["Replay the UI approval"]["Run"]
 
+    assert evidence["Replay the request to open the approval"]["New events"] == 0
     assert evidence["Replay the UI approval"]["Completed approval steps"] == 1
   end
 end

@@ -13,8 +13,9 @@ the receipt for its own request.
 
 The fixture replaces the Calendar client and Telegram transport. Live setup
 needs a Calendar lease, a calendar that permits event creation, and Chat
-bindings for the approved rooms. Look up the stable event ID after an
-ambiguous provider result before retrying a live booking.
+bindings for the approved rooms. Set First Calendar reply to `lost` to
+replace the worker after Calendar accepts the event. The replacement reads
+the existing event by its stable ID and saves its receipt.
 
 ```sh
 mix test lib/jido_lab/journeys/planning_monitoring/cases/contested_slot

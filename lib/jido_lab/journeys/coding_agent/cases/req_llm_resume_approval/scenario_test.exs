@@ -20,6 +20,9 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMResumeApprovalVerification do
 
     evidence = Map.new(Enum.flat_map(history, &elem(&1, 1)))
     assert evidence["Restored patch"] == evidence["Approved patch"]
+    assert evidence["Stale writer revision"] == 1
+    assert evidence["Rejected proposed checkpoint"] == 3
+    assert evidence["Retained checkpoint"] == 2
     assert evidence["Duplicate approval"] == "Ignored"
     assert evidence["Stored decisions"] == 1
     assert evidence["Final revision"] == evidence["Applied revision"]

@@ -1,7 +1,9 @@
 defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMTraceLookup do
+  alias Jido.{AgentServer, Thread}
+  alias Jido.AI.Thread.Projection
   alias Jido.Lab.Journeys.CodingAgent.{Agent, Workspace}
   alias Jido.Lab.Scenario.Step
-  alias __MODULE__.ModelFixture
+  alias __MODULE__.{ModelFixture, OfflineFixture}
 
   use Jido.Lab.Scenario,
     sources: [
@@ -39,6 +41,13 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMTraceLookup do
         signal: Agent.request_signal!(%{input: question}),
         call_options: Workspace.inference_options(ModelFixture),
         observe: &check_citations/2
+      },
+      %Step{
+        label: "Keep a failed request out of subsequent context",
+        signal:
+          Agent.request_signal!(%{input: "Inspect the source when inference is unavailable"}),
+        call_options: Workspace.inference_options(OfflineFixture),
+        observe: &check_failed_request/2
       }
     ]
   end
@@ -46,7 +55,16 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMTraceLookup do
   @impl true
   defdelegate close(workspace), to: Workspace
 
-  defp check_citations(workspace, %{status: :completed, output: output, tool_calls: 2})
+  defp check_citations(
+         workspace,
+         %{
+           status: :completed,
+           output: output,
+           tool_calls: 2,
+           request_id: request,
+           thread_id: thread
+         }
+       )
        when is_binary(output) do
     path = Workspace.target()
     lines = String.split(workspace.before[path].content, "\n")
@@ -61,12 +79,15 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMTraceLookup do
           }} <- Jason.decode(output),
          true <- cites?(lines, nil_line, "nil -> Map.get(map, Atom.to_string(key), default)"),
          true <- cites?(lines, false_line, "value -> value || default"),
+         {:ok, call_ids} <- observed_tool_exchanges(workspace.agent, thread, request, path),
          :ok <- Workspace.check_unchanged(workspace) do
       {:ok, workspace,
        [
          {"Source", path},
          {"Nil fallback", "Line #{nil_line}: string key or default"},
          {"False fallback", "Line #{false_line}: default"},
+         {"Thread ID", thread},
+         {"Recorded tool call IDs", call_ids},
          {"Fixture files", "Unchanged"}
        ]}
     else
@@ -77,11 +98,76 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMTraceLookup do
 
   defp check_citations(_workspace, reply), do: {:error, {:unexpected_ai_reply, reply}}
 
+  defp check_failed_request(
+         workspace,
+         %{status: status, request_id: request, thread_id: thread, reason_code: code}
+       )
+       when status != :completed do
+    encoded_status = to_string(status)
+    encoded_code = to_string(code)
+
+    with %{agent: %{state: %{session: %{thread: %{id: ^thread} = saved} = session}}} <-
+           AgentServer.snapshot(workspace.agent),
+         %{payload: %{"status" => ^encoded_status, "reason_code" => ^encoded_code}} <-
+           Enum.find(Thread.to_list(saved), fn entry ->
+             entry.kind == :ai_request_outcome and entry.refs[:request_id] == request
+           end),
+         {:ok, %{entries: entries, decisions: decisions}} <- Projection.explain(session, %{}),
+         [%{state: :excluded, reason: :request_not_completed}] <-
+           Enum.filter(decisions, &(&1.refs[:request_id] == request)),
+         true <- Enum.any?(entries, &(&1.message.role == :tool)),
+         :ok <- Workspace.check_unchanged(workspace) do
+      {:ok, workspace,
+       [{"Failed request", request}, {"Context decision", "Excluded"}, {"Reason", code}]}
+    else
+      result -> {:error, {:unexpected_failed_request, result}}
+    end
+  end
+
+  defp check_failed_request(_workspace, reply), do: {:error, {:unexpected_ai_reply, reply}}
+
+  defp observed_tool_exchanges(agent, thread, request, path) do
+    with %{agent: %{state: %{session: %{thread: %{id: ^thread}} = session}}} <-
+           AgentServer.snapshot(agent),
+         {:ok, %{entries: entries}} <- Projection.explain(session, %{}),
+         [
+           %{
+             role: :assistant,
+             tool_calls: [%{id: grep, name: "grep", arguments: %{"query" => "def get_raw"}}]
+           },
+           %{role: :tool, name: "grep", tool_call_id: grep_result},
+           %{
+             role: :assistant,
+             tool_calls: [%{id: read, name: "read", arguments: %{"path" => ^path}}]
+           },
+           %{role: :tool, name: "read", tool_call_id: read_result}
+         ] <- recorded_tools(entries, request),
+         true <- is_binary(grep) and is_binary(read) and grep != read,
+         true <- grep == grep_result and read == read_result do
+      {:ok, [grep, read]}
+    else
+      _ -> {:error, :missing_committed_tool_exchanges}
+    end
+  end
+
+  defp recorded_tools(entries, request) do
+    for %{refs: %{request_id: ^request}, message: message} <- entries,
+        message.role == :tool or message.tool_calls != [],
+        do: message
+  end
+
   defp cites?(lines, number, text) when is_integer(number) and number > 0 do
     lines |> Enum.at(number - 1, "") |> String.trim() == text
   end
 
   defp cites?(_lines, _number, _text), do: false
+
+  defmodule OfflineFixture do
+    @moduledoc false
+    use Jido.Lab.Inference.Fixture
+
+    defp reply(_message), do: {:error, :fixture_inference_unavailable}
+  end
 
   defmodule ModelFixture do
     @moduledoc false

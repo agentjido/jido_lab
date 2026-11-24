@@ -14,6 +14,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.Record do
   attributes do
     attribute(:id, :string, primary_key?: true, allow_nil?: false, public?: true)
     attribute(:candidate, :string, allow_nil?: false, public?: true)
+    attribute(:rollback, :string, allow_nil?: false, public?: true)
     attribute(:run_id, :string, allow_nil?: false, public?: true)
     attribute(:phase, :string, default: "staged", public?: true)
     attribute(:completed_by, :string, public?: true)
@@ -22,7 +23,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.Record do
   actions do
     defaults([
       :read,
-      create: [:id, :candidate, :run_id],
+      create: [:id, :candidate, :rollback, :run_id],
       update: [:phase, :completed_by]
     ])
   end
@@ -32,7 +33,8 @@ defmodule Jido.Lab.Journeys.AgentOperations.Record do
       LoomStore.table(),
       """
       CREATE TABLE IF NOT EXISTS worker_rollouts (
-        id TEXT PRIMARY KEY NOT NULL, candidate TEXT NOT NULL, run_id TEXT NOT NULL,
+        id TEXT PRIMARY KEY NOT NULL, candidate TEXT NOT NULL, rollback TEXT NOT NULL,
+        run_id TEXT NOT NULL,
         phase TEXT NOT NULL, completed_by TEXT
       )
       """

@@ -25,6 +25,7 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
 
   @approval "incident.remediation.approve"
   @report "incident.specialist.report"
+  @collect "incident.specialists.collect"
 
   @impl true
   def setup(_params) do
@@ -45,8 +46,7 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
     with {:ok, _repo} <- Record.start(state.id, Path.join(state.root, "incident.sqlite")),
          {:ok, journal} <- ProviderFixture.start(state.id),
          {:ok, agent} <- Runtime.start_agent(Agent, id: state.id, state: %{incident: state.id}),
-         {:ok, database} <- start_specialist(state.id, "database"),
-         {:ok, gateway} <- start_specialist(state.id, "gateway") do
+         {:ok, %{"database" => database, "gateway" => gateway}} <- specialists(state.id) do
       services = ProviderFixture.services(state.id, journal, state.realm)
 
       {:ok,
@@ -64,20 +64,24 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
     end
   end
 
-  defp start_specialist(id, component) do
-    Runtime.start_agent(Specialist, id: id <> "/" <> component, state: %{component: component})
+  defp specialists(id) do
+    prefix = id <> "/"
+
+    members =
+      for {member_id, pid} <- Jido.list_agents(Runtime),
+          String.starts_with?(member_id, prefix),
+          %{agent: %{module: Specialist, state: %{component: component}}} <-
+            [AgentServer.snapshot(pid)],
+          into: %{},
+          do: {component, pid}
+
+    if map_size(members) == 2, do: {:ok, members}, else: {:error, :specialists_not_ready}
   end
 
   @impl true
   def close(state) do
-    for id <- [
-          state.id,
-          state.id <> "/database",
-          state.id <> "/gateway",
-          state.id <> "/gateway-next"
-        ] do
-      Runtime.stop_agent(id)
-    end
+    Runtime.stop_agent(state.id)
+    Runtime.stop_agent(state.id <> "/gateway-next")
 
     if repo = GenServer.whereis(SQLite.name(state.id)), do: Supervisor.stop(repo)
     if journal = GenServer.whereis(ProviderFixture.name(state.id)), do: Elixir.Agent.stop(journal)
@@ -90,7 +94,12 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
   def steps do
     [
       step("Open the incident", {"incident.open", %{}}, &opened/2),
-      {"Collect parallel specialist reports", &collect_initial/1},
+      %Step{
+        label: "Collect parallel specialist reports",
+        signal: {@collect, %{revision: 1}},
+        call_options: &specialist_options(&1, &1.gateway),
+        observe: &collect_initial/2
+      },
       step(
         "Transfer to the night shift",
         {"incident.transfer", %{owner: "night-shift"}},
@@ -99,12 +108,22 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
       step("Deliver the delayed report", {@report, & &1.delayed}, &obsolete/2),
       {"Collect reports for the current revision", &refresh/1},
       step("Stage the current evidence", {"incident.evidence.stage", %{}}, &staged/2),
+      step("Replay the evidence stage", {"incident.evidence.stage", %{}}, &replayed_stage/2),
+      {"Reject a changed report for the same revision", &reject_changed_report/1},
+      {"Reject a report for a future revision", &reject_future_report/1},
       %Step{
         label: "Reject the former owner's approval",
         signal: {@approval, & &1.old_approval},
-        call_options: &options/1,
+        call_options: &options(&1, "day-shift"),
         observe: fn _, _ -> {:error, :obsolete_owner_was_accepted} end,
         observe_error: &rejected/2
+      },
+      %Step{
+        label: "Reject the current approval from a different actor",
+        signal: {@approval, & &1.approval},
+        call_options: &options(&1, "day-shift"),
+        observe: fn _, _ -> {:error, :different_actor_was_accepted} end,
+        observe_error: &actor_denied/2
       },
       step(
         "Approve remediation as the new owner",
@@ -122,7 +141,8 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
   defp step(label, signal, observe),
     do: %Step{label: label, signal: signal, observe: observe, call_options: &options/1}
 
-  defp options(state), do: [context: %{services: state.services}]
+  defp options(state, actor \\ "night-shift"),
+    do: [context: %{services: state.services, actor: %{id: actor}}]
 
   defp opened(state, %{owner: "day-shift", revision: 1, run: run}) do
     with {:ok, %{status: :waiting}} <- snapshot(state, run) do
@@ -131,25 +151,37 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
     end
   end
 
-  defp collect_initial(state) do
-    with {:ok, [database, gateway]} <- parallel(state, state.gateway, 1),
-         {:ok, %{status: :current, revision: 1}} <- deliver(state, database),
-         {:ok, %{reports: %{"database" => ^database}}} <- record(state) do
+  defp collect_initial(state, %{reports: [database, gateway]}) do
+    with :ok <- await_database_report(state, database, 200),
+         {:ok, %{reports: %{"database" => ^database} = reports}} when map_size(reports) == 1 <-
+           record(state) do
       {:ok, Map.put(state, :delayed, gateway),
-       [{"Reports collected", 2}, {"Reports delivered", 1}]}
+       [
+         {"Reports collected", 2},
+         {"Reports delivered", 1},
+         {"Database report received through topology", true}
+       ]}
     else
       result -> {:error, {:initial_reports_failed, result}}
     end
   end
 
   defp transferred(state, %{owner: "night-shift", revision: 2, receipt: receipt}) do
-    with :ok <- Runtime.stop_agent(state.gateway),
+    with :ok <- AgentServer.remove_topology_member(state.agent, :gateway, 1),
          false <- Process.alive?(state.gateway),
+         true <- Process.alive?(state.database),
          {:ok, %{owner: "night-shift", revision: 2, receipt: ^receipt, reports: reports}}
          when map_size(reports) == 0 <- record(state),
          %{handover: [text], writes: []} <- ProviderFixture.snapshot(state.journal),
          true <- String.contains?(text, "night-shift") do
-      {:ok, state, [{"Owner", "night-shift"}, {"Revision", 2}, {"Handover message", receipt}]}
+      {:ok, state,
+       [
+         {"Owner", "night-shift"},
+         {"Revision", 2},
+         {"Handover message", receipt},
+         {"Gateway member retired", true},
+         {"Database member still active", true}
+       ]}
     else
       result -> {:error, {:unverified_handover, result}}
     end
@@ -170,31 +202,39 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
              id: state.id <> "/gateway-next",
              state: %{component: "gateway"}
            ),
-         {:ok, [database, gateway]} <- parallel(state, next, 2),
-         {:ok, %{status: :current}} <- deliver(state, database),
+         request = Signal.new!(@collect, %{revision: 2}, source: "/lab/incident"),
+         {:ok, %{reports: [database, gateway]}} <-
+           Runtime.call(state.agent, request, specialist_options(state, next)),
+         :ok <- await_database_report(state, database, 200),
          {:ok, %{status: :current}} <- deliver(state, gateway) do
-      {:ok, state, [{"Current revision", 2}, {"Current reports", 2}]}
+      {:ok, Map.put(state, :current_gateway, gateway),
+       [{"Current revision", 2}, {"Current reports", 2}]}
     end
   end
 
-  defp parallel(state, gateway, revision) do
-    tasks =
-      Enum.map([state.database, gateway], fn agent ->
-        Task.Supervisor.async_nolink(Jido.Lab.FixtureTasks, fn ->
-          Runtime.call(
-            agent,
-            Signal.new!("incident.specialist.inspect", %{revision: revision},
-              source: "/lab/incident"
-            ),
-            options(state)
-          )
-        end)
-      end)
+  defp await_database_report(_state, _database, 0), do: {:error, :database_report_not_received}
 
-    case Task.await_many(tasks, 5_000) do
-      [{:ok, database}, {:ok, gateway}] -> {:ok, [database, gateway]}
-      results -> {:error, {:specialist_failed, results}}
+  defp await_database_report(state, database, attempts) do
+    case record(state) do
+      {:ok, %{reports: %{"database" => ^database}}} ->
+        :ok
+
+      {:ok, %{reports: reports}} when not is_map_key(reports, "database") ->
+        Process.sleep(5)
+        await_database_report(state, database, attempts - 1)
+
+      result ->
+        {:error, {:unexpected_database_report, result}}
     end
+  end
+
+  defp specialist_options(state, gateway) do
+    [
+      context: %{
+        services: state.services,
+        specialists: %{"database" => state.database, "gateway" => gateway}
+      }
+    ]
   end
 
   defp deliver(state, report),
@@ -206,12 +246,61 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
          ^digest <- Incident.digest(bytes),
          %{"revision" => 2, "reports" => [%{"revision" => 2}, %{"revision" => 2}]} <-
            Jason.decode!(bytes),
+         {:ok, %{status: :waiting, event_log: events}} <- snapshot(state, state.run),
          {:ok, approval} <- approval(state, "night-shift", digest),
          {:ok, old} <- approval(state, "day-shift", digest) do
-      {:ok, Map.merge(state, %{approval: approval, old_approval: old, digest: digest}),
-       [{"Evidence digest", digest}, {"Revision", 2}]}
+      {:ok,
+       Map.merge(state, %{
+         approval: approval,
+         old_approval: old,
+         digest: digest,
+         stage_events: events
+       }), [{"Evidence digest", digest}, {"Revision", 2}]}
     else
       result -> {:error, {:evidence_mismatch, result}}
+    end
+  end
+
+  defp replayed_stage(%{digest: digest, stage_events: events} = state, %{
+         owner: "night-shift",
+         revision: 2,
+         digest: digest
+       }) do
+    with {:ok, %{status: :waiting, event_log: ^events}} <- snapshot(state, state.run),
+         {:ok, bytes} <- Host.read(state.realm, "/evidence.json"),
+         ^digest <- Incident.digest(bytes) do
+      {:ok, state, [{"Original approval wait retained", true}]}
+    else
+      result -> {:error, {:unexpected_stage_replay, result}}
+    end
+  end
+
+  defp reject_changed_report(state) do
+    gateway = state.current_gateway
+    changed = Map.update!(gateway, "archived", &(!&1))
+    digest = state.digest
+
+    with {:ok, %{status: :current, revision: 2}} <- deliver(state, gateway),
+         {:error, %{details: %{reason: :specialist_report_changed}}} <- deliver(state, changed),
+         {:ok, %{reports: %{"gateway" => ^gateway}}} <- record(state),
+         {:ok, bytes} <- Host.read(state.realm, "/evidence.json"),
+         ^digest <- Incident.digest(bytes) do
+      {:ok, state, [{"Evidence digest", digest}, {"Changed report refused", true}]}
+    else
+      result -> {:error, {:report_replay_mismatch, result}}
+    end
+  end
+
+  defp reject_future_report(state) do
+    delayed = state.delayed
+    gateway = state.current_gateway
+    future = Map.update!(gateway, "revision", &(&1 + 1))
+
+    with {:error, %{details: %{reason: :future_specialist_report}}} <- deliver(state, future),
+         {:ok, %{obsolete: ^delayed, reports: %{"gateway" => ^gateway}}} <- record(state) do
+      {:ok, state, [{"Archived revision retained", true}, {"Future report refused", true}]}
+    else
+      result -> {:error, {:unexpected_future_report_result, result}}
     end
   end
 
@@ -230,6 +319,14 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
   defp rejected(state, %{details: %{reason: :stale_incident_approval}}) do
     with %{writes: []} <- ProviderFixture.snapshot(state.journal) do
       {:ok, state, [{"Remediation requests", 0}]}
+    end
+  end
+
+  defp actor_denied(state, %{details: %{reason: :incident_approver_mismatch}}) do
+    with %{writes: []} <- ProviderFixture.snapshot(state.journal),
+         {:ok, %{approved: nil}} <- record(state),
+         {:ok, %{status: :waiting}} <- snapshot(state, state.run) do
+      {:ok, state, [{"Remediation requests", 0}, {"Approval still waiting", true}]}
     end
   end
 

@@ -57,6 +57,16 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Playbook do
     end
   end
 
+  def awaiting_second(id) do
+    with {:ok, %{status: :waiting} = run} <- Loom.Storage.get_run(id),
+         %{id: _wait} <- open_wait(run, :external_signal) do
+      :ok
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :release_wait_missing}
+    end
+  end
+
   def second_destination(id) do
     with {:ok, run} <- Loom.Storage.get_run(id),
          {:ok, run} <- resolve(run, :external_signal, :external_signal),
@@ -73,9 +83,12 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Playbook do
   end
 
   defp resolve(run, wait_kind, signal_kind) do
-    case Enum.find(run.wait_points, &(&1.kind == wait_kind and &1.status == :open)) do
+    case open_wait(run, wait_kind) do
       %{id: id} -> Loom.signal(run, %{kind: signal_kind, run_id: run.id, wait_point_id: id})
       nil -> {:error, :release_wait_missing}
     end
   end
+
+  defp open_wait(run, kind),
+    do: Enum.find(run.wait_points, &(&1.kind == kind and &1.status == :open))
 end

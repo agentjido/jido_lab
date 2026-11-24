@@ -1,8 +1,9 @@
 # Recover a saved coding job
 
 Run a local Harness ACP worker and save its proposed README change in the
-Realm. Save the artifact digest, base commit, and worker run ID in Ash. Stop
-the agent and reopen SQLite. A changed artifact fails acceptance and leaves
+Realm. Compare the file before and after the review turn in the same
+session. Save the artifact digest, base commit, session ID, and both turn
+IDs in Ash. Stop the agent and reopen SQLite. A changed artifact fails acceptance and leaves
 the Git head unchanged. Restore the original bytes and accept them. Verify
 the exact resulting commit and changed path before publishing it.
 

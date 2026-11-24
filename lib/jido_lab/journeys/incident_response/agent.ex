@@ -3,10 +3,27 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Agent do
 
   use Jido.Agent, name: "lab_incident_coordinator"
   alias Jido.Joi
-  alias Jido.Lab.Journeys.IncidentResponse.Incident
+  alias Jido.Lab.Journeys.IncidentResponse.{Incident, Specialist}
+
+  require Specialist
+  require Specialist.Request
 
   state do
     schema(Joi.object(%{incident: Joi.string()}))
+  end
+
+  topology do
+    agent :database, Specialist do
+      initial_state(%{component: "database"})
+    end
+
+    agent :gateway, Specialist do
+      initial_state(%{component: "gateway"})
+    end
+
+    connections do
+      connect("incident.specialist.report", from: :database, to: :root)
+    end
   end
 
   routes do
@@ -32,6 +49,21 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Agent do
       reply("incident.transferred", from: output())
     end
 
+    route "incident.specialists.collect" do
+      flow schema: Joi.object(%{revision: Joi.integer()}) do
+        map("collect_reports",
+          collection: ["database", "gateway"],
+          action: Specialist.Request,
+          params: %{component: item(), revision: input(:revision)}
+        )
+
+        output(%{reports: result("collect_reports")})
+      end
+
+      state(:unchanged)
+      reply("incident.specialists.collected", from: output())
+    end
+
     route "incident.specialist.report" do
       action report,
         schema:
@@ -50,8 +82,18 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Agent do
     end
 
     route "incident.evidence.stage" do
-      action %{}, context: context do
-        Incident.stage(context.agent_state.incident, context.services)
+      flow schema: Joi.object(%{}) do
+        step "collect_incident_evidence", [], inline: [context: context] do
+          Incident.collect_evidence(context.agent_state.incident)
+        end
+
+        step "stage_approval_artifact",
+             evidence <- result("collect_incident_evidence"),
+             inline: [context: context] do
+          Incident.stage(context.agent_state.incident, evidence, context.services.realm)
+        end
+
+        output(result("stage_approval_artifact"))
       end
 
       state(:unchanged)
@@ -70,7 +112,7 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Agent do
               })
           }),
         context: context do
-        Incident.approve(context.agent_state.incident, input, context.services)
+        Incident.approve(context.agent_state.incident, context[:actor], input, context.services)
       end
 
       state(:unchanged)

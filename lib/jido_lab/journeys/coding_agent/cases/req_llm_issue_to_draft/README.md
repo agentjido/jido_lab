@@ -12,8 +12,9 @@ the fixed suite passes on that commit. A review of the baseline is stale.
 The review of the checked commit authorizes draft publication.
 
 The captured GitHub request names the task, commit, Realm run, and review.
-Its head ref resolves to the checked commit. Replay returns the original
-draft, and the connector create count stays at one.
+Its head ref resolves to the checked commit. A separate Connect read
+confirms the draft and its head commit. Replay returns the original draft,
+and the connector create count stays at one.
 
 Open **Trace** below a completed step to see its signal, turn, actions,
 Realm or GitHub calls, and full agent reply. The traces share a trace ID

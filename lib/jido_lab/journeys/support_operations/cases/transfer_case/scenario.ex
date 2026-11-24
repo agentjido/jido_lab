@@ -33,6 +33,8 @@ defmodule Jido.Lab.Journeys.SupportOperations.TransferCase do
   @old_note "Initial report."
   @new_note "Current report for the new owner."
 
+  @case_id "T-17"
+
   @impl true
   def setup(_params) do
     id = Jido.Id.uuid7()
@@ -55,12 +57,13 @@ defmodule Jido.Lab.Journeys.SupportOperations.TransferCase do
            SQLite.in_run(state.id, fn ->
              Ash.create(
                CaseRecord,
-               %{id: Escalation.case_id(), owner: @old, subject: "Support escalation"},
+               %{id: @case_id, owner: @old, subject: "Support escalation"},
                authorize?: false
              )
            end),
-         :ok <- Host.write(state.realm, Escalation.path(1), @old_note),
-         {:ok, agent} <- Runtime.start_agent(Agent, id: state.id, state: %{run: state.id}) do
+         :ok <- Host.write(state.realm, Escalation.path(@case_id, 1), @old_note),
+         {:ok, agent} <-
+           Runtime.start_agent(Agent, id: state.id, state: %{run: state.id, case_id: @case_id}) do
       services = %{github: GitHubFixture.github(state.id), realm: state.realm}
       {:ok, Map.merge(state, %{agent: agent, services: services})}
     else
@@ -144,7 +147,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.TransferCase do
   defp opened(state, %{revision: rev, bytes: note, digest: digest}, owner, note, rev) do
     %{agent_address: address} = AgentServer.snapshot(state.agent)
 
-    with {:ok, ^note} <- Host.read(state.realm, Escalation.path(rev)),
+    with {:ok, ^note} <- Host.read(state.realm, Escalation.path(@case_id, rev)),
          ^digest <- Escalation.digest(note),
          {:ok, %{owner: ^owner, revision: ^rev, evidence: ^digest}} <- record(state),
          {:ok, approval} <-
@@ -161,7 +164,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.TransferCase do
   end
 
   defp transfer(state) do
-    with :ok <- Host.write(state.realm, Escalation.path(2), @new_note),
+    with :ok <- Host.write(state.realm, Escalation.path(@case_id, 2), @new_note),
          {:ok, %{owner: @new, revision: 2, requested_by: nil}} <-
            SQLite.in_run(state.id, fn ->
              with {:ok, case_record} <- load_case() do
@@ -237,5 +240,5 @@ defmodule Jido.Lab.Journeys.SupportOperations.TransferCase do
     do: Chat.Plugin.ingest(state.agent, name, signal) |> Runtime.reply()
 
   defp record(state), do: SQLite.in_run(state.id, &load_case/0)
-  defp load_case, do: Ash.get(CaseRecord, Escalation.case_id(), authorize?: false)
+  defp load_case, do: Ash.get(CaseRecord, @case_id, authorize?: false)
 end

@@ -2,9 +2,10 @@
 
 Two tenants start jobs against the same GitHub record ID. Each has its own
 Ash job, operation identifier, and waiting Loom run. Hold the completion
-signals. Wait for the west lease to expire. A new call under that lease
-produces no HTTP request. A typed Jido UI action submits a new lease for
-the same tenant and operation through the host.
+signals. Load the west lease with an expired fixture timestamp. A new call
+under that lease produces no HTTP request. A typed Jido UI action requests
+renewal. The trusted credential resolver supplies the lease for the same
+tenant and operation.
 
 Deliver the west callback with the east identity. Both runs stay waiting.
 Deliver the original west callback with its verified identity and replay it.

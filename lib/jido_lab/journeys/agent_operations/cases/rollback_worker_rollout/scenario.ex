@@ -105,11 +105,21 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
         &advanced/2
       ),
       {"Probe the canary and control workers", &probes/1},
+      {"Keep each probe on its worker version", &reject_version_override/1},
       step(
         "Reject a stale expected definition",
         {"ops.rollout.stale-replacement", %{}},
         &stale/2
       ),
+      {"Change the rollback artifact on disk", &change_rollback/1},
+      %Step{
+        step(
+          "Reject a changed rollback artifact",
+          {"ops.rollout.replace", %{operation: "rollback"}},
+          fn _, _ -> {:error, :changed_rollback_accepted} end
+        )
+        | observe_error: &rejected_rollback/2
+      },
       step(
         "Roll back the canary",
         {"ops.rollout.replace", %{operation: "rollback"}},
@@ -124,7 +134,21 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
         "Complete the job from the current activation",
         {"ops.job.complete", &%{activation: &1.current_activation}},
         &finished/2
-      )
+      ),
+      {"Restart the worker after the job is complete", &restart_completed_worker/1},
+      step(
+        "Replay completion after a new worker activation",
+        {"ops.job.complete", &%{activation: &1.next_activation}},
+        &completion_replayed/2
+      ),
+      {"Submit a probe and release the caller handle", &submit_probe/1},
+      {"Recover the probe result after passivation", &recover_probe/1},
+      {"Acknowledge the exact result and accept a new probe", &acknowledge_probe/1},
+      {"Quiesce the canary and check admission", &quiesce_canary/1},
+      {"Resume the same canary and read its version", &resume_canary/1},
+      {"Cancel the exact waiting probe", &cancel_waiting_probe/1},
+      {"Resume the original probe with a matching Signal", &resume_waiting_probe/1},
+      {"Let a probe reach its stored Flow deadline", &probe_deadline/1}
     ]
   end
 
@@ -185,9 +209,43 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
     end
   end
 
-  defp stale(state, %{release: 2, revision: revision}) do
-    {:ok, state, [{"Canary version", 2}, {"Unchanged worker revision", revision}]}
+  defp reject_version_override(state) do
+    with {:error, %{details: %{reason: :queue_probe_failed}}} <-
+           probe(state.services.canary, "queue", %{release: 1}),
+         {:ok, %{release: 1}} <- probe(state.services.control, "queue", %{release: 2}) do
+      {:ok, state, [{"Canary queue", "Failed"}, {"Control queue", "Passed"}]}
+    else
+      result -> {:error, {:probe_used_requested_version, result}}
+    end
   end
+
+  defp stale(state, %{release: 2, revision: revision}) do
+    with {:ok, %{phase: "canary"}} <- record(state),
+         {:ok, %{release: 2}} <- probe(state.services.canary, "identity") do
+      {:ok, state,
+       [{"Canary version after conflict", 2}, {"Unchanged worker revision", revision}]}
+    end
+  end
+
+  defp change_rollback(state) do
+    with {:ok, original} <- Host.read(state.realm, "/worker-1.json"),
+         {:ok, candidate} <- Host.read(state.realm, "/worker-2.json"),
+         {:ok, pid} <- Jido.resolve_agent(Workers, state.services.canary),
+         :ok <- Host.write(state.realm, "/worker-1.json", candidate) do
+      {:ok, Map.merge(state, %{rollback_bytes: original, canary: pid}),
+       [{"Rollback artifact", "Changed"}]}
+    end
+  end
+
+  defp rejected_rollback(state, %{details: %{reason: :rollout_preconditions_changed}}) do
+    with {:ok, pid} when pid == state.canary <- Jido.resolve_agent(Workers, state.services.canary),
+         {:ok, %{phase: "canary"}} <- record(state),
+         :ok <- Host.write(state.realm, "/worker-1.json", state.rollback_bytes) do
+      {:ok, state, [{"Changed artifact", "Rejected"}, {"Canary activation", "Unchanged"}]}
+    end
+  end
+
+  defp rejected_rollback(_state, error), do: {:error, error}
 
   defp restored(state, %{activation: current, worker: id, release: 1})
        when current != state.old_activation do
@@ -214,9 +272,220 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
     end
   end
 
-  defp probe(address, check) do
-    signal = Signal.new!(@probe, %{check: check}, source: "/lab/agent-operations")
+  defp restart_completed_worker(state) do
+    address = state.services.canary
+
+    with {:ok, worker} <- Jido.resolve_agent(Workers, address),
+         :ok <- Jido.stop_agent(Workers, worker),
+         {:ok, next} <- Jido.activate_agent(Workers, address),
+         :ok <- AgentServer.await_ready(next),
+         %{agent_activation_id: activation} when activation != state.current_activation <-
+           AgentServer.snapshot(next) do
+      {:ok, Map.put(state, :next_activation, activation), [{"New activation", activation}]}
+    else
+      result -> {:error, {:completed_worker_restart_failed, result}}
+    end
+  end
+
+  defp completion_replayed(state, %{status: :replayed, completed_by: activation})
+       when activation == state.current_activation do
+    with {:ok, %{completed_by: ^activation}} <- record(state) do
+      {:ok, state, [{"Original completion activation", activation}]}
+    end
+  end
+
+  defp submit_probe(state) do
+    turn = Jido.Id.uuid7()
+    address = state.services.canary
+    signal = Signal.new!(@probe, %{check: "queue"}, source: "/lab/agent-operations")
+
+    with %AgentServer.Pending{turn_id: ^turn} = pending <-
+           Jido.submit(Workers, address, signal, turn_id: turn, result_handoff: true),
+         :ok <- AgentServer.abandon(pending),
+         {:ok, %{status: :committed, durability: :durable, turn_id: ^turn} = result} <-
+           await_turn(address, turn, 100),
+         {:ok, %{check: "queue", release: 1}} <- Runtime.reply({:ok, result}) do
+      {:ok, Map.put(state, :probe_result, result),
+       [{"Input signal", @probe}, {"Submitted turn", turn}, {"Caller handle released", true}]}
+    else
+      result -> {:error, {:probe_handoff_failed, result}}
+    end
+  end
+
+  defp await_turn(_address, _turn, 0), do: {:error, :probe_result_missing}
+
+  defp await_turn(address, turn, attempts) do
+    case Jido.turn_result(Workers, address, turn) do
+      {:error, :not_found} ->
+        Process.sleep(10)
+        await_turn(address, turn, attempts - 1)
+
+      result ->
+        result
+    end
+  end
+
+  defp recover_probe(state) do
+    address = state.services.canary
+    saved = state.probe_result
+
+    with {:ok, worker} <- Jido.resolve_agent(Workers, address),
+         :ok <- Jido.stop_agent(Workers, worker),
+         false <- Process.alive?(worker),
+         {:ok, ^saved} <- Jido.turn_result(Workers, address, saved.turn_id),
+         {:error, :not_found} <- Jido.resolve_agent(Workers, address) do
+      {:ok, state, [{"Recovered turn", saved.turn_id}, {"Worker remains passivated", true}]}
+    else
+      result -> {:error, {:probe_recovery_failed, result}}
+    end
+  end
+
+  defp acknowledge_probe(state) do
+    address = state.services.canary
+    turn = state.probe_result.turn_id
+
+    with {:error, :turn_result_mismatch} <-
+           Jido.acknowledge_turn_result(Workers, address, Jido.Id.uuid7()),
+         {:ok, _} <- Jido.turn_result(Workers, address, turn),
+         :ok <- Jido.acknowledge_turn_result(Workers, address, turn),
+         {:error, :not_found} <- Jido.turn_result(Workers, address, turn),
+         {:ok, %{check: "identity", release: 1}} <- probe(address, "identity") do
+      {:ok, state, [{"Acknowledged turn", turn}, {"Next probe passed", true}]}
+    else
+      result -> {:error, {:probe_acknowledgement_failed, result}}
+    end
+  end
+
+  defp quiesce_canary(state) do
+    %{canary: canary, control: control} = state.services
+    signal = Signal.new!(@probe, %{check: "queue"}, source: "/lab/agent-operations")
+
+    with {:ok, worker} <- Jido.resolve_agent(Workers, canary),
+         {:ok,
+          %{
+            admission: :quiesced,
+            queue_depth: 0,
+            agent_activation_id: activation,
+            agent_revision: revision
+          }} <- AgentServer.quiesce(worker),
+         {:error, :quiesced} <- Runtime.call(worker, signal),
+         %{admission: :quiesced, agent_revision: ^revision} <- AgentServer.status(worker),
+         {:ok, %{release: 1}} <- probe(control, "queue") do
+      {:ok, Map.merge(state, %{quiesced_worker: worker, quiesced_activation: activation}),
+       [
+         {"Canary admission", "Quiesced"},
+         {"Canary activation", activation},
+         {"Control probe passed", true}
+       ]}
+    else
+      result -> {:error, {:canary_did_not_quiesce, result}}
+    end
+  end
+
+  defp resume_canary(state) do
+    worker = state.quiesced_worker
+    activation = state.quiesced_activation
+
+    with {:ok, %{admission: :open, agent_activation_id: ^activation}} <-
+           AgentServer.resume(worker),
+         {:ok, ^worker} <- Jido.resolve_agent(Workers, state.services.canary),
+         {:ok, %{release: 1}} <- probe(state.services.canary, "queue") do
+      {:ok, state, [{"Canary activation", activation}, {"Canary probe passed", true}]}
+    else
+      result -> {:error, {:canary_did_not_resume, result}}
+    end
+  end
+
+  defp cancel_waiting_probe(state) do
+    address = state.services.canary
+    request = Jido.Id.uuid7()
+
+    signal =
+      Signal.new!("ops.worker.probe.wait", %{request: request}, source: "/lab/agent-operations")
+
+    pending = Jido.submit(Workers, address, signal, result_handoff: true)
+
+    with {:ok, %{status: :waiting, turn_id: turn, waits: [_wait]}} <- AgentServer.await(pending),
+         {:error, :stale_turn} <- Jido.cancel_turn(Workers, address, Jido.Id.uuid7()),
+         %{active_turn_id: ^turn, work_state: :waiting} <- Jido.status(Workers, address),
+         :ok <- Jido.cancel_turn(Workers, address, turn),
+         {:ok, %{status: :cancelled, turn_id: ^turn, error: :cancelled, reply: nil}} <-
+           Jido.turn_result(Workers, address, turn),
+         :ok <- Jido.acknowledge_turn_result(Workers, address, turn),
+         %{work_state: :idle, waits: []} <- Jido.status(Workers, address),
+         {:ok, %{release: 1}} <- probe(address, "identity") do
+      {:ok, state,
+       [
+         {"Input signal", signal.type},
+         {"Cancelled turn", turn},
+         {"Wrong turn rejected", true},
+         {"Wait removed", true},
+         {"Next probe passed", true}
+       ]}
+    else
+      reply -> {:error, {:waiting_probe_cancel_failed, reply}}
+    end
+  end
+
+  defp resume_waiting_probe(state) do
+    address = state.services.canary
+    request = Jido.Id.uuid7()
+
+    input =
+      Signal.new!("ops.worker.probe.wait", %{request: request}, source: "/lab/agent-operations")
+
+    ready = Signal.new!("ops.worker.ready", %{request: request}, source: "/lab/agent-operations")
+    different = put_in(ready.data.request, Jido.Id.uuid7())
+
+    with {:ok, %{status: :waiting, turn_id: turn, waits: [wait]}} <-
+           Jido.call(Workers, address, input),
+         {:error, :wait_not_matched} <- Jido.call(Workers, address, different),
+         %{active_turn_id: ^turn, work_state: :waiting, waits: [^wait]} <-
+           Jido.status(Workers, address),
+         {:ok, %{status: :committed, turn_id: ^turn} = committed} <-
+           Jido.call(Workers, address, ready),
+         {:ok, %{request: ^request}} <- Runtime.reply({:ok, committed}),
+         {:ok, ^committed} <- Jido.call(Workers, address, ready),
+         {:error, :conflicting_input_id} <- Jido.call(Workers, address, different) do
+      {:ok, state,
+       [
+         {"Input signal", ready.type},
+         {"Resumed turn", turn},
+         {"Same wait after wrong request", true},
+         {"Exact replay returned saved result", true},
+         {"Changed replay rejected", true}
+       ]}
+    else
+      result -> {:error, {:waiting_probe_resume_failed, result}}
+    end
+  end
+
+  defp probe(address, check, extra \\ %{}) do
+    signal = Signal.new!(@probe, Map.put(extra, :check, check), source: "/lab/agent-operations")
     Jido.call(Workers, address, signal) |> Runtime.reply()
+  end
+
+  defp probe_deadline(state) do
+    address = state.services.canary
+    input = Signal.new!("ops.worker.probe.deadline", %{}, source: "/lab/agent-operations")
+
+    with {:ok, %{status: :waiting, turn_id: turn, waits: [%{options: [%{deadline: deadline}]}]}} <-
+           Jido.call(Workers, address, input, result_handoff: true),
+         {:ok, %{status: :committed, turn_id: ^turn} = result} <- await_turn(address, turn, 200),
+         {:ok, %{status: :expired, fired_at: ^deadline}} <- Runtime.reply({:ok, result}),
+         :ok <- Jido.acknowledge_turn_result(Workers, address, turn),
+         {:ok, %{release: 1}} <- probe(address, "identity") do
+      {:ok, state,
+       [
+         {"Input signal", input.type},
+         {"Expired turn", turn},
+         {"Stored deadline", deadline},
+         {"Flow deadline selected", true},
+         {"Next probe passed", true}
+       ]}
+    else
+      result -> {:error, {:probe_deadline_failed, result}}
+    end
   end
 
   defp record(state), do: SQLite.in_run(state.id, fn -> Ash.get(Record, state.id) end)

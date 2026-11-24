@@ -13,7 +13,16 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatchVerification do
     assert %{status: :passed, state: nil, history: history} = Run.complete(run)
     evidence = history |> Enum.reverse() |> Enum.flat_map(&elem(&1, 1)) |> Map.new()
 
-    assert evidence["Input signal"] == "realm.file.edit_revision"
+    steps = Map.new(history, fn {label, values} -> {label, Map.new(values)} end)
+
+    assert steps["Deny a write to the reviewed file"]["Input signal"] ==
+             "realm.file.edit_revision"
+
+    caller = steps["Review the same diff in a caller-owned Session"]
+    assert caller["Input signal"] == "jido.ai.request"
+    assert caller["Agent Session unchanged"]
+    assert is_binary(caller["Caller Session"])
+    assert caller["Exported Thread revision"] > 1
     assert evidence["Verdict"] == "Rejected"
     assert evidence["Removed assertion"] =~ "=== false"
     assert evidence["Fixture files"] == "Unchanged"

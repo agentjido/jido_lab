@@ -4,6 +4,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
   alias Jido.Lab.Chat.Telegram.Fixture, as: Telegram
   alias Jido.Lab.Journeys.PlanningMonitoring.{Agent, CalendarFixture, Request, Reservation}
   alias Jido.Lab.Scenario.Step
+  alias Jido.UI.Interaction
 
   use Jido.Lab.Scenario,
     sources: [
@@ -19,7 +20,14 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
       primary_agent: %{module: Agent, file: "agent.ex"},
       packages: ~w(jido jido_chat ash_jido jido_connect jido_praxis jido_ui),
       fixture: "Two Telegram conversations and a fixture Calendar",
-      fields: [],
+      fields: [
+        %{
+          id: "create_reply",
+          label: "First Calendar reply",
+          default: "normal",
+          choices: ["normal", "lost"]
+        }
+      ],
       trace: true
     }
 
@@ -27,14 +35,14 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
   @due "planning.slot.due"
 
   @impl true
-  def setup(_params) do
+  def setup(params) do
     id = Jido.Id.uuid7()
     root = Path.join(System.tmp_dir!(), "lab-capacity-" <> id)
-    state = %{id: id, root: root}
+    state = %{id: id, root: root, lose_reply?: params["create_reply"] == "lost"}
 
     with :ok <- File.mkdir(root),
          {:ok, _} <- Request.start(id, Path.join(root, "reservations.sqlite")),
-         {:ok, _} <- CalendarFixture.start(id),
+         {:ok, _} <- CalendarFixture.start(id, state.lose_reply?),
          {:ok, agent} <- start_agent(id, 42),
          {:ok, second} <- start_agent(id, 43) do
       {:ok,
@@ -68,6 +76,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
       {"Admit two requests for the same slot", &request_both/1},
       {"Approve both requests before reservation", &approve_both/1},
       {"Deliver the two due signals concurrently", &contend/1},
+      {"Reject an outdated click on the current approval surface", &reject_old_click/1},
       %Step{
         label: "Reject the approval for the original slot",
         signal: {@approve, & &1.stale_approval},
@@ -78,6 +87,11 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
         label: "Approve the alternate slot",
         signal: {@approve, & &1.alternate_approval},
         observe: &approved/2
+      },
+      %Step{
+        label: "Replay the alternate approval",
+        signal: {@approve, & &1.alternate_approval},
+        observe: &replayed_approval/2
       },
       %Step{
         label: "Book the alternate slot",
@@ -92,22 +106,26 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
   defp request_both(state) do
     batch = System.unique_integer([:positive, :monotonic])
 
-    with {:ok, %{slot: 9, revision: 1} = left} <- request(state.agent, batch * 10 + 1, 42),
-         {:ok, %{slot: 9, revision: 1} = right} <- request(state.second, batch * 10 + 2, 43),
+    message = batch * 10 + 1
+
+    with {:ok, %{slot: 9, revision: 1} = left} <- request(state.agent, message, 42, message),
+         {:ok, %{slot: 9, revision: 1} = right} <- request(state.second, message + 1, 43, message),
          true <- left.id != right.id and left.run != right.run,
+         true <- left.message_id == right.message_id,
          {:ok, %{status: :waiting}} <- snapshot(state, left.run),
          {:ok, %{status: :waiting}} <- snapshot(state, right.run) do
       {:ok, Map.merge(state, %{left: left, right: right, batch: batch}),
        [
          {"Input signal", "jido.chat.message.received"},
          {"Requested slot", 9},
-         {"Waiting runs", 2}
+         {"Waiting runs", 2},
+         {"Same provider message ID", true}
        ]}
     end
   end
 
-  defp request(agent, id, room) do
-    update = Telegram.update(id, room, "Book the review slot")
+  defp request(agent, id, room, message) do
+    update = Telegram.update(id, room, "Book the review slot", message_id: message)
 
     with {:ok, %{signals: [signal]}} <- Chat.normalize(client(agent), update) do
       Chat.Plugin.ingest(agent, :calendar, signal) |> Runtime.reply()
@@ -137,16 +155,14 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
       )
       |> Enum.to_list()
 
-    with [
-           {:ok, {winner_agent, {:ok, %{status: "booked", slot: 9} = winner}}},
-           {:ok, {loser_agent, {:ok, %{status: "waiting", slot: 10, revision: 2} = loser}}}
-         ] <- Enum.sort_by(outcomes, &outcome_status/1),
+    with {:ok, winner_agent, winner, loser_agent, loser} <- resolve_contenders(state, outcomes),
          {:ok, [%{slot: 9, request: request_id}]} when request_id == winner.id <-
            reservations(state),
          {:ok, %{status: :waiting}} <- snapshot(state, loser.run),
          {:ok, [%{id: winner_event, start: "2027-01-12T09:00:00Z", end: "2027-01-12T09:30:00Z"}]}
          when winner_event == winner.event <-
            provider_events(state),
+         1 <- CalendarFixture.creates(state.id),
          {:ok, alternate} <- approval(loser_agent, loser) do
       {:ok,
        Map.merge(state, %{
@@ -160,6 +176,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
        [
          {"Input signal", @due},
          {"Contested bookings", 1},
+         {"Recovered lost reply", state.lose_reply?},
          {"Winning request", winner.id},
          {"Alternate slot", 10},
          {"Alternate approval revision", 2}
@@ -169,8 +186,60 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
     end
   end
 
-  defp outcome_status({:ok, {_agent, {:ok, %{status: status}}}}), do: status
-  defp outcome_status(_), do: ""
+  defp resolve_contenders(state, outcomes) do
+    with {:ok, [%{slot: 9, request: winner_id}]} <- reservations(state),
+         {:ok, candidates} <- ordered_contenders(state, results(outcomes), winner_id),
+         {{winner_agent, winner_result}, {loser_agent, {:ok, loser}}} <- candidates,
+         %{status: "waiting", slot: 10, revision: 2} <- loser,
+         {:ok, winner_agent, %{status: "booked", slot: 9} = winner} <-
+           recover_winner(state, winner_agent, winner_id, winner_result) do
+      {:ok, winner_agent, winner, loser_agent, loser}
+    else
+      outcome -> {:error, {:unexpected_calendar_results, outcome}}
+    end
+  end
+
+  defp results(outcomes), do: for({:ok, pair} <- outcomes, into: %{}, do: pair)
+
+  defp ordered_contenders(state, outcomes, id) do
+    agents =
+      if state.left.id == id, do: {state.agent, state.second}, else: {state.second, state.agent}
+
+    {winner, loser} = agents
+    {:ok, {{winner, Map.get(outcomes, winner)}, {loser, Map.get(outcomes, loser)}}}
+  end
+
+  defp recover_winner(%{lose_reply?: false}, agent, _id, {:ok, winner}), do: {:ok, agent, winner}
+
+  defp recover_winner(%{lose_reply?: true} = state, agent, id, {:error, error}) do
+    with true <- inspect(error) =~ "Calendar reply lost after creation",
+         {:ok, %{room: room, status: "reserved", event: nil}} <- saved(state, id),
+         1 <- CalendarFixture.creates(state.id),
+         :ok <- Runtime.stop_agent(agent),
+         false <- Process.alive?(agent),
+         {:ok, replacement} <- start_agent(state.id, String.to_integer(room)),
+         {:ok, winner} <- due(state, replacement, id) do
+      {:ok, replacement, winner}
+    else
+      result -> {:error, {:failed_calendar_recovery, result}}
+    end
+  end
+
+  defp recover_winner(_state, _agent, _id, result), do: {:error, {:unexpected_booking, result}}
+
+  defp reject_old_click(state) do
+    %{agent_address: address} = AgentServer.snapshot(state.agent)
+
+    with {:ok, surface} <- ApprovalPanel.surface(address, panel(state.loser)),
+         {:ok, interaction} <- Interaction.from_params(state.stale_approval.data),
+         {:error, %Jido.UI.Error{code: :stale_region}} <- Interaction.route(interaction, surface),
+         {:ok, %{status: "waiting", revision: 2}} <- saved(state, state.loser.id),
+         [_] <- CalendarFixture.events(state.id) do
+      {:ok, state, [{"Outdated click refused by Jido UI", true}, {"Provider events", 1}]}
+    else
+      result -> {:error, {:unexpected_ui_routing_result, result}}
+    end
+  end
 
   defp rejected(state, %{details: %{reason: :booking_approval_changed}}) do
     with {:ok, %{status: "waiting", slot: 10, revision: 2}} <- saved(state, state.loser.id),
@@ -180,8 +249,21 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
   end
 
   defp approved(state, %{status: "approved", slot: 10, revision: 2}) do
-    with [_] <- CalendarFixture.events(state.id) do
-      {:ok, state, [{"Approved slot", 10}, {"Approval revision", 2}]}
+    with [_] <- CalendarFixture.events(state.id),
+         {:ok, %{event_log: events}} <- snapshot(state, state.loser.run) do
+      {:ok, Map.put(state, :approval_events, events),
+       [{"Approved slot", 10}, {"Approval revision", 2}]}
+    end
+  end
+
+  defp replayed_approval(state, %{status: "approved", slot: 10, revision: 2}) do
+    events = state.approval_events
+
+    with {:ok, %{event_log: ^events}} <- snapshot(state, state.loser.run),
+         [_] <- CalendarFixture.events(state.id) do
+      {:ok, state, [{"Approval reused", true}]}
+    else
+      result -> {:error, {:unexpected_approval_replay, result}}
     end
   end
 
@@ -203,6 +285,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
             %{id: ^east, start: "2027-01-12T10:00:00Z", end: "2027-01-12T10:30:00Z"}
           ]} <-
            provider_events(state),
+         2 <- CalendarFixture.creates(state.id),
          :ok <- deliver_receipts(state) do
       {:ok, state, [{"Input signal", @due}, {"Provider events", 2}, {"Chat receipts", 2}]}
     end
@@ -222,11 +305,11 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
   end
 
   defp reply(agent, request) do
-    id = String.to_integer(request.id)
+    id = String.to_integer(request.message_id)
     room = request.room
     text = "Booked review slot #{request.slot}: #{request.event}"
 
-    with {:ok, _} <- Chat.send_text(client(agent), room, text, reply_to_id: request.id) do
+    with {:ok, _} <- Chat.send_text(client(agent), room, text, reply_to_id: request.message_id) do
       receive do
         {Telegram, ^id, %{"chat_id" => ^room, "text" => ^text}} -> :ok
       after
@@ -238,13 +321,17 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
   defp approval(agent, req) do
     %{agent_address: address} = AgentServer.snapshot(agent)
 
-    ApprovalPanel.signal(address, %{
+    ApprovalPanel.signal(address, panel(req))
+  end
+
+  defp panel(req) do
+    %{
       id: "calendar-" <> req.id,
       label: "Approve review at #{req.slot}:00",
       event: @approve,
       revision: req.revision,
       input: %{"id" => req.id, "slot" => req.slot, "revision" => req.revision}
-    })
+    }
   end
 
   defp due(state, agent, id) do

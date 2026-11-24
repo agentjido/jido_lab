@@ -2,10 +2,12 @@ defmodule Jido.Lab.Journeys.AgentOperations.Connector do
   @moduledoc "Correlates authorized provider receipts with waiting tenant jobs."
 
   alias Jido.{Connect, Loom}
+  alias Jido.Connect.{Connection, Context}
   alias Jido.Connect.GitHub.Client.Transport
   alias Jido.HTN.Domain
   alias Jido.Lab.Journeys.AgentOperations.ConnectorJob
   alias Jido.Lab.SQLite
+  alias Jido.Lab.SQLite.Repo
 
   defmodule AcceptReceipt do
     use Jido.Action,
@@ -18,26 +20,50 @@ defmodule Jido.Lab.Journeys.AgentOperations.Connector do
 
   def start(id, tenant, provider) do
     SQLite.in_run(id, fn ->
-      with {:ok, %{id: record}} <- fetch(tenant, provider),
-           {:ok, run} <- open_wait(),
-           operation = Jido.Id.uuid7(),
-           {:ok, _job} <-
-             Ash.create(ConnectorJob, %{
-               tenant: tenant,
-               operation: operation,
-               provider_record: record,
-               run: run.id
-             }) do
-        {:ok, %{tenant: tenant, operation: operation, record: record, run: run.id}}
+      with {:ok, connection_id} <- connection_id(tenant, provider),
+           {:ok, saved} <- Ash.get(ConnectorJob, tenant, not_found_error?: false) do
+        case saved do
+          nil -> start_job(tenant, connection_id, provider)
+          %{connection_id: ^connection_id} -> {:ok, job_receipt(saved)}
+          _ -> {:error, :connector_job_connection_changed}
+        end
       end
     end)
   end
 
+  defp start_job(tenant, connection_id, provider) do
+    with {:ok, %{id: record}} <- fetch(provider) do
+      Repo.transact(fn ->
+        with {:ok, run} <- open_wait(),
+             {:ok, job} <-
+               Ash.create(ConnectorJob, %{
+                 tenant: tenant,
+                 operation: Jido.Id.uuid7(),
+                 provider_record: record,
+                 connection_id: connection_id,
+                 run: run.id
+               }) do
+          {:ok, job_receipt(job)}
+        end
+      end)
+    end
+  end
+
+  defp job_receipt(job),
+    do: %{tenant: job.tenant, operation: job.operation, record: job.provider_record, run: job.run}
+
   def rotate(id, tenant, operation, provider) do
     SQLite.in_run(id, fn ->
-      with {:ok, %{operation: ^operation, provider_record: record, receipt: nil} = job} <-
+      with {:ok, connection_id} <- connection_id(tenant, provider),
+           {:ok,
+            %{
+              operation: ^operation,
+              provider_record: record,
+              connection_id: ^connection_id,
+              receipt: nil
+            } = job} <-
              Ash.get(ConnectorJob, tenant),
-           {:ok, %{id: ^record}} <- fetch(tenant, provider),
+           {:ok, %{id: ^record}} <- fetch(provider),
            {:ok, _} <- Ash.update(job, %{rotated: true}) do
         {:ok, %{tenant: tenant, operation: operation, run: job.run}}
       else
@@ -85,6 +111,16 @@ defmodule Jido.Lab.Journeys.AgentOperations.Connector do
 
   defp resume(%{status: :succeeded} = run, _callback), do: {:ok, run}
 
+  defp resume(
+         %{status: :paused, wait_points: [%{kind: :external_signal, status: :resolved}]} = run,
+         callback
+       ) do
+    case Loom.snapshot(run).projected_state do
+      %{result: ^callback} -> Loom.step(run)
+      _ -> {:error, :connector_receipt_changed}
+    end
+  end
+
   defp resume(run, callback) do
     with %{wait_points: [%{kind: :external_signal, status: :open, id: wait}]} <- run,
          {:ok, signaled} <-
@@ -102,21 +138,17 @@ defmodule Jido.Lab.Journeys.AgentOperations.Connector do
     end
   end
 
-  defp fetch(tenant, %{options: options, transport: transport}) do
+  defp connection_id(tenant, %{options: options}) do
     case options[:context] do
-      %{tenant_id: ^tenant} ->
-        Transport.with_request_options(transport, fn ->
-          Connect.invoke(
-            Connect.GitHub,
-            "github.repo.get",
-            %{owner: "lab", name: "shared"},
-            options
-          )
-        end)
-
-      _ ->
-        {:error, :connector_tenant_mismatch}
+      %Context{tenant_id: ^tenant, connection: %Connection{id: id}} -> {:ok, id}
+      _ -> {:error, :connector_tenant_mismatch}
     end
+  end
+
+  defp fetch(%{options: options, transport: transport}) do
+    Transport.with_request_options(transport, fn ->
+      Connect.invoke(Connect.GitHub, "github.repo.get", %{owner: "lab", name: "shared"}, options)
+    end)
   end
 
   defp open_wait do

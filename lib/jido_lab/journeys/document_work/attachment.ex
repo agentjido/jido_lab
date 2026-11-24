@@ -31,7 +31,8 @@ defmodule Jido.Lab.Journeys.DocumentWork.Attachment do
 
   def stage(run, id, intake) do
     SQLite.in_run(run, fn ->
-      with {:ok, record} <- Ash.get(Import, id),
+      with :ok <- check_realm(intake.realm, run),
+           {:ok, record} <- Ash.get(Import, id),
            {:ok, staged} <- ensure_file(record, intake) do
         result({:ok, staged}, false)
       end
@@ -40,7 +41,8 @@ defmodule Jido.Lab.Journeys.DocumentWork.Attachment do
 
   def complete(run, id, realm) do
     SQLite.in_run(run, fn ->
-      with {:ok, %{digest: checksum} = record} when is_binary(checksum) <- Ash.get(Import, id),
+      with :ok <- check_realm(realm, run),
+           {:ok, %{digest: checksum} = record} when is_binary(checksum) <- Ash.get(Import, id),
            {:ok, bytes} <- Host.read(realm, path(id)),
            :ok <- check_digest(bytes, checksum) do
         if record.completed do
@@ -53,6 +55,14 @@ defmodule Jido.Lab.Journeys.DocumentWork.Attachment do
         error -> error
       end
     end)
+  end
+
+  defp check_realm(realm, id) do
+    case Host.info(realm) do
+      {:ok, %{id: ^id}} -> :ok
+      {:ok, _} -> {:error, :attachment_realm_changed}
+      {:error, _} = error -> error
+    end
   end
 
   defp ensure_file(record, intake) do

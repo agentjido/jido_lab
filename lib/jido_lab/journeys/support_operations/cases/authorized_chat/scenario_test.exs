@@ -13,7 +13,13 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChatTest do
 
     evidence = Map.new(result.history, fn {label, values} -> {label, Map.new(values)} end)
     assert evidence["Reject the other Telegram account"]["Provider issues"] == 0
+
+    assert evidence["Reject another repository for the linked issue"]["Linked repository"] ==
+             "lab/support"
+
     assert evidence["Return the existing issue"]["Provider issues"] == 1
+
+    assert evidence["Return the existing issue"]["Case"] == "T-28"
 
     assert evidence["Return the existing issue"]["Case"] ==
              evidence["Admit the owner's escalation request"]["Authorized case"]

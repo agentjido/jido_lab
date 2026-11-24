@@ -1,8 +1,11 @@
 # Withdraw remembered evidence
 
-Index source evidence through Jido Connect and keep a copy in Realm. Use a
+Index source evidence through Jido Connect and keep a copy in Realm. The
+fixture finds the source on page two. A listing that stays incomplete at
+the read limit leaves the Realm copy and the Memory record absent. Use a
 Telegram question to read it through the Jido Memory collection. Stop the
-first conversation agent, revoke its Ash grant, and remove its index entry.
+first conversation agent and revoke its Ash grant. Keep its stale index entry
+to check that access stops before index cleanup.
 Index a new source revision for the second conversation. Restart the first
 agent and replay its question through the Chat connection.
 

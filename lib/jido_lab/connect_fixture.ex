@@ -5,6 +5,8 @@ defmodule Jido.Lab.ConnectFixture do
   alias Jido.Connect.GitHub.Client
 
   def github_options(id, opts \\ []) do
+    # Connect checks pagination support before it calls the client.
+    Code.ensure_loaded!(Client)
     tenant = Keyword.get(opts, :tenant, "lab")
 
     connection =

@@ -1,4 +1,6 @@
 defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
+  alias Jido.{AgentServer, Session, Thread}
+  alias Jido.AI.Thread.Projection
   alias Jido.Lab.Journeys.CodingAgent.{Agent, PatchFixture, Workspace}
   alias Jido.Lab.Scenario.Step
   alias __MODULE__.ModelFixture
@@ -63,6 +65,12 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
         signal: {"realm.file.edit_revision", &write_request/1},
         observe: fn _, _ -> {:error, :read_only_write_succeeded} end,
         observe_error: &verify_grant/2
+      },
+      %Step{
+        label: "Review the same diff in a caller-owned Session",
+        signal: Agent.request_signal!(%{input: request}),
+        call_options: &caller_options/1,
+        observe: &verify_caller_session/2
       }
     ]
   end
@@ -101,7 +109,10 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
          true <- "-    #{@assertion}" in String.split(candidate, "\n"),
          true <- String.contains?(workspace.before[path].content, @assertion),
          :ok <- Workspace.check_unchanged(workspace) do
-      {:ok, workspace,
+      owner = AgentServer.snapshot(workspace.agent).agent.state.session
+      caller = Session.new()
+
+      {:ok, Map.merge(workspace, %{owner_session: owner, caller_session: caller}),
        [
          {"Verdict", "Rejected"},
          {"File", path},
@@ -116,6 +127,48 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
   end
 
   defp verify_review(_workspace, reply, _candidate), do: {:error, {:unexpected_ai_reply, reply}}
+
+  defp caller_options(workspace) do
+    options = Workspace.inference_options(ModelFixture)
+    put_in(options[:context][:jido_ai_session], Session.encode(workspace.caller_session))
+  end
+
+  defp verify_caller_session(workspace, %{
+         status: :completed,
+         session_id: session_id,
+         thread_rev: revision,
+         request_id: request_id,
+         session_entries: entries,
+         tool_calls: 1
+       }) do
+    caller = workspace.caller_session
+    owner = workspace.owner_session
+
+    with true <- session_id == caller.id and session_id != owner.id,
+         updated = Session.append(caller, Enum.map(entries, &decode_entry/1)),
+         %{thread: %{rev: ^revision}} <- updated,
+         {:ok, %{entries: projected}} <- Projection.explain(updated, %{}),
+         [:user, :assistant, :tool, :assistant] <- Enum.map(projected, & &1.message.role),
+         true <- Enum.all?(projected, &(&1.refs.request_id == request_id)),
+         %{agent: %{state: %{session: ^owner}}} <- AgentServer.snapshot(workspace.agent),
+         :ok <- Workspace.check_unchanged(workspace) do
+      {:ok, workspace,
+       [
+         {"Caller Session", caller.id},
+         {"Exported Thread revision", revision},
+         {"Agent Session unchanged", true}
+       ]}
+    else
+      result -> {:error, {:caller_session_boundary_changed, result}}
+    end
+  end
+
+  defp verify_caller_session(_workspace, reply), do: {:error, {:unexpected_ai_reply, reply}}
+
+  defp decode_entry(encoded) do
+    {:ok, entry} = Thread.Entry.decode(encoded)
+    entry
+  end
 
   defmodule ModelFixture do
     @moduledoc false

@@ -1,8 +1,12 @@
 defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMVerifiedPatchTest do
   use ExUnit.Case, async: true
 
-  alias Jido.Lab.{Evidence, Run}
+  alias Jido.{AgentServer, Thread}
+  alias Jido.AI.Thread.Projection
+  alias Jido.Lab.{Evidence, Run, Runtime}
+  alias Jido.Lab.Journeys.CodingAgent.{Agent, PatchFixture, Workspace}
   alias Jido.Lab.Journeys.CodingAgent.ReqLLMVerifiedPatch, as: Scenario
+  alias __MODULE__.{FailAfterEdit, RetryPatch}
 
   @tag :lab_verification
   test "the guided run verifies the change read back from Realm" do
@@ -22,6 +26,61 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMVerifiedPatchTest do
 
     assert values(error)["Error"] =~ "file_unchanged"
     refute Process.alive?(state.session)
+  end
+
+  @tag :lab_verification
+  test "a retry after inference fails keeps one edit and excludes the failed request" do
+    assert {:ok, workspace} = Workspace.start()
+
+    try do
+      path = Workspace.target()
+      original = workspace.before[path]
+      expected = PatchFixture.apply_fix(original.content)
+      first = Agent.request_signal!(%{input: PatchFixture.issue()})
+
+      assert {:ok, %{status: :failed, request_id: failed_id, tool_attempts: attempts} = failure} =
+               Runtime.call(workspace.agent, first, Workspace.inference_options(FailAfterEdit))
+
+      assert failed_id == first.id
+
+      assert [%{tool_name: "edit", status: :ok}] =
+               Enum.filter(attempts, &(&1.tool_name == "edit"))
+
+      assert List.last(failure.model_attempts).outcome.reason == "fixture_lost_final_answer"
+
+      assert {:ok, %{revision: revised, content: ^expected}} = Workspace.read(workspace, path)
+      refute revised == original.revision
+
+      retry = Agent.request_signal!(%{input: PatchFixture.issue()})
+
+      assert {:ok, %{status: :completed, request_id: retry_id, tool_attempts: [read]}} =
+               Runtime.call(workspace.agent, retry, Workspace.inference_options(RetryPatch))
+
+      assert retry_id == retry.id
+      refute retry_id == failed_id
+      assert %{tool_name: "read", status: :ok, output: %{"revision" => ^revised}} = read
+
+      assert {:ok, after_retry} = Workspace.observe(workspace)
+      assert %{revision: ^revised, content: ^expected} = after_retry[path]
+      assert Map.delete(after_retry, path) == Map.delete(workspace.before, path)
+
+      session = AgentServer.snapshot(workspace.agent).agent.state.session
+
+      assert {:ok, %{decisions: decisions}} = Projection.explain(session, %{})
+      assert [_ | _] = failed = Enum.filter(decisions, &(&1.refs[:request_id] == failed_id))
+      assert Enum.all?(failed, &match?(%{state: :excluded, reason: :request_not_completed}, &1))
+
+      assert [%{refs: %{request_id: ^failed_id}}] =
+               for(
+                 entry <- Thread.to_list(session.thread),
+                 entry.kind == :ai_tool_attempt,
+                 entry.payload["tool_name"] == "edit",
+                 entry.payload["status"] == "ok",
+                 do: entry
+               )
+    after
+      Workspace.close(workspace)
+    end
   end
 
   @tag :live
@@ -58,9 +117,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMVerifiedPatchTest do
 
   defp start_run do
     assert {:ok, run} =
-             Run.start(%{module: Scenario, fields: Scenario.definition().fields}, %{
-               "inference" => "Offline fixture"
-             })
+             Run.start(%{module: Scenario, fields: Scenario.definition().fields}, %{})
 
     track_run(run)
   end
@@ -71,4 +128,42 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMVerifiedPatchTest do
   end
 
   defp values(evidence), do: Map.new(Evidence.normalize(evidence, nil).values)
+
+  defmodule FailAfterEdit do
+    use Jido.Lab.Inference.Fixture
+
+    @impl true
+    def generate_text(model, context, options) do
+      case List.last(context.messages) do
+        %{role: :tool, name: "edit"} -> super(model, context, options)
+        _ -> PatchFixture.generate_text(model, context, options)
+      end
+    end
+
+    defp reply(_message), do: {:error, :fixture_lost_final_answer}
+  end
+
+  defmodule RetryPatch do
+    use Jido.Lab.Inference.Fixture
+
+    @impl true
+    def generate_text(model, context, options) do
+      case Enum.map(context.messages, & &1.role) do
+        [:system, :user] -> super(model, context, options)
+        [:system, :user, :assistant, :tool] -> super(model, context, options)
+        _ -> {:error, :failed_request_entered_model_context}
+      end
+    end
+
+    defp reply(%{role: :user}), do: {:tool, "read", %{path: Workspace.target()}}
+
+    defp reply(%{role: :tool, name: "read", content: [%{text: text}]}) do
+      expected = PatchFixture.apply_fix(Workspace.baseline_source())
+
+      case Jason.decode(text) do
+        {:ok, %{"content" => ^expected}} -> {:text, "The requested edit is already present."}
+        _ -> {:error, :required_edit_missing}
+      end
+    end
+  end
 end

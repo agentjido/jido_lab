@@ -44,9 +44,21 @@
             required
           />
         </label>
-        <button id="wb-start-run" class="btn btn-primary btn-sm" phx-disable-with="Running…">
-          {run_action(@entry, @run)}
-        </button>
+        <div class="wb-run-launch">
+          <button
+            id="wb-start-run"
+            class="btn btn-primary btn-sm"
+            aria-describedby="wb-run-inference"
+            phx-disable-with="Running…"
+          >
+            {run_action(@entry, @run)}
+          </button>
+          <% {label, detail} = run_inference(@entry[:inference], @inference) %>
+          <p id="wb-run-inference" class="wb-run-inference" role="status">
+            <strong>{label}</strong>
+            <span :if={detail}>{detail}</span>
+          </p>
+        </div>
       </.form>
 
       <p :if={@error} id="wb-run-error" class="alert alert-error" role="alert" tabindex="-1">

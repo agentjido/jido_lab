@@ -11,9 +11,12 @@ end
 defmodule Jido.Lab.Journeys.ContentPublishing.Agent do
   @moduledoc "Stages a release and rechecks its source before each announcement."
 
-  use Jido.Agent, name: "lab_content_publisher"
+  use Jido.Agent, name: "lab_content_publisher", plugins: [Jido.AI.Agent.Plugin]
+
+  import Jido.AI.Agent.Plugin, only: [ai: 1, reasoning: 1]
 
   alias Jido.Joi
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Lab.Journeys.ContentPublishing.{Finalize, Publishing}
 
   require Finalize
@@ -22,12 +25,16 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Agent do
     schema(Joi.object(%{release_id: Joi.string()}))
   end
 
+  ai do
+    reasoning(ReAct)
+  end
+
   routes do
     signal_source("/lab/content-release")
 
     route "content.release.stage" do
       action %{}, context: context do
-        Publishing.stage(context.agent_state.release_id, context.release_services)
+        Publishing.stage(context.agent_state.release_id, context.release_services, context)
       end
 
       state(:unchanged)

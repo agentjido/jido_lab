@@ -61,15 +61,16 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReplyTest do
     assert completed.status == :passed, inspect(completed.history, limit: :infinity)
     assert completed.state == nil
 
-    assert [
-             "load_pending_job",
-             "run_worker_and_commit",
-             first,
-             second,
-             "record_candidate_and_wait"
-           ] = Enum.map(completed.traces[1].actions, & &1.name)
+    actions = Enum.map(completed.traces[1].actions, & &1.name)
 
+    assert ["load_pending_job", "run_worker_and_commit", first, second | draft_actions] = actions
     assert Enum.sort([first, second]) == ~w(check_committed_bytes review_committed_paths)
+    assert Enum.count(draft_actions, &(&1 == "jido_ai_call_model")) == 1
+    assert List.last(draft_actions) == "record_candidate_and_wait"
+
+    refute Enum.any?(completed.traces, fn {step, trace} ->
+             step > 1 and Enum.any?(trace.actions, &(&1.name == "jido_ai_call_model"))
+           end)
 
     steps = Map.new(completed.history, fn {label, evidence} -> {label, Map.new(evidence)} end)
 
@@ -81,6 +82,10 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReplyTest do
     assert intake["Job ID"] == recovery["Job ID"]
     assert intake["Loom run"] == recovery["Loom run"]
     assert prepared["Candidate commit"] == recovery["Draft head commit"]
+    assert recovery["Draft title"] == "Document project setup"
+    assert prepared["Draft title"] == recovery["Draft title"]
+    assert is_binary(prepared["Draft model request"])
+    assert prepared["Draft model request"] == recovery["Draft model request"]
 
     assert prepared["Harness completion cursor"] > 1
     assert {:error, :not_found} = Jido.Harness.Run.info(prepared["Harness run"])

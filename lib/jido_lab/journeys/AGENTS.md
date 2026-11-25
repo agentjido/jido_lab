@@ -16,6 +16,9 @@ Each runnable folder contains:
 
 - `scenario.ex` with one entry module that uses `Jido.Lab.Scenario`. Put the
   stable ID and short summary in `definition:` or `definition/0`.
+  Set `inference: :lab_settings` when the run follows the header toggle, or
+  `inference: :fixture` when it always uses scripted model responses. Omit
+  `inference` for runs that use no model. The Workbench shows this at Run.
 - `README.md` with the scenario title in the first heading. Describe the
   integration, input, expected evidence, prerequisites, and test command.
 - A Workbench Source link to the journey agent. Set `primary_agent` with its

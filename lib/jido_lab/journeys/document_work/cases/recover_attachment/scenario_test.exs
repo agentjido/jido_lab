@@ -22,6 +22,24 @@ defmodule Jido.Lab.Journeys.DocumentWork.RecoverAttachmentTest do
     assert replay["Files"] == 1
     assert replay["Downloads"] == 1
     assert replay["Original digest"] == staged["Original digest"]
+
+    assert evidence["Reject a model review of an incomplete import"]["Model receipts"] == 0
+    assert evidence["Reject a model review of changed bytes"]["Model receipts"] == 0
+    reviewed = evidence["Review only the completed, verified attachment"]
+    review_replay = evidence["Replay the model review receipt"]
+    assert reviewed["Reviewed digest"] == staged["Original digest"]
+    assert review_replay["Model receipt"] == reviewed["Model receipt"]
+
+    model_steps =
+      for {index, trace} <- result.traces,
+          action <- trace.actions,
+          action.name == "jido_ai_call_model",
+          do: index
+
+    assert [index] = model_steps
+
+    assert Enum.at(Scenario.steps(), index).label ==
+             "Review only the completed, verified attachment"
   end
 
   @tag :lab_verification

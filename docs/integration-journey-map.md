@@ -8,8 +8,11 @@ whether one path through that use case passes.
 Use the [journey index](../lib/jido_lab/journeys.exs) for current Workbench
 entries. Use this map to see which contracts they exercise and which contracts
 to try next. The [integration backlog](plans/agent-integration-backlog.md)
-keeps the larger set of ideas. The [previous journeys](../journey_old/README.md)
-provide source and tests to review before bringing back a use case.
+keeps the standalone example ideas. The
+[journey review backlog](plans/2026-11-24-journey-review-backlog.md) preserves
+all 69 review proposals and ranks 40 for the next phase. The
+[previous journeys](../journey_old/README.md) provide source and tests to
+review before bringing back a use case.
 
 ## Base packages
 
@@ -127,6 +130,7 @@ replays the terminal Harness event and runs independent Git checks in one
 Flow. It checks the same Ash job and Loom run after the agent and SQLite
 connection restart. The fixture verifies a single approved commit across the check,
 review, and draft, and one reply to the original Telegram message. The
+scripted model proposal stays bound to the checked commit after restart. The
 failure before creation variant verifies that recovery can create the draft.
 The failure after creation variant verifies that recovery reuses the draft
 from the first request. Live provider setup is pending.
@@ -135,17 +139,19 @@ from the first request. Live provider setup is pending.
 checks the edited bytes before and after a review turn in the same Harness
 session. It reopens the staged artifact and Ash row after restart. A changed
 digest leaves the candidate head unchanged and produces no provider writes.
-The accepted artifact produces the exact Git commit named by the check,
-review, and single draft after replay.
+A fresh Harness turn inspects the saved file and Jido AI returns the
+same digest. The check, review, and draft name the Git commit for the
+accepted artifact. Replay leaves one draft.
 
 ### Work Systems
 
 [Recover a work cell](../lib/jido_lab/journeys/work_systems/cases/recover_work_cell/README.md)
 checks a Holon inbox after an interrupted worker writes a Realm artifact.
-The replacement uses the same entry and artifact. An AshJido Action reads
-the current budget. The second worker waits for a Jido UI approval before
-Connect sends the second supplier request. Both fixture runs finish with
-two purchases for 40 and 60, with a final balance of zero.
+The replacement uses the same entry and artifact. Each artifact keeps the
+model quote's budget revision. An AshJido Action reads the current budget.
+The second worker waits for Jido UI approval before Connect sends the
+second supplier request. Both fixture runs finish with purchases for
+40 and 60, with a final balance of zero.
 
 [Resume a playbook from UI approval](../lib/jido_lab/journeys/work_systems/cases/resume_playbook_approval/README.md)
 submits the original typed UI action after the agent and SQLite connection
@@ -155,7 +161,7 @@ approval step after replay.
 ### Content Publishing
 
 [Retract a staged release](../lib/jido_lab/journeys/content_publishing/cases/retract_staged_release/README.md)
-checks the approved Realm manifest after the source changes. The revoked
+checks the approved Realm draft and its source as separate digests. The revoked
 source variant recovers one deletion of the original Telegram message
 after restart and sends zero messages to the second destination. The valid
 source variant sends the same manifest to both destinations once.
@@ -164,52 +170,55 @@ source variant sends the same manifest to both destinations once.
 
 [Roll back a worker rollout](../lib/jido_lab/journeys/agent_operations/cases/rollback_worker_rollout/README.md)
 checks that the canary keeps its address through replacement and rollback.
-It rejects a stale expected definition and a completion from the old
-activation. The current worker completes the pending Ash job. Separate
+It rejects a stale expected definition and a held tool receipt from the
+old activation. The current worker completes the pending Ash job. Separate
 checks settle a waiting turn with a matching signal, cancellation, or a
 native deadline. The fixture uses ETS for Jido worker state across
 activations and SQLite for the Ash record and Loom history.
 
 [Rotate a connector lease](../lib/jido_lab/journeys/agent_operations/cases/rotate_connector_lease/README.md)
 checks two jobs with one provider record ID. An expired lease produces zero
-new requests. A host credential resolver renews the lease for the same
-tenant and normalized target. Only the callback that matches the waiting
-tenant and operation changes its
-Loom run and Ash receipt. Replay leaves one receipt for that tenant.
+new requests. A host credential resolver renews the lease for the approved
+tool call's tenant and normalized target. A model call for the other tenant
+causes zero resolutions. Only the callback that matches the waiting
+tenant and operation changes its Loom run and Ash receipt. Replay leaves
+one receipt for that tenant.
 
 ### Incident Response
 
 [Transfer an active incident](../lib/jido_lab/journeys/incident_response/cases/transfer_active_incident/README.md)
 checks a handover between two shifts while a specialist report is in
 transit. The coordinator declares its two specialists and receives the
-database report through a topology connection. Ash keeps the late report
-on its original revision. The new owner's approval matches the Realm
-bundle and the fixture remediation
+model-assisted database report through a topology connection. Ash keeps
+the late report and its model request on the original revision. The new
+owner's approval matches the Realm bundle and the fixture remediation
 request. Replay leaves one remediation request and one Chat receipt.
 
 ### Team Communication
 
 [Withdraw remembered evidence](../lib/jido_lab/journeys/team_communication/cases/withdraw_evidence/README.md)
-checks the same Telegram question after agent restart. The revoked scope
-has zero records and gives zero inputs to the response function. The
-current Ash grant blocks a direct read of the old Realm evidence. The
-other conversation sees its own updated source in Jido UI and Chat. The
-native Memory grant exposes title and URL only. An incomplete provider
-listing at the read limit leaves both evidence stores empty.
+checks a Telegram answer when its Ash grant changes during scripted Jido AI
+inference. The held answer cannot deliver withdrawn evidence. After agent
+restart, the revoked scope sends zero records to the model, and the current
+Ash grant blocks a direct read of the old Realm copy. The other conversation
+sends its own updated title and URL to the model and receives a reply in
+Chat. An incomplete provider listing at the read limit leaves both evidence
+stores empty.
 
 ### Planning and Monitoring
 
 [Resolve two approvals for one slot](../lib/jido_lab/journeys/planning_monitoring/cases/contested_slot/README.md)
 delivers two concurrent due signals to separate agents. Ash reserves the
-contested slot once. The other Loom run waits for its own alternate-slot
-approval. Replay leaves two Calendar events, with a receipt for each
-original Telegram conversation.
+contested slot once. The other Loom run waits for approval of the exact
+alternate returned by the Calendar tool. Replay leaves two Calendar events,
+with a receipt for each original Telegram conversation.
 
 ### Document Work
 
 [Reconcile a reviewed document](../lib/jido_lab/journeys/document_work/cases/concurrent_review/README.md)
 checks that Google Docs rejects the original revision before any successful
-write. An approval binds the fresh Realm digest and the prepared Connect
+write. The model's typed edit uses the current provider revision.
+An approval binds the fresh Realm digest and the prepared Connect
 action to one conditional write.
 The provider's read, the Realm bytes, and the Ash review identify the same
 result after replay.
@@ -217,18 +226,22 @@ result after replay.
 [Recover a Chat attachment import](../lib/jido_lab/journeys/document_work/cases/recover_attachment/README.md)
 reopens the Realm and SQLite after the file write. Replay completes the
 original Ash import with the same digest, one file, and one download.
+Only the verified bytes of the completed import reach inference.
+Replay returns the original model receipt.
 
 ### Support Operations
 
 [Escalate a case after ownership transfers](../lib/jido_lab/journeys/support_operations/cases/transfer_case/README.md)
 checks current Ash authorization for Chat and Jido UI. The former owner
-and the other tenant get zero case fields or evidence bytes. The new
+and the other tenant get zero case fields or evidence bytes. A held model
+tool request loses access when the owner changes. The new
 owner's approval binds one linked GitHub issue to the current Realm digest.
 
 [Escalate a case from an authorized chat](../lib/jido_lab/journeys/support_operations/cases/authorized_chat/README.md)
-checks the same case ID in the Chat result, persisted issue link, and
-provider request. Replay after the agent restarts returns the existing
-issue. The other Telegram account cannot authorize the request.
+checks the same case ID in a scripted model tool result, the persisted Ash
+issue link, and the GitHub request. The tool uses the verified Chat identity.
+Replay after restart returns the existing issue. The other Telegram account
+and a tool call for another case produce zero writes.
 
 ### Coding Agent
 
@@ -238,12 +251,16 @@ cases exercise. GitHub calls use a local transport fixture.
 
 | Use case | SDK boundaries | Evidence in the Lab |
 | --- | --- | --- |
-| Inspect a repository | Jido signal routes and Jido AI tools → Realm | Listing and search find the expected paths. The read reply matches a host read. The source and revisions stay unchanged. [Read signals](../lib/jido_lab/journeys/coding_agent/cases/req_llm_inspect/README.md) · [AI tool path](../lib/jido_lab/journeys/coding_agent/cases/req_llm_trace_lookup/README.md) |
-| Make and verify a patch | Jido AI tools, agent routes, and persistence → Realm and Shell | Host reads verify the changed revision and preservation of other edits. Fixed checks bind the Shell or Realm result to the input revision. Cases cover approval restart, stale checkpoint writes, rollback, isolated Realms, lost check replies, and cancellation. [Verified patch](../lib/jido_lab/journeys/coding_agent/cases/req_llm_verified_patch/README.md) · [Cancellation](../lib/jido_lab/journeys/coding_agent/cases/req_llm_cancel_check/README.md) · [Restart](../lib/jido_lab/journeys/coding_agent/cases/req_llm_resume_approval/README.md) |
+| Inspect a repository | Jido signal routes and Jido AI tools → Realm | Search finds the expected paths. The read reply matches a host read. Split stream arguments reach one read call. A stream failure excludes the request from later model context. The source and revisions stay unchanged. [Read signals](../lib/jido_lab/journeys/coding_agent/cases/req_llm_inspect/README.md) · [AI tool path](../lib/jido_lab/journeys/coding_agent/cases/req_llm_trace_lookup/README.md) |
+| Make and verify a patch | Jido AI tools, agent routes, and persistence → Realm and Shell | Host reads verify the changed revision and preservation of other edits. Model tool calls exercise stale writes, rollback, isolated Realms, and lost check replies. Shell receipts bind to the model request and source revision. [Verified patch](../lib/jido_lab/journeys/coding_agent/cases/req_llm_verified_patch/README.md) · [Named check](../lib/jido_lab/journeys/coding_agent/cases/req_llm_fix_regression_test/README.md) · [Cancellation](../lib/jido_lab/journeys/coding_agent/cases/req_llm_cancel_check/README.md) · [Restart](../lib/jido_lab/journeys/coding_agent/cases/req_llm_resume_approval/README.md) |
 | Review a patch | Jido AI read tools and GitHub review normalization → agent routes and Realm | A read-only binding rejects a write. A caller-owned Session returns its own Thread entries. A stale review leaves the file unchanged. Feedback for the current commit changes the file in Realm. [Review a patch](../lib/jido_lab/journeys/coding_agent/cases/req_llm_review_patch/README.md) · [Review a commit](../lib/jido_lab/journeys/coding_agent/cases/req_llm_review_commit/README.md) |
 | Deliver a patch | Agent routes and Realm checks → Jido Connect GitHub | The verified draft head matches the checked and reviewed commit. Failed checks block creation. An unconfirmed head triggers another read of the same draft. Replay leaves one create call. [Issue to Draft](../lib/jido_lab/journeys/coding_agent/cases/req_llm_issue_to_draft/README.md) |
 
 ## Completion checks
+
+The [SDK inference coverage plan](plans/2026-11-24-sdk-inference-coverage.md)
+lists the cases that add scripted checks at the model boundary. The
+[checkpoints](plans/2026-11-24-sdk-inference-checkpoints.md) record the results.
 
 Use the [Lab best practices](jido-implementation-practices.md#best-practices)
 when you check a journey.

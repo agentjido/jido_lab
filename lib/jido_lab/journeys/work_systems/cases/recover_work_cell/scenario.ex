@@ -15,7 +15,8 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
       packages: ~w(jido jido_signal jido_praxis ash_jido jido_realm jido_connect jido_ui),
       fixture: "Two stockroom workers, local Realm files, SQLite, and a fixture supplier",
       fields: [],
-      trace: true
+      trace: true,
+      inference: :fixture
     }
 
   @cells Jido.Lab.Journeys.WorkSystems.Cells
@@ -174,7 +175,13 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
     :ok
   end
 
-  defp options(state), do: [context: %{stockroom_services: state.services}]
+  defp options(state),
+    do: [
+      context: %{
+        stockroom_services: state.services,
+        jido_ai_inference_client: __MODULE__.QuoteFixture
+      }
+    ]
 
   defp reservation(item, cost) do
     %Step{
@@ -188,12 +195,27 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
   defp reserved(state, %{id: id, status: "queued", cost: cost}, item) do
     with {:ok, %{pid: pid, reused: false, artifact: digest}} <-
            await(fn -> artifact_event(state, id, false) end),
-         {:ok, %{id: ^id, cost: ^cost, artifact: ^digest, phase: "reserved"}} <- Store.fetch(id),
+         {:ok,
+          %{
+            id: ^id,
+            cost: ^cost,
+            artifact: ^digest,
+            phase: "reserved",
+            quote_revision: 1,
+            quote_request: request
+          }}
+         when is_binary(request) <- Store.fetch(id),
          {:ok, ^digest} <- realm_digest(state, item) do
-      reservation = %{id: id, pid: pid, digest: digest}
+      reservation = %{id: id, pid: pid, digest: digest, quote_request: request}
 
       {:ok, Map.put(state, item, reservation),
-       [{"Inbox entry", id}, {"Reserved cost", cost}, {"Artifact", digest}]}
+       [
+         {"Inbox entry", id},
+         {"Reserved cost", cost},
+         {"Artifact", digest},
+         {"Quote budget revision", 1},
+         {"Model quote request", request}
+       ]}
     else
       result -> {:error, {:reservation_missing, result}}
     end
@@ -256,9 +278,16 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
 
   defp wait_for_approval(state) do
     worker = state["belts"]
+    quote_request = worker.quote_request
 
     with {:ok, completion} <- release_worker(state, "belts", worker.pid, worker.id),
-         {:ok, %{status: "completed", phase: "awaiting_approval"}} <- Store.fetch(worker.id),
+         {:ok,
+          %{
+            status: "completed",
+            phase: "awaiting_approval",
+            quote_revision: 1,
+            quote_request: ^quote_request
+          }} <- Store.fetch(worker.id),
          {:ok, %{budget: 60, spent: 40, balance: 20, revision: revision}} <-
            Store.ledger(state.id),
          [_] <- requests(state),
@@ -268,6 +297,8 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
        [
          {"Approval for entry", worker.id},
          {"Budget revision", revision},
+         {"Quote budget revision", 1},
+         {"Model quote request", quote_request},
          {"Holon completion signal", completion.id},
          {"Supplier requests", 1}
        ]}
@@ -326,8 +357,8 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
 
   defp missing_cell(_state, error), do: {:error, error}
 
-  defp replayed(state, %{id: id, phase: "spent", supplier_number: 2}) do
-    if id == state["belts"].id do
+  defp replayed(state, %{id: id, phase: "spent", supplier_number: 2, quote_request: request}) do
+    if id == state["belts"].id and request == state["belts"].quote_request do
       {:ok, state, [{"Replayed entry", id}, {"Purchase request", 2}]}
     else
       {:error, :unexpected_replay}
@@ -424,6 +455,12 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
   end
 
   defp requests(state), do: Elixir.Agent.get(state.journal, & &1)
+
+  defmodule QuoteFixture do
+    use Jido.Lab.Inference.Fixture
+
+    def reply(%{content: [%{text: input}]}), do: {:object, Jason.decode!(input)}
+  end
 
   defp await(observe), do: await(observe, System.monotonic_time(:millisecond) + 4_000)
 

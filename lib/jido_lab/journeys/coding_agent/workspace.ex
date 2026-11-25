@@ -1,7 +1,7 @@
 defmodule Jido.Lab.Journeys.CodingAgent.Workspace do
   @moduledoc "Hosts an isolated ReqLLM source fixture in the agent's work Realm."
 
-  alias Jido.Lab.Runtime
+  alias Jido.Lab.{Inference, Runtime}
   alias Jido.Lab.Journeys.CodingAgent.Agent
   alias Jido.Lab.Scenario.Trace
   alias Jido.Realm
@@ -11,6 +11,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.Workspace do
   @external_resource @source
   @target "lib/req_llm/map_access.ex"
   @files %{@target => File.read!(@source), "lib/req_llm.ex" => "defmodule ReqLLM do\nend\n"}
+  @model_options [temperature: 0.0, max_tokens: 768, receive_timeout: 20_000, max_retries: 0]
 
   def target, do: @target
   def baseline_source, do: @files[@target]
@@ -91,6 +92,24 @@ defmodule Jido.Lab.Journeys.CodingAgent.Workspace do
   end
 
   def write(workspace, path, content), do: Realm.file(workspace.host, :work, :edit, path, content)
+
+  def inference(fixture) do
+    case Inference.agent_options(@model_options) do
+      {:ok, model, options} ->
+        inference(model, options, model)
+
+      {:error, :offline} ->
+        %{request: %{}, inference: "Offline fixture", call_options: inference_options(fixture)}
+    end
+  end
+
+  def inference(model, options, label) do
+    %{
+      request: %{model: model, options: Map.new(Keyword.merge(@model_options, options))},
+      inference: label,
+      call_options: [context: %{}, timeout: 260_000]
+    }
+  end
 
   def inference_options(fixture),
     do: [context: %{jido_ai_inference_client: fixture}, timeout: 260_000]

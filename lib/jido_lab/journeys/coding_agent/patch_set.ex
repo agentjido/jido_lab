@@ -7,6 +7,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.PatchSet do
 
   use Jido.Action,
     name: "apply_patch_set",
+    description: "Apply a coordinated multi-file edit using the exact revision of each file.",
     schema:
       Joi.object(%{
         edits:

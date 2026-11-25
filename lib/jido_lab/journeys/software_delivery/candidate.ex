@@ -1,6 +1,7 @@
 defmodule Jido.Lab.Journeys.SoftwareDelivery.Candidate do
   @moduledoc "Runs a Harness worker in a local Realm and verifies its committed change."
 
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Harness.{Run, Session}
   alias Jido.Lab.GitFixture
   alias Jido.Realm.Host
@@ -88,20 +89,68 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Candidate do
     end
   end
 
-  def accept(root, base, expected) do
+  def accept(%{checkout: root, worker: worker, inference_client: client}, base, expected, context) do
     in_realm(root, fn realm ->
       with {:ok, bytes} <- Host.read(realm, @artifact),
            ^expected <- digest(bytes),
            {:ok, head} <- GitFixture.checkout_head(root, "candidate"),
+           {:ok, review_receipt} <- review_saved_artifact(worker, root, expected, client, context),
+           {:ok, ^bytes} <- Host.read(realm, @artifact),
+           {:ok, ^head} <- GitFixture.checkout_head(root, "candidate"),
            {:ok, commit} <- materialize(root, base, head, bytes),
            {:ok, check} <- check(root, commit, bytes),
            {:ok, review} <- review(root, base, commit) do
-        {:ok, %{candidate: commit, check_id: check, review_id: review}}
+        {:ok,
+         %{candidate: commit, check_id: check, review_id: review, recovery_review: review_receipt}}
       else
         {:error, _} = error -> error
         _ -> {:error, :saved_artifact_changed}
       end
     end)
+  end
+
+  defp review_saved_artifact(worker, root, digest, client, context) do
+    in_worker_session(worker, root, fn session ->
+      with {:ok, turn} <- Session.send_message(session, "Inspect the saved README artifact"),
+           {:ok, %{status: :completed, session_id: ^session, turn_id: ^turn, events: events}} <-
+             Session.await(session, turn, @timeout),
+           [%{payload: %{"text" => ^digest}}] <-
+             Enum.filter(events, &(&1.type == :output_text_delta)),
+           {:ok, request} <- review_worker_result(session, turn, digest, client, context) do
+        {:ok, %{session: session, turn: turn, digest: digest, request: request}}
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :saved_worker_review_mismatch}
+      end
+    end)
+  end
+
+  defp review_worker_result(session, turn, digest, client, context) do
+    params = %{
+      input: Jason.encode!(%{harness_session: session, harness_turn: turn, digest: digest}),
+      instructions: "Review the Harness observation and return the exact inspected digest.",
+      output_schema: %{
+        "type" => "object",
+        "properties" => %{"digest" => %{"type" => "string"}},
+        "required" => ["digest"],
+        "additionalProperties" => false
+      },
+      tool_policy: %{requirement: :disabled},
+      limits: %{model_calls: 1, retries: 0}
+    }
+
+    context = Map.put(context, :jido_ai_inference_client, client)
+
+    case Jido.Exec.run(ReAct, params, context) do
+      {:ok, %{response: %{status: :completed, output: %{"digest" => ^digest}, request_id: id}}} ->
+        {:ok, id}
+
+      {:ok, _} ->
+        {:error, :saved_model_review_mismatch}
+
+      {:error, _} = error ->
+        error
+    end
   end
 
   defp check_base(root, base) do
@@ -165,21 +214,28 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Candidate do
     end
   end
 
-  defp run_edit_session({provider, options}, checkout, base, realm, instruction) do
+  defp run_edit_session(worker, checkout, base, realm, instruction) do
+    in_worker_session(worker, checkout, fn session ->
+      with {:ok, edit} <- session_turn(session, instruction),
+           :ok <- check_base(checkout, base),
+           :ok <- GitFixture.clean_except(checkout, "README.md"),
+           {:ok, edited} <- Host.read(realm, "/README.md"),
+           {:ok, review} <- session_turn(session, "Review the README.md change without editing"),
+           :ok <- verify_reviewed_readme(realm, edited) do
+        {:ok, %{harness_session: session, harness_edit_turn: edit, harness_review_turn: review},
+         edited}
+      end
+    end)
+  end
+
+  defp in_worker_session({provider, options}, checkout, work) do
     {timeout, options} = Map.pop(options, :runtime_timeout_ms, @timeout)
     request = Map.merge(options, %{cwd: checkout, turn_runtime_timeout_ms: timeout})
 
     with {:ok, session} <- Session.start(provider, request, owner: self()) do
       try do
-        with :ok <- await_session_ready(session, System.monotonic_time(:millisecond) + timeout),
-             {:ok, edit} <- session_turn(session, instruction),
-             :ok <- check_base(checkout, base),
-             :ok <- GitFixture.clean_except(checkout, "README.md"),
-             {:ok, edited} <- Host.read(realm, "/README.md"),
-             {:ok, review} <- session_turn(session, "Review the README.md change without editing"),
-             :ok <- verify_reviewed_readme(realm, edited) do
-          {:ok, %{harness_session: session, harness_edit_turn: edit, harness_review_turn: review},
-           edited}
+        with :ok <- await_session_ready(session, System.monotonic_time(:millisecond) + timeout) do
+          work.(session)
         end
       after
         Session.close(session)

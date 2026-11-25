@@ -4,20 +4,33 @@ defmodule Jido.Lab.Inference.Settings do
   use GenServer
 
   @offline %{"mode" => "offline", "model" => ""}
+  @topic "lab:inference"
 
   def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
   def current, do: GenServer.call(__MODULE__, :current)
   def save(params), do: GenServer.call(__MODULE__, {:save, params})
+  def configure(params), do: GenServer.call(__MODULE__, {:configure, params})
+
+  def set_enabled(enabled) when is_boolean(enabled),
+    do: GenServer.call(__MODULE__, {:set_enabled, enabled})
+
+  def subscribe, do: Phoenix.PubSub.subscribe(Jido.Lab.PubSub, @topic)
+  def configured?(selection), do: selection["mode"] in ["lmstudio", "hosted"]
+  def enabled?(selection), do: configured?(selection) and Map.get(selection, "enabled", true)
 
   def validate(%{"mode" => "offline"}), do: {:ok, @offline}
 
-  def validate(%{"mode" => mode, "model" => model})
+  def validate(%{"mode" => mode, "model" => model} = params)
       when mode in ["lmstudio", "hosted"] and is_binary(model) and byte_size(model) <= 200 do
     model = String.trim(model)
 
-    case model_spec(mode, model) do
-      {:ok, _spec} -> {:ok, %{"mode" => mode, "model" => model}}
-      {:error, _} = error -> error
+    with {:ok, _spec} <- model_spec(mode, model) do
+      selection = %{"mode" => mode, "model" => model}
+
+      selection =
+        if params["enabled"] == false, do: Map.put(selection, "enabled", false), else: selection
+
+      {:ok, selection}
     end
   end
 
@@ -72,9 +85,25 @@ defmodule Jido.Lab.Inference.Settings do
   @impl true
   def handle_call(:current, _from, state), do: {:reply, state.selection, state}
 
-  def handle_call({:save, params}, _from, state) do
+  def handle_call({:save, params}, _from, state), do: save_selection(params, state)
+
+  def handle_call({:configure, params}, _from, state) do
+    params = Map.put(params, "enabled", enabled?(state.selection))
+    save_selection(params, state)
+  end
+
+  def handle_call({:set_enabled, true}, _from, %{selection: @offline} = state) do
+    {:reply, {:error, "Save an inference model in Settings first."}, state}
+  end
+
+  def handle_call({:set_enabled, enabled}, _from, state) do
+    save_selection(Map.put(state.selection, "enabled", enabled), state)
+  end
+
+  defp save_selection(params, state) do
     with {:ok, selection} <- validate(params),
          :ok <- persist(state.path, selection) do
+      Phoenix.PubSub.broadcast(Jido.Lab.PubSub, @topic, {:inference_settings, selection})
       {:reply, {:ok, selection}, %{state | selection: selection}}
     else
       {:error, error} -> {:reply, {:error, error}, state}

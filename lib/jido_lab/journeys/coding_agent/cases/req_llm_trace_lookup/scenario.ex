@@ -21,25 +21,33 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMTraceLookup do
       },
       summary: "Use the coding agent to explain the nil and false branches in get_raw/3.",
       packages: ~w(jido jido_realm req_llm),
-      fixture: "Read-only memory Realm and scripted inference"
+      inference: :lab_settings,
+      fixture: "Read-only memory Realm with ReqLLM source"
     }
 
   @impl true
-  def setup(_inputs), do: Workspace.start(grants: [:read])
+  def setup(_inputs) do
+    with {:ok, workspace} <- Workspace.start(grants: [:read]) do
+      {:ok, Map.merge(workspace, Workspace.inference(ModelFixture))}
+    end
+  end
 
   @impl true
   def steps do
     question = """
-    Search for get_raw and read its implementation. Explain which fallbacks
-    apply for nil and false in the atom-key clause. Return JSON with file,
-    nil_line, false_line, nil_result, and false_result. Make no edits.
+    Call grep once with query "def get_raw", then call read once on the matching
+    source file. Cite the nil and false branches in the atom-key clause.
+    Return JSON without Markdown fences with file, nil_line, false_line,
+    nil_result ("string key or default"), and false_result ("default").
+    Use line numbers from the source. Make no edits.
     """
 
     [
       %Step{
         label: "Trace the atom-key fallbacks",
-        signal: Agent.request_signal!(%{input: question}),
-        call_options: Workspace.inference_options(ModelFixture),
+        signal:
+          {"jido.ai.request", &Agent.request_signal!(Map.put(&1.request, :input, question))},
+        call_options: & &1.call_options,
         observe: &check_citations/2
       },
       %Step{
@@ -83,6 +91,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMTraceLookup do
          :ok <- Workspace.check_unchanged(workspace) do
       {:ok, workspace,
        [
+         {"Inference", workspace.inference},
          {"Source", path},
          {"Nil fallback", "Line #{nil_line}: string key or default"},
          {"False fallback", "Line #{false_line}: default"},

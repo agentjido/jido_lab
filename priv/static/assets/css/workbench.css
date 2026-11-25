@@ -75,6 +75,32 @@ a { color: inherit; }
 .wb-brand svg { color: var(--color-primary); }
 .wb-nav, .wb-actions { display: flex; align-items: center; gap: 6px; }
 .wb-nav .btn { font-size: .925rem; text-decoration: none; }
+.wb-navbar, .wb-nav { flex-wrap: wrap; }
+.wb-inference-mode {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--color-base-200);
+  border: 1px solid var(--wb-border);
+  border-radius: var(--radius-field);
+}
+.wb-inference-mode .btn {
+  min-block-size: 22px;
+  color: var(--wb-muted);
+  white-space: nowrap;
+}
+.wb-inference-mode .btn[aria-pressed="false"]:hover {
+  background: var(--color-neutral);
+  color: var(--color-base-content);
+}
+.wb-inference-mode .btn[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+.wb-inference-mode .btn:focus-visible {
+  outline: 2px solid var(--color-base-content);
+  outline-offset: 1px;
+}
 .wb-shell {
   position: relative;
   display: grid;
@@ -180,6 +206,10 @@ a { color: inherit; }
 .wb-run-note { margin-bottom: 12px; }
 .wb-run-form, .wb-run .wb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wb-run-form { align-items: end; }
+.wb-run-launch { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
+.wb-run-inference { display: grid; gap: 1px; font-size: .925rem; overflow-wrap: anywhere; }
+.wb-run-inference strong { font-weight: 650; }
+.wb-run-inference span { color: var(--wb-muted); }
 .wb-run-content :is(.btn, .input, .select) { min-height: 34px; }
 .wb-run-content .alert { margin-block: 12px; }
 .wb-field { display: grid; gap: 3px; font-size: 12px; }

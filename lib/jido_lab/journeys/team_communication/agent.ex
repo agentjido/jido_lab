@@ -1,7 +1,8 @@
 defmodule Jido.Lab.Journeys.TeamCommunication.Answer do
-  @moduledoc "Recalls the fields allowed in a conversation reply."
+  @moduledoc "Uses current evidence to answer a conversation question."
 
   alias Jido.Chat
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Lab.Journeys.TeamCommunication.Evidence
   alias Jido.Memory.Actions.RecallGranted
 
@@ -22,8 +23,40 @@ defmodule Jido.Lab.Journeys.TeamCommunication.Answer do
       params: %{grant: :answer_evidence, enabled: result("check_current_grant", :active)}
     )
 
-    step "deliver_answer",
+    step "generate_answer",
          recall <- result("recall_evidence", :recall),
+         inline: [context: context] do
+      %{agent_state: state, signal: %{data: %{"room_id" => room, "text" => question}}} = context
+
+      with {:ok, inputs} <- Evidence.authorized_inputs(state, room, recall) do
+        # Evidence can change between questions. Start a fresh Thread for each answer.
+        session = Jido.Session.new(id: "#{state.run}/#{room}/#{Jido.Id.uuid7()}")
+
+        model_context =
+          Map.merge(context, %{
+            jido_ai_session: session,
+            jido_ai_inference_client: state.inference_client
+          })
+
+        params = %{
+          input: Jason.encode!(%{question: question, evidence: inputs}),
+          instructions: "Answer using only the evidence in this request.",
+          tool_policy: %{requirement: :disabled},
+          limits: %{model_calls: 1, tool_rounds: 0, retries: 0}
+        }
+
+        with {:ok, %{response: %{status: :completed, output: text}}} when is_binary(text) <-
+               Jido.Exec.run(ReAct, params, model_context) do
+          {:ok, %{inputs: inputs, text: text}}
+        else
+          {:ok, %{response: %{reason_code: code}}} -> {:error, {:answer_inference_failed, code}}
+          {:error, _} = error -> error
+        end
+      end
+    end
+
+    step "deliver_answer",
+         draft <- result("generate_answer"),
          inline: [context: context] do
       %{signal: signal, chat: chat} = context
       %{"room_id" => room, "message_id" => message, "item_id" => item} = signal.data
@@ -37,7 +70,7 @@ defmodule Jido.Lab.Journeys.TeamCommunication.Answer do
           "reply_to_id" => message
         })
 
-      with {:ok, authorized} <- Evidence.delivery_answer(context.agent_state, room, recall),
+      with {:ok, authorized} <- Evidence.delivery_answer(context.agent_state, room, draft),
            {:ok, command} <-
              Chat.Signal.Policy.new(
                Chat.Signal.SendMessage,
@@ -65,7 +98,7 @@ defmodule Jido.Lab.Journeys.TeamCommunication.Agent do
   require Answer
 
   state do
-    schema(Joi.object(%{run: Joi.string(), room: Joi.string()}))
+    schema(Joi.object(%{run: Joi.string(), room: Joi.string(), inference_client: Joi.atom()}))
   end
 
   chat do

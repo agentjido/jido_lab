@@ -36,7 +36,15 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMCancelCheck do
   defp start(shell_workspace) do
     with {:ok, session} <- Host.shell(shell_workspace),
          {:ok, workspace} <- Workspace.start() do
-      check = %{session: session, command: "seq 2 30000", report: @report}
+      path = Workspace.target()
+
+      check = %{
+        session: session,
+        command: "seq 2 30000",
+        report: @report,
+        path: path,
+        revision: workspace.before[path].revision
+      }
 
       {:ok,
        Map.merge(workspace, %{
@@ -164,7 +172,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMCancelCheck do
 
     with :ok <- await_shell_event(session, {:command_started, state.check.command}),
          {:error, %Jido.Shell.Error{}} <- await_shell_event(session, :command_done) do
-      result = %{session: session, check_id: id, status: :failed}
+      result = %{session: session, check_id: id, revision: state.check.revision, status: :failed}
       {:ok, Map.put(state, :shell_result, result), [{"Shell result", "Failed"}]}
     else
       result -> {:error, {:expected_shell_failure, result}}
@@ -191,7 +199,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMCancelCheck do
     with :ok <- await_shell_event(session, {:command_started, "echo ready"}),
          :ok <- await_shell_event(session, {:output, "ready\n"}),
          :ok <- await_shell_event(session, :command_done) do
-      result = %{session: session, check_id: id, status: :passed}
+      result = %{session: session, check_id: id, revision: state.check.revision, status: :passed}
 
       {:ok, Map.put(state, :shell_result, result),
        [{"Fresh check", id}, {"Shell output", "ready"}]}

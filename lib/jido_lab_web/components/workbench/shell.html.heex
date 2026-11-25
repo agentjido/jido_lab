@@ -19,6 +19,7 @@
         class="btn btn-ghost btn-xs"
         aria-current={if @route in [:journeys, :workbench], do: "page"}
       >Journeys</.link>
+      <.inference_switch selection={@inference} />
       <.link href={~p"/settings"} class="btn btn-ghost btn-xs">Settings</.link>
     </nav>
   </header>
@@ -77,6 +78,7 @@
           <.guided
             :if={@entry && @entry.kind == :runnable}
             entry={@entry}
+            inference={@inference}
             form={@form}
             error={@error}
             run={@run}

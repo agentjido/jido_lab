@@ -1,6 +1,7 @@
 defmodule Jido.Lab.Journeys.DocumentWork.Review do
   @moduledoc "Guards a prepared document append with both an approval and the provider revision."
 
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Connect
   alias Jido.Connect.{Error, PreparedAction}
   alias Jido.Lab.SQLite
@@ -37,45 +38,102 @@ defmodule Jido.Lab.Journeys.DocumentWork.Review do
     end)
   end
 
-  def stage(id, docs) do
+  def stage(id, docs, context) do
     SQLite.in_run(id, fn ->
       with {:ok, record} <- Ash.get(Record, id),
            :ok <- check_document(record, docs) do
-        stage_record(record, docs)
+        stage_record(record, docs, context)
       end
     end)
   end
 
-  defp stage_record(%{published: revision, digest: digest}, _docs) when is_binary(revision),
-    do: {:ok, %{revision: revision, digest: digest, status: :published}}
+  defp stage_record(%{published: revision, digest: digest}, _docs, _context)
+       when is_binary(revision),
+       do: {:ok, %{revision: revision, digest: digest, status: :published}}
 
-  defp stage_record(record, docs) do
+  defp stage_record(record, docs, context) do
     with {:ok, %{document: document}} <- read_remote(docs) do
       if recovered?(record, document) do
         save_published(record, document.revision_id)
       else
-        stage_draft(record, document, docs)
+        stage_draft(record, document, docs, context)
       end
     end
   end
 
-  defp stage_draft(record, %{document_id: document, text: text, revision_id: revision}, docs) do
-    draft = text <> record.comment
-    digest = digest(draft)
-
-    with {:ok, plan} <- prepare(record, document, revision, docs.options),
+  defp stage_draft(
+         record,
+         %{document_id: id, text: text, revision_id: revision} = document,
+         docs,
+         context
+       ) do
+    with {:ok, append, model_request} <- propose(record.comment, document, docs, context),
+         draft = text <> append,
+         digest = digest(draft),
+         {:ok, plan} <- prepare(append, id, revision, docs.options),
          :ok <- Host.write(docs.realm, @draft, draft),
          {:ok, _} <-
            Ash.update(record, %{
-             document: document,
+             document: id,
              base: revision,
              digest: digest,
              prepared: PreparedAction.dump(plan),
              approved_digest: nil
            }) do
-      {:ok, %{revision: revision, digest: digest, plan_id: plan.id, status: :waiting}}
+      {:ok,
+       %{
+         revision: revision,
+         digest: digest,
+         plan_id: plan.id,
+         status: :waiting,
+         model_request: model_request
+       }}
     end
   end
+
+  defp propose(comment, document, %{inference_client: client}, context) do
+    revision = document.revision_id
+
+    schema = %{
+      "type" => "object",
+      "properties" => %{
+        "base_revision" => %{"type" => "string"},
+        "append" => %{"type" => "string"}
+      },
+      "required" => ["base_revision", "append"],
+      "additionalProperties" => false
+    }
+
+    params = %{
+      input: Jason.encode!(%{document: document, review: comment}),
+      instructions: "Return the supplied revision and the review text to append.",
+      output_schema: schema,
+      tool_policy: %{requirement: :disabled},
+      limits: %{model_calls: 1, retries: 0}
+    }
+
+    context = Map.put(context, :jido_ai_inference_client, client)
+
+    case Jido.Exec.run(ReAct, params, context) do
+      {:ok,
+       %{
+         response: %{
+           status: :completed,
+           output: %{"base_revision" => ^revision, "append" => ^comment},
+           request_id: request
+         }
+       }} ->
+        {:ok, comment, request}
+
+      {:ok, _response} ->
+        {:error, :document_proposal_changed}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  defp propose(comment, _document, _docs, _context), do: {:ok, comment, nil}
 
   def approve(id, revision, digest, plan_id, docs) do
     SQLite.in_run(id, fn ->
@@ -119,13 +177,13 @@ defmodule Jido.Lab.Journeys.DocumentWork.Review do
 
   defp recovered?(_record, _document), do: false
 
-  defp prepare(record, document, revision, options) do
-    Connect.prepare(Connect.Google.Docs, @write, write_input(record, document, revision), options)
+  defp prepare(append, document, revision, options) do
+    Connect.prepare(Connect.Google.Docs, @write, write_input(append, document, revision), options)
   end
 
-  defp write_input(record, document, revision) do
+  defp write_input(append, document, revision) do
     # Docs inserts before the body's final newline.
-    text = "\n" <> String.replace_suffix(record.comment, "\n", "")
+    text = "\n" <> String.replace_suffix(append, "\n", "")
 
     %{
       document_id: document,
@@ -137,7 +195,7 @@ defmodule Jido.Lab.Journeys.DocumentWork.Review do
   end
 
   defp write_approved(record, draft, plan_id, docs) do
-    input = write_input(record, record.document, record.base)
+    input = write_input(record.comment, record.document, record.base)
 
     with {:ok, plan} <- PreparedAction.load(record.prepared),
          {:ok, pending} <- Ash.update(record, %{approved_digest: record.digest}),

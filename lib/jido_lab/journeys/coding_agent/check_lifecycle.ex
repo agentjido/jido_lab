@@ -15,10 +15,13 @@ defmodule Jido.Lab.Journeys.CodingAgent.CheckLifecycle do
     output_schema: Joi.object(%{next_state: Joi.map(), receipt: Joi.map()})
 
   @impl true
-  def run(%{check_id: id, operation: :start}, %{agent_state: state, shell_check: check}) do
+  def run(%{check_id: id, operation: :start}, %{agent_state: state, shell_check: check} = context) do
     with false <- Map.has_key?(state.checks, id),
+         :ok <- current_revision(context, check),
          {:ok, :accepted} <- ShellSessionServer.run_command(check.session, check.command) do
-      entry = %{session: check.session, report: check.report, status: :running}
+      entry =
+        check |> Map.take([:session, :report, :path, :revision]) |> Map.put(:status, :running)
+
       receipt(put_in(state.checks[id], entry), id, :running)
     else
       true -> {:error, :check_id_in_use}
@@ -45,7 +48,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.CheckLifecycle do
       case entry.status do
         :running ->
           with {:ok, %{current_command: nil}} <- ShellSessionServer.get_state(entry.session),
-               {:ok, status} <- observed_result(context, entry.session, id) do
+               {:ok, status} <- observed_result(context, entry, id) do
             record_result(state, context, entry, id, status)
           else
             {:ok, _} -> {:error, :check_still_running}
@@ -60,17 +63,23 @@ defmodule Jido.Lab.Journeys.CodingAgent.CheckLifecycle do
 
   def run(_params, _context), do: {:error, :invalid_check_request}
 
-  defp bound_check(state, id, %{session: session, report: report}) do
+  defp bound_check(state, id, %{session: session, report: report, path: path, revision: revision}) do
     case Map.get(state.checks, id) do
-      %{session: ^session, report: ^report} = entry -> {:ok, entry}
-      nil -> {:error, :unknown_check}
-      _ -> {:error, :check_binding_changed}
+      %{session: ^session, report: ^report, path: ^path, revision: ^revision} = entry ->
+        {:ok, entry}
+
+      nil ->
+        {:error, :unknown_check}
+
+      _ ->
+        {:error, :check_binding_changed}
     end
   end
 
-  defp observed_result(%{shell_result: result}, session, id) do
+  defp observed_result(%{shell_result: result}, %{session: session, revision: revision}, id) do
     case result do
-      %{session: ^session, check_id: ^id, status: status} when status in [:passed, :failed] ->
+      %{session: ^session, check_id: ^id, revision: ^revision, status: status}
+      when status in [:passed, :failed] ->
         {:ok, status}
 
       _ ->
@@ -81,13 +90,24 @@ defmodule Jido.Lab.Journeys.CodingAgent.CheckLifecycle do
   defp observed_result(_context, _session, _id), do: {:error, :check_result_not_observed}
 
   defp record_result(state, context, check, id, :passed) do
-    with {:ok, _} <- Realm.file(context, :work, :create, check.report, id <> "\n") do
+    with :ok <- current_revision(context, check),
+         {:ok, _} <- Realm.file(context, :work, :create, check.report, id <> "\n") do
       change_status(state, id, :passed)
     end
   end
 
   defp record_result(state, _context, _check, id, :failed),
     do: change_status(state, id, :failed)
+
+  defp current_revision(context, %{path: path, revision: revision}) do
+    case Realm.file(context, :work, :read_revision, path) do
+      {:ok, %{revision: ^revision}} -> :ok
+      {:ok, _} -> {:error, :check_source_changed}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp current_revision(_context, _check), do: {:error, :missing_check_revision}
 
   defp change_status(state, id, status),
     do: receipt(put_in(state.checks[id].status, status), id, status)

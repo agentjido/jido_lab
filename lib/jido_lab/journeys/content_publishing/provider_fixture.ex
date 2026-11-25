@@ -12,6 +12,7 @@ defmodule Jido.Lab.Journeys.ContentPublishing.ProviderFixture do
       fn ->
         %{
           revoked: false,
+          body: "New export format.",
           sends: [],
           deletes: [],
           removed: [],
@@ -44,6 +45,7 @@ defmodule Jido.Lab.Journeys.ContentPublishing.ProviderFixture do
   end
 
   def revoke(journal), do: Agent.update(journal, &%{&1 | revoked: true})
+  def revise(journal, body), do: Agent.update(journal, &%{&1 | body: body})
   def lose_send_reply(journal), do: Agent.update(journal, &%{&1 | lose_send_reply?: true})
   def snapshot(journal), do: Agent.get(journal, & &1)
 
@@ -87,12 +89,12 @@ defmodule Jido.Lab.Journeys.ContentPublishing.ProviderFixture do
   end
 
   defp release_feed(conn, journal, repo) do
-    :ok = Agent.update(journal, &%{&1 | sources: &1.sources ++ [repo]})
+    state = Agent.get_and_update(journal, &{&1, %{&1 | sources: &1.sources ++ [repo]}})
 
     releases =
-      if snapshot(journal).revoked,
+      if state.revoked,
         do: [],
-        else: [%{id: 81, tag_name: @tag_name, draft: false, body: "New export format."}]
+        else: [%{id: 81, tag_name: @tag_name, draft: false, body: state.body}]
 
     json(conn, releases)
   end

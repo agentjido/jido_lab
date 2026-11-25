@@ -71,7 +71,9 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Agent do
             "component" => Joi.enum(["database", "gateway"]),
             "revision" => Joi.integer(),
             "repo" => Joi.string(),
-            "archived" => Joi.boolean()
+            "archived" => Joi.boolean(),
+            "assessment" => Joi.string() |> Joi.optional(),
+            "assessment_request" => Joi.string() |> Joi.optional()
           }),
         context: context do
         Incident.report(context.agent_state.incident, report)

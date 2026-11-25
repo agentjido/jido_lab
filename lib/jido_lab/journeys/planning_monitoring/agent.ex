@@ -1,13 +1,26 @@
 defmodule Jido.Lab.Journeys.PlanningMonitoring.Agent do
   @moduledoc "Admits Chat requests and books only the approved slot owned by each request."
 
-  use Jido.Agent, name: "lab_calendar_coordinator", plugins: [Jido.Chat.Plugin]
+  use Jido.Agent,
+    name: "lab_calendar_coordinator",
+    plugins: [Jido.Chat.Plugin, Jido.AI.Agent.Plugin]
+
+  import Jido.AI.Agent.Plugin, only: [ai: 1, reasoning: 1, tools: 1]
 
   alias Jido.{Chat, Joi}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Lab.Journeys.PlanningMonitoring.Booking
 
   state do
     schema(Joi.object(%{run: Joi.string(), room: Joi.string()}))
+  end
+
+  ai do
+    reasoning(ReAct)
+
+    tools do
+      action(Booking.ReadAlternate)
+    end
   end
 
   chat do
@@ -71,7 +84,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Agent do
 
     route "planning.slot.due" do
       action %{id: id}, schema: Joi.object(%{id: Joi.string()}), context: context do
-        Booking.due(context.agent_state, id, context.calendar)
+        Booking.due(context.agent_state, id, context.calendar, context)
       end
 
       state(:unchanged)

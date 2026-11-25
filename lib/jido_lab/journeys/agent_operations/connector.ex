@@ -1,7 +1,8 @@
 defmodule Jido.Lab.Journeys.AgentOperations.Connector do
   @moduledoc "Correlates authorized provider receipts with waiting tenant jobs."
 
-  alias Jido.{Connect, Loom}
+  alias Jido.{Connect, Joi, Loom}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Connect.{Connection, Context}
   alias Jido.Connect.GitHub.Client.Transport
   alias Jido.HTN.Domain
@@ -17,6 +18,48 @@ defmodule Jido.Lab.Journeys.AgentOperations.Connector do
     @impl true
     def run(%{result: result}, _context), do: {:ok, %{accepted: result}}
   end
+
+  defmodule RotateLease do
+    use Jido.Action,
+      name: "rotate_connector_lease",
+      description: "Refresh the connector lease for the approved tenant and waiting operation.",
+      schema: Joi.object(%{tenant: Joi.string(), operation: Joi.string()})
+
+    @impl true
+    def run(%{tenant: tenant, operation: operation}, %{
+          approved_rotation: %{tenant: tenant, operation: operation},
+          agent_state: %{rollout_id: id},
+          provider: provider
+        }) do
+      Jido.Lab.Journeys.AgentOperations.Connector.rotate(id, tenant, operation, provider)
+    end
+
+    def run(_input, _context), do: {:error, :rotation_scope_changed}
+  end
+
+  def rotate_from_view(tenant, operation, %{jido_ai_inference_client: _client} = context) do
+    scope = %{tenant: tenant, operation: operation}
+
+    params = %{
+      input: Jason.encode!(scope),
+      instructions:
+        "Request lease rotation for this operator-approved operation and summarize the tool result.",
+      tool_policy: %{requirement: :required},
+      limits: %{model_calls: 2, tool_rounds: 1, tool_calls: 1, retries: 0}
+    }
+
+    with {:ok, %{response: %{status: :completed, tool_attempts: [attempt], request_id: request}}} <-
+           Jido.Exec.run(ReAct, params, Map.put(context, :approved_rotation, scope)) do
+      {:ok,
+       %{request: request, tool: Map.take(attempt, [:tool_call_id, :status, :output, :error])}}
+    else
+      {:ok, _} -> {:error, :rotation_tool_incomplete}
+      {:error, _} = error -> error
+    end
+  end
+
+  def rotate_from_view(tenant, operation, context),
+    do: rotate(context.agent_state.rollout_id, tenant, operation, context.provider)
 
   def start(id, tenant, provider) do
     SQLite.in_run(id, fn ->

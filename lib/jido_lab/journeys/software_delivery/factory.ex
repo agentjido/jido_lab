@@ -2,6 +2,7 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
   @moduledoc "Keeps the checked commit, approval, and provider receipt together across activations."
 
   alias Jido.{Chat, Connect, Signal}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Connect.GitHub.Client.Transport
   alias Jido.Lab.GitFixture
   alias Jido.Lab.Journeys.SoftwareDelivery.{Candidate, Job, Playbook, Storage}
@@ -44,7 +45,52 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
     end)
   end
 
-  def record_candidate(%{id: id, run_id: run_id}, result) do
+  def record_candidate(%{id: id, run_id: run_id}, result, context) do
+    with {:ok, draft} <- prepare_draft(result, context) do
+      save_candidate(id, run_id, Map.merge(result, draft))
+    end
+  end
+
+  defp prepare_draft(candidate, context) do
+    commit = candidate.candidate
+
+    params = %{
+      input: Jason.encode!(Map.take(candidate, [:candidate, :check_id, :review_id])),
+      instructions: "Return the checked candidate commit and a short title for its draft PR.",
+      output_schema: %{
+        "type" => "object",
+        "properties" => %{"commit" => %{"type" => "string"}, "title" => %{"type" => "string"}},
+        "required" => ["commit", "title"],
+        "additionalProperties" => false
+      },
+      tool_policy: %{requirement: :disabled},
+      limits: %{model_calls: 1, retries: 0}
+    }
+
+    context =
+      Map.put(context, :jido_ai_inference_client, context.factory_services.inference_client)
+
+    case Jido.Exec.run(ReAct, params, context) do
+      {:ok,
+       %{
+         response: %{
+           status: :completed,
+           output: %{"commit" => ^commit, "title" => title},
+           request_id: request
+         }
+       }}
+      when byte_size(title) in 1..100 ->
+        {:ok, %{draft_title: title, draft_request: request}}
+
+      {:ok, _} ->
+        {:error, :draft_proposal_does_not_match_candidate}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  defp save_candidate(id, run_id, result) do
     Storage.in_run(id, fn ->
       Repo.transact(fn ->
         with {:ok, %{candidate: nil, run_id: ^run_id} = job} <- Ash.get(Job, id),
@@ -52,7 +98,14 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
              {:ok, _job} <-
                Ash.update(
                  job,
-                 Map.take(result, [:candidate, :check_id, :review_id, :harness_run]),
+                 Map.take(result, [
+                   :candidate,
+                   :check_id,
+                   :review_id,
+                   :harness_run,
+                   :draft_title,
+                   :draft_request
+                 ]),
                  action: :record_candidate
                ) do
           {:ok, result}
@@ -139,12 +192,14 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
     end)
   end
 
-  def accept_saved(id, digest, services) do
+  def accept_saved(id, digest, services, context) do
     Storage.in_run(id, fn ->
       with {:ok, %{artifact: ^digest, base: base} = job} <- Ash.get(Job, id),
-           {:ok, result} <- Candidate.accept(services.checkout, base, digest),
+           {:ok, result} <- Candidate.accept(services, base, digest, context),
            {:ok, _} <-
-             Ash.update(job, Map.put(result, :approved_commit, result.candidate),
+             Ash.update(
+               job,
+               Map.put(Map.delete(result, :recovery_review), :approved_commit, result.candidate),
                action: :accept_worker_result
              ) do
         {:ok, result}
@@ -211,9 +266,15 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
 
     with {:ok, %{pull_requests: drafts}} <- invoke(github, "github.pull_request.list", query) do
       case drafts do
-        [] -> {:ok, nil}
-        [%{draft: true, head: %{sha: sha}} = pr] when sha == job.candidate -> {:ok, pr}
-        _ -> {:error, :publication_head_conflict}
+        [] ->
+          {:ok, nil}
+
+        [%{draft: true, title: title, head: %{sha: sha}} = pr]
+        when sha == job.candidate and (title == job.draft_title or is_nil(job.draft_title)) ->
+          {:ok, pr}
+
+        _ ->
+          {:error, :publication_head_conflict}
       end
     end
   end
@@ -224,7 +285,7 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Factory do
       head: github.head,
       base: "main",
       draft: true,
-      title: "Add setup instructions",
+      title: job.draft_title || "Add setup instructions",
       body:
         "Factory job #{job.id}\nApproved #{job.approved_commit}\nCheck #{job.check_id}\nReview #{job.review_id}"
     }

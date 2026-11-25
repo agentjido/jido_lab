@@ -21,12 +21,14 @@ defmodule Jido.Lab.Journeys.DocumentWork.RecoverAttachment do
       packages: ~w(jido jido_chat jido_realm ash_jido),
       fixture: "Telegram text attachment, local Realm, and SQLite",
       fields: [],
-      trace: true
+      trace: true,
+      inference: :fixture
     }
 
   @bytes "Review notes\nCheck approved quantities.\n"
   @stage "documents.attachment.stage"
   @complete "documents.attachment.complete"
+  @review "documents.attachment.review"
 
   @impl true
   def setup(_params) do
@@ -90,6 +92,13 @@ defmodule Jido.Lab.Journeys.DocumentWork.RecoverAttachment do
       {"Restart after the file write and before completion", &restart/1},
       {"Replay the original attachment delivery", &admit(&1, true, false)},
       %Step{
+        label: "Reject a model review of an incomplete import",
+        signal: {@review, &review_payload/1},
+        call_options: &options/1,
+        observe: fn _, _ -> {:error, :incomplete_attachment_reviewed} end,
+        observe_error: &review_denied(&1, &2, :attachment_not_completed)
+      },
+      %Step{
         label: "Complete the import from the saved file",
         signal: {@complete, &payload/1},
         call_options: &options/1,
@@ -101,6 +110,26 @@ defmodule Jido.Lab.Journeys.DocumentWork.RecoverAttachment do
         signal: {@complete, &payload/1},
         call_options: &options/1,
         observe: &completed(&1, &2, true)
+      },
+      {"Change the saved attachment bytes", &tamper/1},
+      %Step{
+        label: "Reject a model review of changed bytes",
+        signal: {@review, &review_payload/1},
+        call_options: &options/1,
+        observe: fn _, _ -> {:error, :changed_attachment_reviewed} end,
+        observe_error: &review_denied(&1, &2, :attachment_digest_mismatch)
+      },
+      %Step{
+        label: "Review only the completed, verified attachment",
+        signal: {@review, &review_payload/1},
+        call_options: &options/1,
+        observe: &reviewed(&1, &2, false)
+      },
+      %Step{
+        label: "Replay the model review receipt",
+        signal: {@review, &review_payload/1},
+        call_options: &options/1,
+        observe: &reviewed(&1, &2, true)
       }
     ]
   end
@@ -163,6 +192,37 @@ defmodule Jido.Lab.Journeys.DocumentWork.RecoverAttachment do
     end
   end
 
+  defp tamper(state) do
+    with :ok <- Host.write(state.realm, Attachment.path(state.import), "Changed attachment\n") do
+      {:ok, state, [{"Attachment matches digest", false}]}
+    end
+  end
+
+  defp review_denied(state, %{details: %{reason: reason}}, reason) do
+    with {:ok, [%{model_request: nil}]} <- records(state),
+         [:lookup, :download] <- AttachmentFixture.calls(state.id),
+         :ok <- restore_if_changed(state, reason) do
+      {:ok, state, [{"Model receipts", 0}]}
+    end
+  end
+
+  defp restore_if_changed(state, :attachment_digest_mismatch),
+    do: Host.write(state.realm, Attachment.path(state.import), @bytes)
+
+  defp restore_if_changed(_state, :attachment_not_completed), do: :ok
+
+  defp reviewed(state, %{id: id, digest: digest, model_request: request, replay: replay}, replay) do
+    with true <- id == state.import and digest == state.digest and is_binary(request),
+         true <- state[:model_request] in [nil, request],
+         {:ok, [%{id: ^id, digest: ^digest, completed: true, model_request: ^request}]} <-
+           records(state),
+         :ok <- check_file(state, id),
+         [:lookup, :download] <- AttachmentFixture.calls(state.id) do
+      {:ok, Map.put(state, :model_request, request),
+       [{"Model receipt", request}, {"Reviewed digest", digest}, {"Model receipts", 1}]}
+    end
+  end
+
   defp check_file(state, id) do
     path = Attachment.path(id)
 
@@ -195,10 +255,11 @@ defmodule Jido.Lab.Journeys.DocumentWork.RecoverAttachment do
       options: [fixture: state.id, bytes: @bytes]
     }
 
-    [context: %{intake: intake}]
+    [context: %{intake: intake, jido_ai_inference_client: __MODULE__.ReviewFixture}]
   end
 
   defp payload(state), do: %{id: state.import}
+  defp review_payload(state), do: %{id: state.import, digest: state.digest}
   defp records(state), do: SQLite.in_run(state.id, fn -> Ash.read(Import) end)
   defp open_db(state), do: Import.start(state.id, state.database)
 
@@ -214,4 +275,14 @@ defmodule Jido.Lab.Journeys.DocumentWork.RecoverAttachment do
 
   defp client(agent),
     do: Enum.find(Chat.Plugin.connections(agent), &(&1.name == :documents)).client
+
+  defmodule ReviewFixture do
+    use Jido.Lab.Inference.Fixture
+
+    def reply(%{content: [%{text: input}]}) do
+      %{"attachment" => attachment, "digest" => digest, "text" => text} = Jason.decode!(input)
+      true = is_binary(attachment) and digest == Attachment.digest(text)
+      {:object, %{"digest" => digest}}
+    end
+  end
 end

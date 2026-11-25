@@ -1,13 +1,25 @@
 defmodule Jido.Lab.Journeys.AgentOperations.Agent do
   @moduledoc "Controls worker rollouts and scoped connector operations."
 
-  use Jido.Agent, name: "lab_rollout_operator"
+  use Jido.Agent, name: "lab_rollout_operator", plugins: [Jido.AI.Agent.Plugin]
+
+  import Jido.AI.Agent.Plugin, only: [ai: 1, reasoning: 1, tools: 1]
 
   alias Jido.Joi
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Lab.Journeys.AgentOperations.{Connector, Rollout}
 
   state do
     schema(Joi.object(%{rollout_id: Joi.string()}))
+  end
+
+  ai do
+    reasoning(ReAct)
+
+    tools do
+      action(Connector.RotateLease)
+      action(Rollout.ProbeCanary)
+    end
   end
 
   routes do
@@ -53,6 +65,15 @@ defmodule Jido.Lab.Journeys.AgentOperations.Agent do
       reply("ops.rollout.unchanged", from: output())
     end
 
+    route "ops.job.inspect" do
+      action %{}, context: context do
+        Rollout.inspect_canary(context)
+      end
+
+      state(:unchanged)
+      reply("ops.job.inspected", from: output())
+    end
+
     route "ops.job.complete" do
       action %{activation: activation},
         schema: Joi.object(%{activation: Joi.string()}),
@@ -80,7 +101,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.Agent do
             "input" => Joi.object(%{"tenant" => Joi.string(), "operation" => Joi.string()})
           }),
         context: context do
-        Connector.rotate(context.agent_state.rollout_id, tenant, operation, context.provider)
+        Connector.rotate_from_view(tenant, operation, context)
       end
 
       state(:unchanged)

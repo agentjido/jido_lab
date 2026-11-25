@@ -25,7 +25,12 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.RecoverSavedJobTest do
 
     assert {:error, :not_found} = Jido.Harness.Session.info(proposal["Harness session"])
     assert evidence["Reject the changed proposal"]["Provider writes"] == 0
-    checked = evidence["Accept the saved change and verify its commit"]["Checked commit"]
+    recovered = evidence["Accept the saved change and verify its commit"]
+    assert recovered["Recovery session"] != proposal["Harness session"]
+    assert is_binary(recovered["Recovery turn"])
+    assert is_binary(recovered["Model request"])
+    assert recovered["Reviewed digest"] == proposal["Saved digest"]
+    checked = recovered["Checked commit"]
     assert evidence["Replay the publication request"]["Published commit"] == checked
     assert evidence["Replay the publication request"]["Provider writes"] == 1
   end

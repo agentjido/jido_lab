@@ -110,6 +110,8 @@ defmodule Jido.Lab.Journeys.CodingAgent.Agent do
       flow(FileTools.Grep)
       flow(FileTools.Read)
       flow(FileTools.Edit)
+      action(PatchSet)
+      action(RunCheck)
     end
   end
 end

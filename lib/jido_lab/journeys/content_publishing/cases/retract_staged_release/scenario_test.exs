@@ -6,6 +6,7 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedReleaseTest do
   alias Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease, as: Scenario
   alias Jido.{Loom, Signal}
   alias Jido.Lab.SQLite.Repo
+  alias Jido.Realm.Host
 
   @tag :lab_verification
   test "a lost deletion reply recovers one deletion and prevents the second announcement" do
@@ -15,6 +16,35 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedReleaseTest do
   @tag :lab_verification
   test "a valid source reaches both destinations once" do
     assert verify("retain") == {1, 1, 0}
+  end
+
+  @tag :lab_verification
+  test "a changed draft or source cannot reuse the existing approval" do
+    entry = Map.put(Scenario.definition(), :module, Scenario)
+    assert {:ok, run} = Run.start(entry, %{"source" => "retain"})
+
+    try do
+      assert %{status: :running, next: 1, state: state} = Run.step(run)
+      opts = Enum.at(Scenario.steps(), 2).call_options.(state)
+      assert {:ok, draft} = Host.read(state.realm, "/manifest.txt")
+      assert :ok = Host.write(state.realm, "/manifest.txt", "Changed model draft")
+
+      assert {:error, %{details: %{reason: :manifest_changed}}} =
+               Runtime.call(state.agent, state.approval, opts)
+
+      assert :ok = Host.write(state.realm, "/manifest.txt", draft)
+      assert :ok = ProviderFixture.revise(state.journal, "Updated export notes.")
+
+      assert {:error, %{details: %{reason: :release_source_changed}}} =
+               Runtime.call(state.agent, state.approval, opts)
+
+      assert %{sends: [], deletes: []} = ProviderFixture.snapshot(state.journal)
+
+      assert {:ok, %{approved_digest: nil, first_message: nil}} =
+               SQLite.in_run(state.id, fn -> Ash.get(Release, state.id) end)
+    after
+      Run.stop(run)
+    end
   end
 
   @tag :lab_verification
@@ -136,6 +166,8 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedReleaseTest do
     assert steps["Reject changed destinations after approval"]["Provider sends"] == 1
     assert steps["Reject changed destinations after approval"]["Provider delete calls"] == 0
     assert staged["Manifest digest"] == final["Manifest digest"]
+    assert staged["Manifest digest"] != staged["Source digest"]
+    assert is_binary(staged["Model request"])
     assert staged["Loom run"] == final["Loom run"]
 
     {final["First announcements"], final["Second announcements"], final["Messages deleted"]}

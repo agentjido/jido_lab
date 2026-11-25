@@ -1,11 +1,13 @@
 # Recover a work cell after a budget cut
 
-Two Holon workers reserve part of a stockroom budget. Each writes a purchase
-request to its Realm. Stop one worker after it saves the request and before
+Scripted inference returns each purchase quote with its budget revision.
+Two Holon workers reserve part of the budget and write their purchase
+requests to Realm. Stop one worker after it saves the request and before
 it completes its inbox entry. Reduce the budget and recover the worker.
 
 The replacement reads the same Realm artifact and completes the same
-inbox entry. The second reservation exceeds the reduced budget and waits
+inbox entry. The workers keep the original quotes. Authorization checks the
+current Ash budget. The second reservation exceeds that budget and waits
 for a revisioned UI approval. The supplier fixture records one request
 per approved reservation and the Ash ledger balances. Subscribe to the
 Holon Signal Bus before releasing the worker. The two completion signals

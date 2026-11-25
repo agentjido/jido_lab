@@ -3,8 +3,9 @@
 Two Telegram conversations request the same review slot. Route each approval
 through Jido UI and deliver both due signals concurrently to separate agents.
 An Ash transaction reserves capacity before Jido Connect sends a booking.
-The other request uses its existing versioned Loom playbook and waits for
-approval of the alternate.
+The other request uses a scripted model tool to read the available alternate
+through Jido Connect. The typed proposal must match the exact window from
+Calendar before the existing Loom playbook waits for a new approval.
 
 The first slot has one reservation and one Calendar event. The original
 approval cannot book the alternate. Approve it, book it, and replay both due

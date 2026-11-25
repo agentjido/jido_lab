@@ -28,8 +28,10 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReviewTest do
     assert evidence["Stage a draft against the first revision"]["Browser plan override"] ==
              "Rejected"
 
-    assert evidence["Stage a draft against the first revision"]["Prepared action ID"] !=
-             evidence["Deliver the change notice and rebuild the draft"]["Prepared action ID"]
+    original = evidence["Stage a draft against the first revision"]
+    fresh = evidence["Deliver the change notice and rebuild the draft"]
+    assert original["Prepared action ID"] != fresh["Prepared action ID"]
+    assert original["Model request"] != fresh["Model request"]
 
     assert evidence["Approve and write the reconciled draft"]["Published revision"] == "rev-3"
     assert evidence["Replay the provider change notice"]["Successful writes"] == 1

@@ -3,9 +3,11 @@ defmodule Jido.Lab.Web.SettingsLive do
 
   alias Jido.Lab.Inference
   alias Jido.Lab.Inference.Settings
+  alias Jido.Lab.Web.Workbench
 
   @impl true
   def mount(_params, _session, socket) do
+    if connected?(socket), do: Settings.subscribe()
     current = Settings.current()
 
     {:ok,
@@ -24,7 +26,7 @@ defmodule Jido.Lab.Web.SettingsLive do
   end
 
   def handle_event("save", %{"settings" => params}, %{assigns: %{testing: false}} = socket) do
-    case Settings.save(params) do
+    case Settings.configure(params) do
       {:ok, selection} ->
         {:noreply,
          assign(socket,
@@ -38,22 +40,34 @@ defmodule Jido.Lab.Web.SettingsLive do
     end
   end
 
+  def handle_event("inference-mode", %{"mode" => mode}, socket)
+      when mode in ["offline", "live"] do
+    case Settings.set_enabled(mode == "live") do
+      {:ok, selection} -> {:noreply, assign(socket, current: selection, status: nil)}
+      {:error, error} -> {:noreply, assign(socket, status: {:error, error})}
+    end
+  end
+
   def handle_event("test-model", _params, %{assigns: %{testing: false}} = socket) do
     settings = Settings.current()
 
-    if settings["mode"] == "offline" do
-      {:noreply, assign(socket, status: {:error, "Save an inference model first."})}
-    else
+    if Settings.configured?(settings) do
       {:noreply,
        socket
        |> assign(current: settings, testing: true, status: nil)
        |> start_async(:test_model, fn ->
          Inference.probe(settings)
        end)}
+    else
+      {:noreply, assign(socket, status: {:error, "Save an inference model first."})}
     end
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_info({:inference_settings, selection}, socket),
+    do: {:noreply, assign(socket, :current, selection)}
 
   @impl true
   def handle_async(:test_model, {:ok, result}, socket) do
@@ -65,6 +79,9 @@ defmodule Jido.Lab.Web.SettingsLive do
      assign(socket, testing: false, status: {:error, "The model request ended unexpectedly."})}
   end
 
+  defp settings_form(%{"mode" => "offline"}),
+    do: settings_form(%{"mode" => "lmstudio", "model" => ""})
+
   defp settings_form(params), do: to_form(Map.take(params, ["mode", "model"]), as: "settings")
 
   @impl true
@@ -73,7 +90,7 @@ defmodule Jido.Lab.Web.SettingsLive do
     <header class="navbar wb-navbar">
       <.link navigate={~p"/"} class="btn btn-ghost btn-sm wb-brand"><span aria-hidden="true">◈</span>
       Jido Lab</.link>
-      <span class="wb-muted">Local development</span>
+      <Workbench.inference_switch selection={@current} />
     </header>
 
     <main class="wb-settings">
@@ -88,16 +105,13 @@ defmodule Jido.Lab.Web.SettingsLive do
           <div class="fieldset">
             <label for={@form[:mode].id}>Inference provider</label>
             <select class="select select-sm" name={@form[:mode].name} id={@form[:mode].id}>
-              <option value="offline" selected={@form[:mode].value == "offline"}>
-                Offline commands
-              </option>
               <option value="lmstudio" selected={@form[:mode].value == "lmstudio"}>LM Studio</option>
               <option value="hosted" selected={@form[:mode].value == "hosted"}>
                 Hosted via ReqLLM
               </option>
             </select>
           </div>
-          <div :if={@form[:mode].value != "offline"} class="fieldset">
+          <div class="fieldset">
             <label for={@form[:model].id}>Model ID</label>
             <input
               class="input input-sm"
@@ -125,7 +139,7 @@ defmodule Jido.Lab.Web.SettingsLive do
               type="button"
               class="btn btn-outline btn-sm"
               phx-click="test-model"
-              disabled={@testing || @current["mode"] == "offline"}
+              disabled={@testing || !Settings.configured?(@current)}
             >
               {if @testing, do: "Testing…", else: "Test saved model"}
             </button>

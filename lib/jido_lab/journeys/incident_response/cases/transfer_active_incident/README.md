@@ -5,8 +5,10 @@ read dependency records through Connect. Hold one report in transit while
 the coordinator transfers the incident from the day shift to the night
 shift. Stop the original specialist, then deliver its delayed report.
 
-The delayed report keeps its first revision in Ash. New reports form a
-Realm evidence bundle for revision 2. Only the new owner can approve its
+Each specialist sends the fetched record to scripted inference. The delayed
+report keeps its original revision and model request ID in Ash. The new
+reports have different request IDs and form the Realm evidence bundle for
+revision 2. Only the new owner can approve its
 digest. A successful approval creates one fixture remediation work item.
 The fixture retains one Chat handover receipt and one remediation request
 after replay.

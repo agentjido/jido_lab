@@ -2,6 +2,7 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
   alias Jido.{AgentServer, Loom, Signal}
   alias Jido.Lab.{ApprovalPanel, Runtime, SQLite}
   alias Jido.Lab.Journeys.IncidentResponse.{Agent, Incident, ProviderFixture, Record, Specialist}
+  alias __MODULE__.ModelFixture
   alias Jido.Lab.Scenario.Step
   alias Jido.Realm.Host
 
@@ -20,6 +21,7 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
       packages: ~w(jido ash_jido jido_praxis jido_connect jido_realm jido_chat jido_ui),
       fixture: "Two specialists, a local evidence Realm, SQLite, and Connect and Chat fixtures",
       fields: [],
+      inference: :fixture,
       trace: true
     }
 
@@ -47,7 +49,10 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
          {:ok, journal} <- ProviderFixture.start(state.id),
          {:ok, agent} <- Runtime.start_agent(Agent, id: state.id, state: %{incident: state.id}),
          {:ok, %{"database" => database, "gateway" => gateway}} <- specialists(state.id) do
-      services = ProviderFixture.services(state.id, journal, state.realm)
+      services =
+        state.id
+        |> ProviderFixture.services(journal, state.realm)
+        |> Map.put(:inference_client, ModelFixture)
 
       {:ok,
        Map.merge(state, %{
@@ -192,7 +197,12 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
 
     with {:ok, %{obsolete: ^delayed, reports: reports, operation: nil}}
          when map_size(reports) == 0 <- record(state) do
-      {:ok, state, [{"Archived revision", 1}, {"Current reports", 0}]}
+      {:ok, state,
+       [
+         {"Archived revision", 1},
+         {"Archived assessment request", delayed["assessment_request"]},
+         {"Current reports", 0}
+       ]}
     end
   end
 
@@ -244,8 +254,15 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
   defp staged(state, %{owner: "night-shift", revision: 2, digest: digest}) do
     with {:ok, bytes} <- Host.read(state.realm, "/evidence.json"),
          ^digest <- Incident.digest(bytes),
-         %{"revision" => 2, "reports" => [%{"revision" => 2}, %{"revision" => 2}]} <-
-           Jason.decode!(bytes),
+         %{
+           "revision" => 2,
+           "reports" => [
+             %{"revision" => 2, "assessment_request" => database_request},
+             %{"revision" => 2, "assessment_request" => gateway_request}
+           ]
+         } <- Jason.decode!(bytes),
+         requests = [database_request, gateway_request, state.delayed["assessment_request"]],
+         true <- Enum.all?(requests, &is_binary/1) and length(Enum.uniq(requests)) == 3,
          {:ok, %{status: :waiting, event_log: events}} <- snapshot(state, state.run),
          {:ok, approval} <- approval(state, "night-shift", digest),
          {:ok, old} <- approval(state, "day-shift", digest) do
@@ -255,7 +272,12 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
          old_approval: old,
          digest: digest,
          stage_events: events
-       }), [{"Evidence digest", digest}, {"Revision", 2}]}
+       }),
+       [
+         {"Evidence digest", digest},
+         {"Revision", 2},
+         {"Current assessment requests", [database_request, gateway_request]}
+       ]}
     else
       result -> {:error, {:evidence_mismatch, result}}
     end
@@ -361,4 +383,27 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
 
   defp snapshot(state, run),
     do: SQLite.in_run(state.id, fn -> Loom.Storage.get_snapshot(:run, run) end)
+
+  defmodule ModelFixture do
+    use Jido.Lab.Inference.Fixture
+
+    defp reply(%{role: :user, content: [%{text: input}]}) do
+      case Jason.decode(input) do
+        {:ok,
+         %{
+           "component" => component,
+           "revision" => revision,
+           "repo" => repository,
+           "archived" => archived
+         }} ->
+          {:text,
+           "Checked #{component} at revision #{revision} using #{repository} (archived: #{archived})."}
+
+        _ ->
+          {:error, :expected_specialist_record}
+      end
+    end
+
+    defp reply(_message), do: {:error, :unexpected_model_request}
+  end
 end

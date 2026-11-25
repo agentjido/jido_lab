@@ -2,10 +2,46 @@ defmodule Jido.Lab.Journeys.SupportOperations.Escalation do
   @moduledoc "Authorizes the case before reading evidence or creating its issue."
 
   alias Jido.Connect
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Connect.GitHub.Client.Transport
   alias Jido.Lab.Journeys.SupportOperations.CaseRecord
   alias Jido.Lab.{SQLite, SQLite.Repo}
   alias Jido.Realm.Host
+
+  def from_chat(
+        text,
+        %{agent_state: %{inference_client: client, github_provider: provider}} = context
+      )
+      when not is_nil(client) and not is_nil(provider) do
+    params = %{
+      input: text,
+      instructions: "Request escalation with the support tool and report its result.",
+      tool_policy: %{requirement: :required},
+      limits: %{model_calls: 2, tool_rounds: 1, tool_calls: 1, retries: 0}
+    }
+
+    context = Map.put(context, :jido_ai_inference_client, client)
+
+    with {:ok, %{response: %{status: :completed, tool_attempts: [attempt]} = response}} <-
+           Jido.Exec.run(ReAct, params, context) do
+      {:ok,
+       %{
+         request_id: response.request_id,
+         tool: Map.take(attempt, [:tool_call_id, :tool_name, :input, :status, :output, :error])
+       }}
+    else
+      {:ok, %{response: %{status: status, reason_code: code}}} ->
+        {:error, {:chat_escalation_inference_failed, status, code}}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  def from_chat("Escalate this case", %{agent_state: scope, chat: %{principal: actor}}),
+    do: request(scope, actor)
+
+  def from_chat(_text, _context), do: {:error, :unsupported_support_request}
 
   def request(scope, actor) do
     scoped(scope, actor, fn record ->
@@ -53,6 +89,20 @@ defmodule Jido.Lab.Journeys.SupportOperations.Escalation do
   end
 
   def publish_requested(_run, _id, _actor, _github), do: {:error, :support_case_not_visible}
+
+  def request_from_chat(%{case_id: id} = scope, id, actor, github) do
+    scoped(scope, actor, fn record ->
+      with {:ok, requested} <- update(record, %{requested_by: actor.id}) do
+        if requested.approval_required do
+          {:ok, %{id: id, revision: requested.revision, status: :approval_required}}
+        else
+          publish(requested, github, %{})
+        end
+      end
+    end)
+  end
+
+  def request_from_chat(_scope, _id, _actor, _github), do: {:error, :support_case_not_visible}
 
   defp scoped(%{run: run, case_id: case_id}, actor, work) do
     SQLite.in_run(run, fn ->
@@ -122,4 +172,27 @@ defmodule Jido.Lab.Journeys.SupportOperations.Escalation do
 
   def path(id, revision), do: "/evidence-#{id}-#{revision}.txt"
   def digest(bytes), do: Base.encode16(:crypto.hash(:sha256, bytes), case: :lower)
+end
+
+defmodule Jido.Lab.Journeys.SupportOperations.Escalation.ChatTool do
+  alias Jido.Joi
+  alias Jido.Lab.Journeys.SupportOperations.Escalation
+
+  use Jido.Action,
+    name: "escalate_support_case",
+    description:
+      "Request escalation for the case authorized in Chat. Report if approval is required.",
+    schema: Joi.object(%{case_id: Joi.string()})
+
+  @impl true
+  def run(%{case_id: id}, %{
+        agent_state: %{run: run, github_provider: provider} = scope,
+        chat: %{principal: %{assurance: :verified} = actor},
+        signal: %{type: "jido.chat.message.received"}
+      })
+      when is_atom(provider) and not is_nil(provider) do
+    Escalation.request_from_chat(scope, id, actor, provider.github(run))
+  end
+
+  def run(_params, _context), do: {:error, :support_chat_authorization_required}
 end

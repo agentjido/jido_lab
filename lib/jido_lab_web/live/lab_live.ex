@@ -2,6 +2,7 @@ defmodule Jido.Lab.Web.LabLive do
   use Jido.Lab.Web, :live_view
 
   alias Jido.Lab.{Catalog, Journeys, Run, Scenario, Verification}
+  alias Jido.Lab.Inference.Settings
   alias Jido.Lab.Web.{Preview, Workbench}
 
   @session_fields [
@@ -19,6 +20,7 @@ defmodule Jido.Lab.Web.LabLive do
 
   @impl true
   def mount(_params, _session, socket) do
+    if connected?(socket), do: Settings.subscribe()
     catalog = Catalog.all()
 
     {:ok,
@@ -31,6 +33,7 @@ defmodule Jido.Lab.Web.LabLive do
        verification_results: %{},
        verifying: nil,
        interactive_entries: [],
+       inference: Settings.current(),
        entry: nil
      )}
   end
@@ -98,6 +101,17 @@ defmodule Jido.Lab.Web.LabLive do
   end
 
   @impl true
+  def handle_event("inference-mode", %{"mode" => mode}, socket)
+      when mode in ["offline", "live"] do
+    case Settings.set_enabled(mode == "live") do
+      {:ok, selection} ->
+        {:noreply, socket |> clear_flash(:error) |> assign(:inference, selection)}
+
+      {:error, error} ->
+        {:noreply, put_flash(socket, :error, error)}
+    end
+  end
+
   def handle_event("workbench-search", params, socket) do
     filters = Journeys.filters(params)
     location = socket.assigns.journey_location
@@ -252,6 +266,9 @@ defmodule Jido.Lab.Web.LabLive do
   end
 
   @impl true
+  def handle_info({:inference_settings, selection}, socket),
+    do: {:noreply, assign(socket, :inference, selection)}
+
   def handle_info({:scenario_source, id, name, focus}, %{assigns: %{entry: %{id: id}}} = socket) do
     {:noreply, preview_source(socket, name, focus, nil)}
   end

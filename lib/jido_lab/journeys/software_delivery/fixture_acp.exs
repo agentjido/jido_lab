@@ -26,6 +26,19 @@ defmodule FactoryACP do
          %{
            "method" => "session/prompt",
            "id" => id,
+           "params" => %{"prompt" => [%{"text" => "Inspect the saved README artifact"}]}
+         },
+         checkout
+       ) do
+    bytes = File.read!(Path.join([checkout, ".git", "saved-readme.txt"]))
+    complete_turn(id, Base.encode16(:crypto.hash(:sha256, bytes), case: :lower))
+    run(checkout)
+  end
+
+  defp dispatch(
+         %{
+           "method" => "session/prompt",
+           "id" => id,
            "params" => %{"prompt" => [%{"text" => "Review the README.md change without editing"}]}
          },
          checkout

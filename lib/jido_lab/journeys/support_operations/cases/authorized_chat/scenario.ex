@@ -3,6 +3,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
   alias Jido.Lab.{Runtime, SQLite}
   alias Jido.Lab.Chat.Telegram.Fixture, as: Telegram
   alias Jido.Lab.Journeys.SupportOperations.{Agent, CaseRecord, GitHubFixture}
+  alias Jido.Lab.Journeys.SupportOperations.AuthorizedChat.ModelFixture
   alias Jido.Lab.Scenario.Step
 
   use Jido.Lab.Scenario,
@@ -20,6 +21,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
       packages: ~w(jido jido_chat ash_jido jido_connect),
       fixture: "Two Telegram identities, one SQLite case, and a GitHub issue fixture",
       fields: [],
+      inference: :fixture,
       trace: true
     }
 
@@ -40,13 +42,15 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
          {:ok, _} <- open_case(id, "T-17", "Network support"),
          {:ok, _} <- open_case(id, @case_id, "Printer support"),
          {:ok, agent} <- start_agent(state),
-         {:ok, request} <- normalize(agent, :support, 42),
-         {:ok, unauthorized} <- normalize(agent, :other, 43) do
+         {:ok, request} <- normalize(agent, :support, 42, "Escalate this case"),
+         {:ok, unauthorized} <- normalize(agent, :other, 43, "Escalate this case"),
+         {:ok, wrong_case} <- normalize(agent, :support, 42, "Escalate case T-17", 100) do
       {:ok,
        Map.merge(state, %{
          agent: agent,
          request: request,
          unauthorized: unauthorized,
+         wrong_case: wrong_case,
          github: GitHubFixture.github(id)
        })}
     else
@@ -84,13 +88,8 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
   def steps do
     [
       {"Reject the other Telegram account", &reject/1},
-      {"Admit the owner's escalation request", &admit(&1, 0)},
-      %Step{
-        label: "Create and link the issue",
-        signal: {@publish, &payload/1},
-        call_options: &options/1,
-        observe: &linked(&1, &2, false)
-      },
+      {"Reject the tool request for another case", &reject_other_case/1},
+      {"Link the issue from the owner's Chat turn", &escalate(&1, false)},
       {"Restart the agent and replay the Chat delivery", &replay/1},
       %Step{
         label: "Reject another repository for the linked issue",
@@ -108,21 +107,48 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
     ]
   end
 
-  defp reject(state) do
-    with {:error, %{details: %{reason: :support_case_not_visible}}} <-
-           ingest(state, :other, state.unauthorized),
-         {:ok, %{requested_by: nil, issue: nil}} <- record(state),
+  defp reject(state), do: reject(state, :other, state.unauthorized, @case_id)
+  defp reject_other_case(state), do: reject(state, :support, state.wrong_case, "T-17")
+
+  defp reject(state, connection, signal, case_id) do
+    with {:ok, %{request_id: request, tool: tool}} <- ingest(state, connection, signal),
+         true <- request == signal.id,
+         %{
+           tool_name: "escalate_support_case",
+           status: :error,
+           input: %{"case_id" => ^case_id},
+           error: %{"message" => message}
+         } <- tool,
+         true <- message =~ "support_case_not_visible",
+         {:ok, %{requested_by: nil, issue: nil}} <- record(state, case_id),
          [] <- GitHubFixture.issues(state.id) do
-      {:ok, state, [{"Input signal", state.unauthorized.type}, {"Provider issues", 0}]}
+      {:ok, state,
+       [
+         {"Input signal", signal.type},
+         {"Rejected tool case", case_id},
+         {"Tool call", tool.tool_call_id},
+         {"Provider issues", 0}
+       ]}
     end
   end
 
-  defp admit(state, count) do
-    with {:ok, %{id: id, revision: 1}} <- ingest(state, :support, state.request),
-         {:ok, %{id: ^id, requested_by: @owner}} <- record(state),
-         ^count <- length(GitHubFixture.issues(state.id)) do
-      {:ok, Map.put(state, :case, id),
-       [{"Input signal", state.request.type}, {"Authorized case", id}, {"Provider issues", count}]}
+  defp escalate(state, replay) do
+    with {:ok, %{request_id: request, tool: tool}} <- ingest(state, :support, state.request),
+         true <- request == state.request.id,
+         %{
+           tool_name: "escalate_support_case",
+           status: :ok,
+           input: %{"case_id" => @case_id},
+           output: %{"id" => @case_id, "issue" => 73, "revision" => 1, "replay" => ^replay}
+         } <- tool,
+         {:ok, state, evidence} <- linked(Map.put(state, :case, @case_id), @case_id) do
+      {:ok, state,
+       [
+         {"Input signal", state.request.type},
+         {"Chat signal ID", request},
+         {"Escalation tool call", tool.tool_call_id},
+         {"Replay", replay} | evidence
+       ]}
     end
   end
 
@@ -130,7 +156,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
     with :ok <- Runtime.stop_agent(state.agent),
          false <- Process.alive?(state.agent),
          {:ok, agent} <- start_agent(state) do
-      admit(%{state | agent: agent}, 1)
+      escalate(%{state | agent: agent}, true)
     end
   end
 
@@ -143,9 +169,11 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
 
   defp wrong_issue_repository(_state, error), do: {:error, error}
 
-  defp linked(state, %{id: id, issue: 73, replay: replay}, replay) do
+  defp linked(state, %{id: id, issue: 73, replay: true}, true), do: linked(state, id)
+
+  defp linked(state, id) do
     with true <- id == state.case,
-         {:ok, %{id: ^id, issue: 73}} <- record(state),
+         {:ok, %{id: ^id, issue: 73, requested_by: @owner}} <- record(state),
          {:ok, %{requested_by: nil, issue: nil}} <- record(state, "T-17"),
          [
            %{
@@ -164,9 +192,9 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
     end)
   end
 
-  defp normalize(agent, name, room) do
+  defp normalize(agent, name, room, text, delivery_id \\ nil) do
     %{client: client} = Enum.find(Chat.Plugin.connections(agent), &(&1.name == name))
-    update = Telegram.update(room, room, "Escalate this case", sender: 42)
+    update = Telegram.update(delivery_id || room, room, text, sender: 42)
 
     with {:ok, %{signals: [signal]}} <- Chat.normalize(client, update),
          do: {:ok, signal}
@@ -175,9 +203,33 @@ defmodule Jido.Lab.Journeys.SupportOperations.AuthorizedChat do
   defp ingest(state, name, signal),
     do: Chat.Plugin.ingest(state.agent, name, signal) |> Runtime.reply()
 
-  defp start_agent(state),
-    do: Runtime.start_agent(Agent, id: state.id, state: %{run: state.id, case_id: @case_id})
+  defp start_agent(state) do
+    Runtime.start_agent(Agent,
+      id: state.id,
+      state: %{
+        run: state.id,
+        case_id: @case_id,
+        inference_client: ModelFixture,
+        github_provider: GitHubFixture
+      }
+    )
+  end
 
   defp payload(state), do: %{id: state.case}
   defp options(state), do: [context: %{actor: %{id: @owner}, github: state.github}]
+
+  defmodule ModelFixture do
+    @moduledoc false
+
+    use Jido.Lab.Inference.Fixture
+
+    defp reply(%{role: :user, content: [%{text: "Escalate this case"}]}),
+      do: {:tool, "escalate_support_case", %{case_id: "T-28"}}
+
+    defp reply(%{role: :user, content: [%{text: "Escalate case T-17"}]}),
+      do: {:tool, "escalate_support_case", %{case_id: "T-17"}}
+
+    defp reply(%{role: :tool, name: "escalate_support_case"}),
+      do: {:text, "Escalation processed."}
+  end
 end

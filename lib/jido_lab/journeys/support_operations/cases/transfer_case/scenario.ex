@@ -36,13 +36,13 @@ defmodule Jido.Lab.Journeys.SupportOperations.TransferCase do
   @case_id "T-17"
 
   @impl true
-  def setup(_params) do
+  def setup(_params, opts \\ []) do
     id = Jido.Id.uuid7()
     root = Path.join(System.tmp_dir!(), "lab-support-" <> id)
 
     with :ok <- File.mkdir(root),
          {:ok, realm} <- Host.open(adapter: Jido.VFS.Adapter.Local, adapter_opts: [prefix: root]) do
-      start(%{id: id, root: root, realm: realm})
+      start(%{id: id, root: root, realm: realm}, opts)
     else
       error ->
         File.rm_rf(root)
@@ -50,7 +50,9 @@ defmodule Jido.Lab.Journeys.SupportOperations.TransferCase do
     end
   end
 
-  defp start(state) do
+  defp start(state, opts) do
+    agent_state = Map.merge(Map.new(opts), %{run: state.id, case_id: @case_id})
+
     with {:ok, _} <- CaseRecord.start(state.id, Path.join(state.root, "support.sqlite")),
          {:ok, _} <- GitHubFixture.start(state.id),
          {:ok, _} <-
@@ -63,7 +65,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.TransferCase do
            end),
          :ok <- Host.write(state.realm, Escalation.path(@case_id, 1), @old_note),
          {:ok, agent} <-
-           Runtime.start_agent(Agent, id: state.id, state: %{run: state.id, case_id: @case_id}) do
+           Runtime.start_agent(Agent, id: state.id, state: agent_state) do
       services = %{github: GitHubFixture.github(state.id), realm: state.realm}
       {:ok, Map.merge(state, %{agent: agent, services: services})}
     else

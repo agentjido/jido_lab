@@ -10,6 +10,11 @@ The new owner requests escalation, reads the current evidence, and approves
 its digest. The fixture records one GitHub issue with the current case ID,
 owner, revision, and evidence. Replay returns the existing issue link.
 
+The scripted inference test holds the former owner's Chat tool request
+until after the Ash update. The tool rechecks ownership and creates no issue.
+The current owner's model tool requests approval. Only the UI signal for
+the current Realm digest creates the issue.
+
 The directory and tenant bindings are fixtures. Live setup needs verified
 Chat and operator identities, a tenant-scoped case policy and Realm, and a
 Connect lease for the approved issue queue.

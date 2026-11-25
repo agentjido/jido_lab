@@ -1,5 +1,10 @@
 # Reconcile a reviewed document
 
+Scripted inference proposes a typed append for the provider revision it
+received. The agent checks the append against the review comment before
+it prepares the Connect action. The stale action produces no accepted
+write. A new model request, plan, and approval bind the reconciled draft.
+
 Capture a Telegram review comment and stage a draft in Realm. Change the
 provider title and delay the change notice. Submit the first Jido UI approval.
 Google Docs rejects the Connect write because its required revision is old.

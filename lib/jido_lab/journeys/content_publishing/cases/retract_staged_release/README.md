@@ -1,7 +1,9 @@
 # Retract a staged release after source revocation
 
-Read a release through Jido Connect. Store its manifest in Realm and
-approve its digest through Jido UI. The Loom playbook permits the first
+Read a release through Jido Connect. Scripted inference drafts an
+announcement for the source digest. Store the draft in Realm and approve
+its own digest through Jido UI. A change to either input requires a newly
+staged draft and approval. The Loom playbook permits the first
 Telegram announcement and holds the second until the agent checks the
 source again.
 

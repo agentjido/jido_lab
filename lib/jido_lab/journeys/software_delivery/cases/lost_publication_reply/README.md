@@ -26,7 +26,10 @@ room policy. The offline path uses fixture transports for both providers.
 
 Read the final Harness event by cursor before pruning its journal. The
 Flow checks committed bytes and changed paths independently. It saves
-the candidate after both checks pass.
+the candidate after both checks pass. Scripted inference proposes a
+title for that exact commit. Ash stores the title and model request
+with the checked commit. Recovery uses the saved proposal. A retry
+after failure before creation sends the same provider request again.
 
 ```sh
 mix test lib/jido_lab/journeys/software_delivery/cases/lost_publication_reply

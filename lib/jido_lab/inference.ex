@@ -4,6 +4,7 @@ defmodule Jido.Lab.Inference do
   alias Jido.Lab.Inference.Settings
 
   def label(%{"mode" => "offline"}), do: "Offline commands"
+  def label(%{"enabled" => false}), do: "Offline commands"
   def label(%{"mode" => "lmstudio", "model" => model}), do: "LM Studio · #{model}"
   def label(%{"mode" => "hosted", "model" => model}), do: model
 
@@ -23,19 +24,26 @@ defmodule Jido.Lab.Inference do
 
   @doc "Returns the selected model and request options for one Jido AI turn."
   def agent_options(opts) do
-    case Settings.current() do
-      %{"mode" => "offline"} ->
-        {:error, :offline}
+    selection = Settings.current()
 
-      %{"mode" => mode, "model" => model} ->
-        spec = if mode == "lmstudio", do: "lmstudio:" <> model, else: model
-        {:ok, spec, Keyword.merge(options(mode), opts)}
+    if Settings.enabled?(selection) do
+      %{"mode" => mode, "model" => model} = selection
+      spec = if mode == "lmstudio", do: "lmstudio:" <> model, else: model
+      {:ok, spec, Keyword.merge(options(mode), opts)}
+    else
+      {:error, :offline}
     end
   end
 
   @doc false
   def probe(selection) do
-    result = request(selection, "Reply with the single word Ready.", [], &ReqLLM.generate_text/3)
+    result =
+      request(
+        Map.delete(selection, "enabled"),
+        "Reply with the single word Ready.",
+        [],
+        &ReqLLM.generate_text/3
+      )
 
     case reply_text(result) do
       {:error, :offline} -> {:error, "Choose an inference provider first."}
@@ -57,6 +65,7 @@ defmodule Jido.Lab.Inference do
   def reply_text({:error, reason}), do: {:error, error_message(reason)}
 
   defp request(%{"mode" => "offline"}, _prompt, _opts, _generate), do: {:error, :offline}
+  defp request(%{"enabled" => false}, _prompt, _opts, _generate), do: {:error, :offline}
 
   defp request(%{"mode" => mode, "model" => model}, prompt, opts, generate) do
     with {:ok, spec} <- Settings.model_spec(mode, model) do

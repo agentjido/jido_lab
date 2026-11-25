@@ -18,7 +18,8 @@ defmodule Jido.Lab.Journeys.WorkSystems.Store do
     CREATE TABLE IF NOT EXISTS stockroom_inbox (
       id TEXT PRIMARY KEY, cell_id TEXT NOT NULL, kind TEXT NOT NULL,
       status TEXT NOT NULL, phase TEXT NOT NULL, cost INTEGER NOT NULL,
-      artifact TEXT, supplier_number INTEGER, approval_revision INTEGER
+      artifact TEXT, supplier_number INTEGER, approval_revision INTEGER,
+      quote_revision INTEGER, quote_request TEXT
     )
     """
   ]
@@ -44,13 +45,21 @@ defmodule Jido.Lab.Journeys.WorkSystems.Store do
   end
 
   @impl true
-  def enqueue(cell, kind, %{cost: cost}, _opts) do
+  def enqueue(cell, kind, %{cost: cost, quote_revision: revision, quote_request: request}, _opts) do
     id = cell <> "/purchase"
 
     SQLite.in_run(scope(cell), fn ->
       with {:ok, entry} <-
              Ash.get(Entry, id, not_found_error?: false),
-           {:ok, saved} <- create_entry(entry, %{id: id, cell_id: cell, kind: kind, cost: cost}) do
+           {:ok, saved} <-
+             create_entry(entry, %{
+               id: id,
+               cell_id: cell,
+               kind: kind,
+               cost: cost,
+               quote_revision: revision,
+               quote_request: request
+             }) do
         {:ok, inbox(saved)}
       end
     end)
@@ -92,6 +101,12 @@ defmodule Jido.Lab.Journeys.WorkSystems.Store do
 
   def fetch(id), do: fetch(scope(id), id)
   def fetch(stockroom, id), do: SQLite.in_run(stockroom, fn -> Ash.get(Entry, id) end)
+
+  def fetch_reservation(stockroom, cell),
+    do:
+      SQLite.in_run(stockroom, fn ->
+        Ash.get(Entry, cell <> "/purchase", not_found_error?: false)
+      end)
 
   def reserve_artifact(entry, artifact) do
     SQLite.in_run(scope(entry.cell_id), fn ->
@@ -232,7 +247,18 @@ defmodule Jido.Lab.Journeys.WorkSystems.Store do
 
   defp inbox(entry) do
     entry
-    |> Map.take([:id, :cell_id, :status, :kind, :phase, :cost, :artifact, :supplier_number])
+    |> Map.take([
+      :id,
+      :cell_id,
+      :status,
+      :kind,
+      :phase,
+      :cost,
+      :artifact,
+      :supplier_number,
+      :quote_revision,
+      :quote_request
+    ])
     |> Map.merge(%{channel: "purchase", input: entry.kind})
   end
 end
@@ -278,12 +304,14 @@ defmodule Jido.Lab.Journeys.WorkSystems.Entry do
     attribute(:artifact, :string, public?: true)
     attribute(:supplier_number, :integer, public?: true)
     attribute(:approval_revision, :integer, public?: true)
+    attribute(:quote_revision, :integer, public?: true)
+    attribute(:quote_request, :string, public?: true)
   end
 
   actions do
     defaults([
       :read,
-      create: [:id, :cell_id, :kind, :cost],
+      create: [:id, :cell_id, :kind, :cost, :quote_revision, :quote_request],
       update: [:status, :phase, :artifact, :supplier_number, :approval_revision]
     ])
   end

@@ -67,7 +67,7 @@ defmodule Jido.Lab.Journeys do
     filters = if query == "", do: %{}, else: %{"q" => query}
     kind = params["kind"]
 
-    if kind in ~w(runnable interactive planned reference),
+    if kind in ~w(runnable llm interactive planned reference),
       do: Map.put(filters, "kind", kind),
       else: filters
   end
@@ -122,6 +122,7 @@ defmodule Jido.Lab.Journeys do
   end
 
   defp matches_kind?(_entry, nil), do: true
+  defp matches_kind?(entry, "llm"), do: entry[:inference] in [:lab_settings, :fixture]
   defp matches_kind?(entry, "interactive"), do: Map.has_key?(entry, :live_view)
   defp matches_kind?(entry, kind), do: Atom.to_string(entry.kind) == kind
 end

@@ -46,18 +46,23 @@ defmodule Jido.Lab.Journeys.TeamCommunication.Evidence do
 
   def check_room(_state, _room), do: {:error, :wrong_conversation}
 
-  def delivery_answer(state, room, recall) do
+  def authorized_inputs(state, room, recall) do
     with {:ok, %{active: true}} <- check_room(state, room) do
-      answer(recall.records)
+      {:ok, Enum.map(recall.records, & &1.value)}
     else
-      {:ok, %{active: false}} -> answer([])
+      {:ok, %{active: false}} -> {:ok, []}
       {:error, _} = error -> error
     end
   end
 
-  defp answer(records) do
-    inputs = Enum.map(records, & &1.value)
-    {:ok, %{recall_count: length(inputs), inputs: inputs, text: compose(inputs)}}
+  def delivery_answer(state, room, draft) do
+    with {:ok, %{active: active}} <- check_room(state, room) do
+      if active and draft.inputs != [] do
+        {:ok, Map.put(draft, :recall_count, length(draft.inputs))}
+      else
+        {:ok, %{recall_count: 0, inputs: [], text: "No current evidence is available."}}
+      end
+    end
   end
 
   def path(room), do: "/evidence-" <> room <> ".json"
@@ -95,7 +100,4 @@ defmodule Jido.Lab.Journeys.TeamCommunication.Evidence do
         error
     end
   end
-
-  defp compose([]), do: "No current evidence is available."
-  defp compose([record]), do: record.title <> " — " <> record.url
 end

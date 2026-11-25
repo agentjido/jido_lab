@@ -38,7 +38,8 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
           choices: ["after-create", "before-create"]
         }
       ],
-      trace: true
+      trace: true,
+      inference: :fixture
     }
 
   @approved "factory.candidate.approve"
@@ -74,7 +75,8 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
           base: base,
           worker: worker,
           github: ProviderFixture.github(journal, checkout),
-          chat: chat
+          chat: chat,
+          inference_client: __MODULE__.DraftFixture
         }
 
         {:ok,
@@ -177,11 +179,19 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
          check_id: check,
          review_id: review,
          harness_run: worker,
-         harness_completion: cursor
+         harness_completion: cursor,
+         draft_title: title,
+         draft_request: request
        }) do
     with {:ok,
-          %{candidate: ^commit, check_id: ^check, review_id: ^review, harness_run: ^worker} = job,
-          1} <-
+          %{
+            candidate: ^commit,
+            check_id: ^check,
+            review_id: ^review,
+            harness_run: ^worker,
+            draft_title: ^title,
+            draft_request: ^request
+          } = job, 1} <-
            saved(state),
          {:ok, ^commit} <- GitFixture.resolve(state.checkout, "candidate"),
          {:ok, %{status: :waiting}} <- loom_snapshot(state),
@@ -194,13 +204,22 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
              revision: 1,
              input: %{"job" => job.id, "commit" => commit}
            }) do
-      {:ok, Map.merge(state, %{approval: signal, commit: commit, harness_run: worker}),
+      {:ok,
+       Map.merge(state, %{
+         approval: signal,
+         commit: commit,
+         harness_run: worker,
+         draft_title: title,
+         draft_request: request
+       }),
        [
          {"Candidate commit", commit},
          {"Harness run", worker},
          {"Harness completion cursor", cursor},
          {"Check ID", check},
          {"Review ID", review},
+         {"Draft title", title},
+         {"Draft model request", request},
          {"Loom status", "waiting for approval"}
        ]}
     else
@@ -279,15 +298,32 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
     expected = if state.failure == "after-create", do: :reconciled, else: :created
     reads = if state.failure == "after-create", do: 2, else: 3
     commit = state.commit
+    title = state.draft_title
+    request = state.draft_request
 
     with true <- disposition in [expected, :already_published],
-         {:ok, %{draft: ^number, approved_commit: ^commit, chat_receipt: receipt} = job, 1}
+         {:ok,
+          %{
+            draft: ^number,
+            approved_commit: ^commit,
+            chat_receipt: receipt,
+            draft_title: ^title,
+            draft_request: ^request
+          } = job, 1}
          when is_binary(receipt) <- saved(state),
-         %{creates: ^creates, reads: ^reads, drafts: [draft], replies: [reply]} <-
+         %{
+           creates: ^creates,
+           reads: ^reads,
+           drafts: [draft],
+           replies: [reply],
+           attempts: attempts
+         } <-
            ProviderFixture.snapshot(state.journal),
+         [_] <- Enum.uniq(attempts),
          %{
            "number" => ^number,
            "draft" => true,
+           "title" => ^title,
            "body" => body,
            "head" => %{"sha" => ^commit},
            "base" => %{"ref" => "main"}
@@ -299,6 +335,8 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
          {"Job ID", job.id},
          {"Loom run", job.run_id},
          {"Draft head commit", commit},
+         {"Draft title", title},
+         {"Draft model request", request},
          {"Draft number", number},
          {"Draft disposition", Atom.to_string(disposition)},
          {"Create requests", creates},
@@ -308,6 +346,16 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
        ]}
     else
       result -> {:error, {:publication_evidence_mismatch, result}}
+    end
+  end
+
+  defmodule DraftFixture do
+    use Jido.Lab.Inference.Fixture
+
+    def reply(%{content: [%{text: input}]}) do
+      %{"candidate" => commit, "check_id" => check, "review_id" => review} = Jason.decode!(input)
+      true = check == "readme-check:" <> commit and review == "readme-review:" <> commit
+      {:object, %{"commit" => commit, "title" => "Document project setup"}}
     end
   end
 

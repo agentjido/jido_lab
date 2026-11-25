@@ -1,9 +1,11 @@
 defmodule Jido.Lab.Journeys.AgentOperations.Rollout do
   @moduledoc "Applies approved definition artifacts to a stable worker address."
 
-  alias Jido.{AgentServer, Codec, Loom}
+  alias Jido.{AgentServer, Codec, Joi, Loom, Signal}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.HTN.Domain
   alias Jido.Lab.Journeys.AgentOperations.{Record, Worker, Workers}
+  alias Jido.Lab.Runtime
   alias Jido.Lab.SQLite
   alias Jido.Lab.SQLite.Repo
   alias Jido.Realm.Host
@@ -16,6 +18,42 @@ defmodule Jido.Lab.Journeys.AgentOperations.Rollout do
     @impl true
     def run(%{approved?: true, digest: digest}, _context), do: {:ok, %{approved_digest: digest}}
     def run(_, _), do: {:error, :approval_required}
+  end
+
+  defmodule ProbeCanary do
+    use Jido.Action,
+      name: "probe_canary_identity",
+      description: "Read the activation and version of the current canary worker.",
+      schema: Joi.object(%{})
+
+    @impl true
+    def run(%{}, %{rollout_services: %{canary: address}}) do
+      signal =
+        Signal.new!("ops.worker.probe", %{check: "identity"}, source: "/lab/agent-operations")
+
+      with {:ok, %{agent_activation_id: activation, turn_id: turn}} = outcome <-
+             Jido.call(Workers, address, signal, timeout: 15_000, admission_timeout: 15_000),
+           {:ok, %{release: release}} <- Runtime.reply(outcome) do
+        {:ok, %{activation: activation, release: release, turn: turn}}
+      end
+    end
+  end
+
+  def inspect_canary(context) do
+    params = %{
+      input: "Read the canary worker identity.",
+      tool_policy: %{requirement: :required},
+      limits: %{model_calls: 2, tool_rounds: 1, tool_calls: 1, retries: 0}
+    }
+
+    with {:ok, %{response: %{status: :completed, request_id: request, tool_attempts: [attempt]}}} <-
+           Jido.Exec.run(ReAct, params, context),
+         %{status: :ok, tool_name: "probe_canary_identity", output: receipt} <- attempt do
+      {:ok, %{request: request, tool_call: attempt.tool_call_id, receipt: receipt}}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :canary_model_probe_failed}
+    end
   end
 
   def stage(id, realm) do

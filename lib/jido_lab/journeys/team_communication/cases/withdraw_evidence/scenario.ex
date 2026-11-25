@@ -3,6 +3,7 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
   alias Jido.Lab.{ConnectFixture, Runtime, SQLite}
   alias Jido.Lab.Chat.Telegram.Fixture, as: Telegram
   alias Jido.Lab.Journeys.TeamCommunication.{Agent, Evidence, Grant, MemoryStore}
+  alias Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence.ModelFixture
   alias Jido.Lab.Scenario.Step
   alias Jido.Memory.Store.ETS
   alias Jido.Realm.Host
@@ -13,11 +14,12 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
     definition: %{
       id: "withdraw-remembered-evidence",
       summary:
-        "Revoke a source while a conversation agent is offline and resume with current evidence.",
+        "Withdraw evidence during an answer and verify that a replay uses the current grant.",
       primary_agent: %{module: Agent, file: "agent.ex"},
       packages: ~w(jido jido_chat jido_memory ash_jido jido_connect jido_realm jido_ui),
       fixture: "Two Telegram conversations and a GitHub source on the second result page",
       fields: [],
+      inference: :fixture,
       trace: true
     }
 
@@ -30,6 +32,10 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
   }
   @old_entry Map.put(@old, :issue_number, 17)
   @current_entry Map.put(@current, :issue_number, 17)
+  @old_input %{"title" => @old.title, "url" => @old.url}
+  @current_input %{"title" => @current.title, "url" => @current.url}
+  @old_answer @old.title <> " — " <> @old.url
+  @question "What are the current instructions?"
   @empty "No current evidence is available."
 
   @impl true
@@ -69,7 +75,11 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
   end
 
   defp start_agent(id, room),
-    do: Runtime.start_agent(Agent, id: id <> "/" <> room, state: %{run: id, room: room})
+    do:
+      Runtime.start_agent(Agent,
+        id: id <> "/" <> room,
+        state: %{run: id, room: room, inference_client: ModelFixture}
+      )
 
   @impl true
   def close(state) do
@@ -94,7 +104,7 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
         observe: &indexed/2
       },
       {"Open the original conversation view", &original_view/1},
-      {"Stop the conversation agent and revoke its grant", &revoke/1},
+      {"Withdraw the grant during inference", &revoke/1},
       {"Index the current source for the second conversation", &refresh_control/1},
       {"Restart the conversation and replay the same question", &resume/1},
       %Step{
@@ -129,30 +139,67 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
   end
 
   defp original_view(state) do
-    Telegram.with_delivery_ids(fn left, _right ->
-      with {:ok, question} <- question(state.agent, left, 42),
-           {:ok, %{inputs: [@old], text: text}} <- ask(state.agent, question),
-           {:ok, completion} <- observe_reply(state.agent, question, text),
-           {:ok, %{data: %{"answer" => ^text}}} <- project(text),
-           true <- String.contains?(text, @old.url) do
-        {:ok, Map.merge(state, %{question: question, batch: div(left, 10)}),
-         [
-           {"Input signal", question.type},
-           {"Original view", text},
-           {"Granted memory fields", Map.keys(@old) |> Enum.sort()},
-           {"Original completion signal", completion}
-         ]}
-      end
+    ModelFixture.observe(state.id, :capture, fn ->
+      Telegram.with_delivery_ids(fn left, _right -> original_view(state, left) end)
     end)
   end
 
-  defp revoke(state) do
-    with :ok <- Runtime.stop_agent(state.agent),
-         false <- Process.alive?(state.agent),
-         :ok <- set_revoked(state),
-         {:ok, [%{value: @old_entry}]} <- room_memory(state, "42") do
-      {:ok, state, [{"Grant active", false}, {"Stale entries awaiting cleanup", 1}]}
+  defp original_view(state, left) do
+    with {:ok, question} <- question(state.agent, left, 42),
+         {:ok, %{inputs: [@old], text: text}} <- ask(state.agent, question),
+         {:ok, [@old_input], ^text, nil} <- model_request(),
+         {:ok, completion} <- observe_reply(state.agent, question, text),
+         {:ok, %{data: %{"answer" => ^text}}} <- project(text),
+         true <- String.contains?(text, @old.url) do
+      {:ok, Map.merge(state, %{question: question, batch: div(left, 10)}),
+       [
+         {"Input signal", question.type},
+         {"Original view", text},
+         {"Granted memory fields", Map.keys(@old) |> Enum.sort()},
+         {"Original completion signal", completion}
+       ]}
     end
+  end
+
+  defp revoke(state) do
+    ModelFixture.observe(state.id, :hold, fn ->
+      Telegram.with_delivery_ids(fn id, _ -> revoke(state, id) end)
+    end)
+  end
+
+  defp revoke(state, id) do
+    with {:ok, question} <- question(state.agent, id, 42) do
+      turn = Task.async(fn -> ask(state.agent, question) end)
+
+      try do
+        with {:ok, [@old_input], @old_answer, {client, ref}} <- model_request(),
+             :ok <- set_revoked(state),
+             :ok <- send_and_continue(client, ref),
+             {:ok, %{recall_count: 0, inputs: [], text: @empty}} <- Task.await(turn),
+             {:ok, completion} <- observe_reply(state.agent, question, @empty),
+             :ok <- Runtime.stop_agent(state.agent),
+             false <- Process.alive?(state.agent),
+             {:ok, [%{value: @old_entry}]} <- room_memory(state, "42") do
+          {:ok, state,
+           [
+             {"Input signal", question.type},
+             {"Held model evidence", [@old_input]},
+             {"Held model answer", @old_answer},
+             {"Grant active", false},
+             {"Delivered reply", @empty},
+             {"Completion signal", completion},
+             {"Stale entries awaiting cleanup", 1}
+           ]}
+        end
+      after
+        Task.shutdown(turn, :brutal_kill)
+      end
+    end
+  end
+
+  defp send_and_continue(client, ref) do
+    send(client, {:release_evidence_answer, ref})
+    :ok
   end
 
   defp set_revoked(state) do
@@ -174,6 +221,10 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
   end
 
   defp resume(state) do
+    ModelFixture.observe(state.id, :capture, fn -> resume_with_observer(state) end)
+  end
+
+  defp resume_with_observer(state) do
     registration = {Telegram, state.batch}
     :yes = :global.register_name(registration, self())
 
@@ -181,9 +232,11 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
       with {:ok, agent} <- start_agent(state.id, "42"),
            {:ok, control_question} <- question(state.control, state.batch * 10 + 2, 43),
            {:ok, %{recall_count: 0, inputs: [], text: @empty}} <- ask(agent, state.question),
+           {:ok, [], @empty, nil} <- model_request(),
            {:ok, replay_completion} <- observe_reply(agent, state.question, @empty),
            {:ok, %{recall_count: 1, inputs: [@current], text: text}} <-
              ask(state.control, control_question),
+           {:ok, [@current_input], ^text, nil} <- model_request(),
            {:ok, control_completion} <- observe_reply(state.control, control_question, text),
            {:ok, %{data: %{"answer" => @empty}}} <- project(@empty),
            {:ok, %{data: %{"answer" => ^text}}} <- project(text),
@@ -194,7 +247,8 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
            {"Input signal", state.question.type},
            {"Replayed signal ID", state.question.id},
            {"Revoked recall count", 0},
-           {"Response inputs", []},
+           {"Revoked model evidence", []},
+           {"Control model evidence", [@current_input]},
            {"Rebuilt view", @empty},
            {"Current view", text},
            {"Replay completion signal", replay_completion},
@@ -250,13 +304,29 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
     do: ETS.recall(MemoryStore.binding(state.id, room), :evidence, %{}, 10, %{})
 
   defp question(agent, id, room) do
-    update = Telegram.update(id, room, "What are the current instructions?")
+    update = Telegram.update(id, room, @question)
 
     with {:ok, %{signals: [signal]}} <- Chat.normalize(client(agent), update),
          do: {:ok, signal}
   end
 
   defp ask(agent, signal), do: Chat.Plugin.ingest(agent, :questions, signal) |> Runtime.reply()
+
+  defp model_request do
+    receive do
+      {:evidence_model_request,
+       %{messages: [%{role: :system}, %{role: :user, content: [%{text: input}]}], text: text},
+       hold} ->
+        with {:ok, %{"question" => @question, "evidence" => evidence}} <- Jason.decode(input) do
+          {:ok, evidence, text, hold}
+        end
+
+      {:evidence_model_request, _messages, _hold} ->
+        {:error, :unexpected_conversation_history}
+    after
+      1_000 -> {:error, :missing_model_request}
+    end
+  end
 
   defp client(agent),
     do: Enum.find(Chat.Plugin.connections(agent), &(&1.name == :questions)).client

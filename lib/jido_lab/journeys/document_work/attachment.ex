@@ -2,6 +2,7 @@ defmodule Jido.Lab.Journeys.DocumentWork.Attachment do
   @moduledoc "Persists a Chat attachment reference before it writes and verifies the file."
 
   alias Jido.Chat
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Lab.Journeys.DocumentWork.Import
   alias Jido.Lab.SQLite
   alias Jido.Realm.Host
@@ -57,6 +58,54 @@ defmodule Jido.Lab.Journeys.DocumentWork.Attachment do
     end)
   end
 
+  def review(run, id, checksum, %{intake: %{realm: realm}} = context) do
+    SQLite.in_run(run, fn ->
+      with :ok <- check_realm(realm, run),
+           {:ok, %{completed: true, digest: ^checksum} = record} <- Ash.get(Import, id),
+           {:ok, bytes} <- Host.read(realm, path(record.id)),
+           :ok <- check_digest(bytes, checksum) do
+        review_verified(record, bytes, realm, context)
+      else
+        {:ok, %{completed: false}} -> {:error, :attachment_not_completed}
+        {:ok, %Import{}} -> {:error, :attachment_digest_mismatch}
+        {:error, _} = error -> error
+      end
+    end)
+  end
+
+  defp review_verified(%{model_request: request} = record, _bytes, _realm, _context)
+       when is_binary(request),
+       do: result({:ok, record}, true)
+
+  defp review_verified(record, bytes, realm, context) do
+    checksum = record.digest
+
+    params = %{
+      input: Jason.encode!(%{attachment: record.id, digest: checksum, text: bytes}),
+      instructions: "Review the verified attachment text and return its supplied digest.",
+      output_schema: %{
+        "type" => "object",
+        "properties" => %{"digest" => %{"type" => "string"}},
+        "required" => ["digest"],
+        "additionalProperties" => false
+      },
+      tool_policy: %{requirement: :disabled},
+      limits: %{model_calls: 1, retries: 0}
+    }
+
+    with {:ok,
+          %{
+            response: %{status: :completed, output: %{"digest" => ^checksum}, request_id: request}
+          }} <- Jido.Exec.run(ReAct, params, context),
+         {:ok, current} <- Host.read(realm, path(record.id)),
+         :ok <- check_digest(current, checksum) do
+      result(Ash.update(record, %{model_request: request}), false)
+    else
+      {:ok, _} -> {:error, :attachment_model_review_mismatch}
+      {:error, _} = error -> error
+    end
+  end
+
   defp check_realm(realm, id) do
     case Host.info(realm) do
       {:ok, %{id: ^id}} -> :ok
@@ -110,7 +159,9 @@ defmodule Jido.Lab.Journeys.DocumentWork.Attachment do
   end
 
   defp result({:ok, record}, replay),
-    do: {:ok, Map.merge(Map.take(record, [:id, :digest, :completed]), %{replay: replay})}
+    do:
+      {:ok,
+       Map.merge(Map.take(record, [:id, :digest, :completed, :model_request]), %{replay: replay})}
 
   defp result(error, _replay), do: error
 

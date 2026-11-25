@@ -29,7 +29,8 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
           choices: ["normal", "lost"]
         }
       ],
-      trace: true
+      trace: true,
+      inference: :fixture
     }
 
   @approve "planning.slot.approve"
@@ -157,6 +158,15 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
       |> Enum.to_list()
 
     with {:ok, winner_agent, winner, loser_agent, loser} <- resolve_contenders(state, outcomes),
+         %{
+           alternate_proposal: %{
+             window: %{"start" => start, "end" => finish},
+             request: request,
+             tool_call: call
+           }
+         } <- loser,
+         [%{calendar_ids: ["lab-review"], time_min: ^start, time_max: ^finish}] <-
+           CalendarFixture.availability(state.id),
          {:ok, [%{slot: 9, request: request_id}]} when request_id == winner.id <-
            reservations(state),
          {:ok, %{status: :waiting}} <- snapshot(state, loser.run),
@@ -179,6 +189,9 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
          {"Contested bookings", 1},
          {"Recovered lost reply", state.lose_reply?},
          {"Winning request", winner.id},
+         {"Availability tool call", call},
+         {"Alternate model request", request},
+         {"Alternate start", start},
          {"Alternate slot", 10},
          {"Alternate approval revision", 2}
        ]}
@@ -346,7 +359,13 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
   defp client(agent),
     do: Enum.find(Chat.Plugin.connections(agent), &(&1.name == :calendar)).client
 
-  defp options(state), do: [context: %{calendar: state.calendar}]
+  defp options(state),
+    do: [
+      context: %{
+        calendar: state.calendar,
+        jido_ai_inference_client: __MODULE__.AvailabilityFixture
+      }
+    ]
 
   defp reservations(state) do
     SQLite.in_run(state.id, fn ->
@@ -366,5 +385,17 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
       |> Enum.map(&%{id: &1.event_id, start: &1.start, end: &1.end})
 
     {:ok, events}
+  end
+
+  defmodule AvailabilityFixture do
+    use Jido.Lab.Inference.Fixture
+
+    def reply(%{role: :user}),
+      do: {:tool, "alternate-availability", "read_alternate_calendar_window", %{}}
+
+    def reply(%{role: :tool, tool_call_id: "alternate-availability", content: [%{text: bytes}]}) do
+      %{"windows" => [window]} = Jason.decode!(bytes)
+      {:object, window}
+    end
   end
 end

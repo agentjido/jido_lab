@@ -1,13 +1,20 @@
 defmodule Jido.Lab.Journeys.WorkSystems.Agent do
   @moduledoc "Coordinates work cells and operator approvals."
 
-  use Jido.Agent, name: "lab_stockroom"
+  use Jido.Agent, name: "lab_stockroom", plugins: [Jido.AI.Agent.Plugin]
+
+  import Jido.AI.Agent.Plugin, only: [ai: 1, reasoning: 1]
 
   alias Jido.{Holon, Joi}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Lab.Journeys.WorkSystems.{Approval, Cell, Store}
 
   state do
     schema(Joi.object(%{stockroom: Joi.string()}))
+  end
+
+  ai do
+    reasoning(ReAct)
   end
 
   routes do
@@ -18,7 +25,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.Agent do
         schema:
           Joi.object(%{item: Joi.enum(["bearings", "belts"]), cost: Joi.integer() |> Joi.min(1)}),
         context: context do
-        Cell.reserve(context.agent_state.stockroom, item, cost, context.stockroom_services)
+        Cell.reserve(context.agent_state.stockroom, item, cost, context)
       end
 
       state(:unchanged)

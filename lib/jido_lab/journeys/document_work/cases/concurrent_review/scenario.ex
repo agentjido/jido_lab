@@ -6,6 +6,7 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
   alias Jido.Lab.Journeys.DocumentWork.{Agent, DocsFixture, Record, Review}
   alias Jido.Lab.Scenario.Step
   alias Jido.Realm.Host
+  alias __MODULE__.ModelFixture
 
   use Jido.Lab.Scenario,
     sources: ["../../agent.ex", "../../review.ex", "../../record.ex", "../../docs_fixture.ex"],
@@ -15,6 +16,7 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
       primary_agent: %{module: Agent, file: "agent.ex"},
       packages: ~w(jido jido_chat jido_connect jido_realm ash_jido jido_ui),
       fixture: "A Telegram review and a Google Docs revision conflict",
+      inference: :fixture,
       fields: [
         %{
           id: "write_reply",
@@ -53,7 +55,13 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
     with {:ok, _} <- Record.start(state.id, Path.join(state.root, "review.sqlite")),
          {:ok, _} <- DocsFixture.start(state.id, state.lose_reply?),
          {:ok, agent} <- Runtime.start_agent(Agent, id: state.id, state: %{run: state.id}) do
-      docs = %{id: "release", options: DocsFixture.options(state.id), realm: state.realm}
+      docs = %{
+        id: "release",
+        options: DocsFixture.options(state.id),
+        realm: state.realm,
+        inference_client: ModelFixture
+      }
+
       {:ok, Map.merge(state, %{agent: agent, docs: docs})}
     else
       error ->
@@ -144,7 +152,13 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
 
   defp staged(
          state,
-         %{revision: rev, digest: digest, plan_id: plan, status: :waiting},
+         %{
+           revision: rev,
+           digest: digest,
+           plan_id: plan,
+           status: :waiting,
+           model_request: request
+         },
          rev,
          draft,
          version
@@ -159,7 +173,8 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
       input: %{"revision" => rev, "digest" => digest, "plan_id" => plan}
     }
 
-    with {:ok, ^draft} <- Host.read(state.realm, Review.draft_path()),
+    with true <- is_binary(request),
+         {:ok, ^draft} <- Host.read(state.realm, Review.draft_path()),
          ^digest <- Review.digest(draft),
          {:ok, %{base: ^rev, digest: ^digest, prepared: %{"id" => ^plan}}} <- record(state),
          {:error, %Jido.UI.Error{code: :unexpected_values, details: %{values: ["plan_id"]}}} <-
@@ -171,6 +186,7 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
          {"Base revision", rev},
          {"Draft digest", digest},
          {"Prepared action ID", plan},
+         {"Model request", request},
          {"Browser plan override", "Rejected"}
        ]}
     else
@@ -225,4 +241,20 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
   end
 
   defp record(state), do: SQLite.in_run(state.id, fn -> Ash.get(Record, state.id) end)
+
+  defmodule ModelFixture do
+    use Jido.Lab.Inference.Fixture
+
+    defp reply(%{role: :user, content: [%{text: text}]}) do
+      case Jason.decode(text) do
+        {:ok, %{"document" => %{"revision_id" => revision}, "review" => append}} ->
+          {:object, %{"base_revision" => revision, "append" => append}}
+
+        _ ->
+          {:error, :expected_document_and_review}
+      end
+    end
+
+    defp reply(_message), do: {:error, :unexpected_model_request}
+  end
 end

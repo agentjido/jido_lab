@@ -4,6 +4,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft do
   alias Jido.Lab.Journeys.CodingAgent.{
     Agent,
     DeliveryFixture,
+    IssueIntake,
     PatchFixture,
     Workspace
   }
@@ -25,6 +26,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft do
       summary:
         "Take a seeded ReqLLM issue through approval, Realm checks, review, and one draft pull request.",
       trace: true,
+      inference: :lab_settings,
       packages: ~w(jido jido_realm jido_connect_github),
       fixture:
         "Seeded GitHub issue and reviews, local Git, a memory Realm, and a captured GitHub REST request"
@@ -39,7 +41,10 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft do
     advanced = @host_note <> Workspace.baseline_source()
 
     with {:ok, fixture} <- DeliveryFixture.start([advanced]) do
-      {:ok, Map.put(fixture, :advanced_source, advanced)}
+      {:ok,
+       fixture
+       |> Map.put(:advanced_source, advanced)
+       |> Map.merge(Workspace.inference(IssueIntake.ModelFixture))}
     end
   end
 
@@ -89,6 +94,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft do
     %Step{
       label: label,
       signal: {"coding.issue.received", &issue_signal(&1, action)},
+      call_options: &put_in(&1.call_options, [:context, :issue_inference], &1.request),
       observe: observe
     }
   end
@@ -118,10 +124,13 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft do
          true <- patch.before == source and patch.after == PatchFixture.apply_fix(source) do
       {:ok, Map.put(state, :proposal, patch),
        [
+         {"Inference", state.inference},
          {"Task ID", task},
          {"GitHub issue", patch.issue_number},
          {"Patch ID", patch.patch_id},
          {"Base revision", revision},
+         {"Proposal digest", patch.proposal_digest},
+         {"Model request", patch.model_request},
          {"Proposed change", PatchFixture.expected_change()}
        ]}
     else
@@ -146,7 +155,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft do
   defp observe_failed(_state, reply), do: {:error, {:expected_failed_check, reply}}
 
   defp observe_passed(state, %{status: :succeeded, commit: commit, check: check})
-       when commit == state.commit do
+       when commit == state.commit and check.revision == state.proposal.proposal_digest do
     observe_check(state, check, "Regression checks: 3/3 passed")
   end
 
@@ -206,7 +215,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft do
   defp observe_stale(_state, reply), do: {:error, {:expected_stale_approval, reply}}
 
   defp observe_applied(state, %{status: :applied, patch_id: id, revision: revision})
-       when id == state.proposal.patch_id do
+       when id == state.proposal.patch_id and revision == state.proposal.proposal_digest do
     path = state.git.path
     expected = PatchFixture.apply_fix(state.advanced_source)
 
@@ -230,9 +239,15 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft do
   defp observe_applied(_state, reply), do: {:error, {:expected_applied_patch, reply}}
 
   defp observe_review(state, %{status: :reviewed, review_id: id, commit: commit}, id)
-       when commit == state.commit do
+       when commit == state.commit and
+              (id == @old_review or state.check.revision == state.proposal.proposal_digest) do
     {:ok, Map.put(state, :review_id, id),
-     [{"Task ID", state.task_id}, {"Reviewed commit", commit}, {"Review ID", id}]}
+     [
+       {"Task ID", state.task_id},
+       {"Reviewed commit", commit},
+       {"Reviewed source digest", state.check.revision},
+       {"Review ID", id}
+     ]}
   end
 
   defp observe_review(_state, reply, _id), do: {:error, {:expected_review, reply}}
@@ -247,8 +262,12 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraft do
 
   defp observe_stale_review(_state, reply), do: {:error, {:expected_stale_review, reply}}
 
-  defp observe_published(state, %{status: :published} = reply),
-    do: DeliveryFixture.published(state, reply, "Draft created")
+  defp observe_published(state, %{status: :published} = reply)
+       when state.check.revision == state.proposal.proposal_digest do
+    with {:ok, next, evidence} <- DeliveryFixture.published(state, reply, "Draft created") do
+      {:ok, next, [{"Published source digest", state.proposal.proposal_digest} | evidence]}
+    end
+  end
 
   defp observe_published(_state, reply), do: {:error, {:expected_publication, reply}}
 

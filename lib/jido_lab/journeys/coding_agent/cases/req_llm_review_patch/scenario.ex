@@ -21,14 +21,19 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
       },
       summary: "Review and reject a diff that removes the false-value check.",
       packages: ~w(jido jido_realm req_llm),
-      fixture: "Read-only memory Realm, candidate diff, and scripted inference"
+      inference: :lab_settings,
+      fixture: "Read-only memory Realm and candidate diff"
     }
 
   @assertion "assert MapAccess.get_raw(%{flag: false}, :flag, :fallback) === false"
 
   @impl true
-  def setup(_inputs),
-    do: Workspace.start(grants: [:read], files: %{path() => PatchFixture.regression_test()})
+  def setup(_inputs) do
+    with {:ok, workspace} <-
+           Workspace.start(grants: [:read], files: %{path() => PatchFixture.regression_test()}) do
+      {:ok, Map.merge(workspace, Workspace.inference(ModelFixture))}
+    end
+  end
 
   @impl true
   def steps do
@@ -46,18 +51,21 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
     """
 
     request = """
-    Review this candidate diff against the test file. Make no edits.
-    Return JSON with verdict ("accept" or "reject"), file, and removed_assertion
-    containing the exact text of any removed assertion.
+    Review this candidate diff. Call read once on #{path()} to check the original test.
+    Then return a JSON object with verdict ("accept" or "reject"), file, and
+    removed_assertion containing the exact text of any removed assertion.
+    Use the read tool only. Return the JSON without Markdown fences.
 
     #{candidate}
     """
 
+    signal = {"jido.ai.request", &Agent.request_signal!(Map.put(&1.request, :input, request))}
+
     [
       %Step{
         label: "Review the candidate diff",
-        signal: Agent.request_signal!(%{input: request}),
-        call_options: Workspace.inference_options(ModelFixture),
+        signal: signal,
+        call_options: & &1.call_options,
         observe: &verify_review(&1, &2, candidate)
       },
       %Step{
@@ -68,7 +76,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
       },
       %Step{
         label: "Review the same diff in a caller-owned Session",
-        signal: Agent.request_signal!(%{input: request}),
+        signal: signal,
         call_options: &caller_options/1,
         observe: &verify_caller_session/2
       }
@@ -108,12 +116,15 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
            Jason.decode(output),
          true <- "-    #{@assertion}" in String.split(candidate, "\n"),
          true <- String.contains?(workspace.before[path].content, @assertion),
+         owner = AgentServer.snapshot(workspace.agent).agent.state.session,
+         {:ok, %{entries: projected}} <- Projection.explain(owner, %{}),
+         :ok <- verify_read(projected),
          :ok <- Workspace.check_unchanged(workspace) do
-      owner = AgentServer.snapshot(workspace.agent).agent.state.session
       caller = Session.new()
 
       {:ok, Map.merge(workspace, %{owner_session: owner, caller_session: caller}),
        [
+         {"Inference", workspace.inference},
          {"Verdict", "Rejected"},
          {"File", path},
          {"Removed assertion", @assertion},
@@ -129,7 +140,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
   defp verify_review(_workspace, reply, _candidate), do: {:error, {:unexpected_ai_reply, reply}}
 
   defp caller_options(workspace) do
-    options = Workspace.inference_options(ModelFixture)
+    options = workspace.call_options
     put_in(options[:context][:jido_ai_session], Session.encode(workspace.caller_session))
   end
 
@@ -148,7 +159,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
          updated = Session.append(caller, Enum.map(entries, &decode_entry/1)),
          %{thread: %{rev: ^revision}} <- updated,
          {:ok, %{entries: projected}} <- Projection.explain(updated, %{}),
-         [:user, :assistant, :tool, :assistant] <- Enum.map(projected, & &1.message.role),
+         :ok <- verify_read(projected),
          true <- Enum.all?(projected, &(&1.refs.request_id == request_id)),
          %{agent: %{state: %{session: ^owner}}} <- AgentServer.snapshot(workspace.agent),
          :ok <- Workspace.check_unchanged(workspace) do
@@ -164,6 +175,26 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMReviewPatch do
   end
 
   defp verify_caller_session(_workspace, reply), do: {:error, {:unexpected_ai_reply, reply}}
+
+  defp verify_read(projected) do
+    path = path()
+
+    case Enum.map(projected, & &1.message) do
+      [
+        %{role: :user},
+        %{
+          role: :assistant,
+          tool_calls: [%{id: id, name: "read", arguments: %{"path" => ^path}}]
+        },
+        %{role: :tool, name: "read", tool_call_id: id},
+        %{role: :assistant}
+      ] ->
+        :ok
+
+      _ ->
+        {:error, :expected_review_file_read}
+    end
+  end
 
   defp decode_entry(encoded) do
     {:ok, entry} = Thread.Entry.decode(encoded)

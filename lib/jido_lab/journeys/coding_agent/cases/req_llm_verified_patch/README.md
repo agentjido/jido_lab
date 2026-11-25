@@ -16,18 +16,20 @@ fix and checks the second file byte for byte. It uses the files in Realm
 to decide whether the run passed. It does not execute the edited code.
 
 The fixture uses a source file from ReqLLM commit `0e49ee99` with a seeded
-regression. Each run starts a fresh memory Realm. In the default **Offline
-fixture** mode, `PatchFixture` in the journey defines the scripted model
-replies. The shared `Jido.Lab.Inference.Fixture` client builds the responses.
-Choose **Lab Settings** to use your configured model. Jido AI runs the real
-Realm tools in both modes.
+regression. Each run starts a fresh memory Realm. Select **Offline** in
+the Lab header to use the scripted replies from `PatchFixture`. Select
+**Live LLM** in the header to use the model saved in **Settings**. Jido AI
+runs the real Realm tools in both modes.
 
 ## Test
 
-`scenario_test.exs` contains both modes. The Workbench **Test** tab runs the
-offline checks for the expected patch and a run that makes no file change.
-Run the live check explicitly to verify the patch and Realm cleanup with
-LM Studio.
+`scenario_test.exs` contains both modes. The Workbench **Test** tab checks
+the expected patch, a run with no file change, and recovery after inference
+fails following a successful edit. The retry checks the same issue with a
+new signal. It reads the existing fix without a second edit. The test
+checks the saved Thread and the actual model input for exclusion of the
+failed request. Run the live check explicitly to verify the patch and
+Realm cleanup with LM Studio.
 
 ```sh
 mix test lib/jido_lab/journeys/coding_agent/cases/req_llm_verified_patch --only lab_verification

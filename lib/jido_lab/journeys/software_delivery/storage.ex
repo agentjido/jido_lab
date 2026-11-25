@@ -10,7 +10,7 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Storage do
       room_id TEXT, message_id TEXT, run_id TEXT NOT NULL,
       candidate TEXT, check_id TEXT, review_id TEXT, approved_commit TEXT, draft INTEGER, chat_receipt TEXT,
       artifact TEXT, base TEXT, harness_run TEXT,
-      harness_session TEXT, harness_edit_turn TEXT, harness_review_turn TEXT
+      harness_session TEXT, harness_edit_turn TEXT, harness_review_turn TEXT, draft_title TEXT, draft_request TEXT
     )
     """
   ]
@@ -57,6 +57,8 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Job do
     attribute(:approved_commit, :string, public?: true)
     attribute(:draft, :integer, public?: true)
     attribute(:chat_receipt, :string, public?: true)
+    attribute(:draft_title, :string, public?: true)
+    attribute(:draft_request, :string, public?: true)
   end
 
   actions do
@@ -80,7 +82,7 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Job do
     end
 
     update :record_candidate do
-      accept([:candidate, :check_id, :review_id, :harness_run])
+      accept([:candidate, :check_id, :review_id, :harness_run, :draft_title, :draft_request])
       require_atomic?(false)
     end
 

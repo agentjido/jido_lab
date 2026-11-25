@@ -3,11 +3,42 @@ defmodule Jido.Lab.Web.Workbench do
 
   use Jido.Lab.Web, :html
 
-  alias Jido.Lab.{Catalog, Evidence, Run, SignalStep}
+  alias Jido.Lab.{Catalog, Evidence, Inference, Run, SignalStep}
+  alias Jido.Lab.Inference.Settings
   alias Jido.Lab.Scenario.Step
   alias Jido.Lab.Web.{EvidenceView, Preview}
 
   embed_templates "workbench/*"
+
+  attr :selection, :map, required: true
+
+  def inference_switch(assigns) do
+    assigns =
+      assign(assigns,
+        live: Settings.enabled?(assigns.selection),
+        configured: Settings.configured?(assigns.selection)
+      )
+
+    ~H"""
+    <div id="inference-mode" class="wb-inference-mode" role="group" aria-label="Inference mode">
+      <button
+        type="button"
+        class="btn btn-ghost btn-xs"
+        aria-pressed={to_string(!@live)}
+        phx-click="inference-mode"
+        phx-value-mode="offline"
+      >Offline</button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-xs"
+        aria-pressed={to_string(@live)}
+        title={if @configured, do: @selection["model"], else: "Save a model in Settings first"}
+        phx-click="inference-mode"
+        phx-value-mode="live"
+      >Live LLM</button>
+    </div>
+    """
+  end
 
   defp entry_path(id, filters), do: ~p"/workbench/#{id}?#{filters}"
 
@@ -113,6 +144,22 @@ defmodule Jido.Lab.Web.Workbench do
   def tabs(%{kind: :reference}), do: [{"source", "Source"}, {"guide", "Guide"}]
 
   def single_step?(entry), do: match?([_], entry.module.steps()) and entry.module.commands() == []
+
+  defp run_inference(:lab_settings, selection) do
+    cond do
+      Settings.enabled?(selection) ->
+        {"Live LLM", Inference.label(selection)}
+
+      Settings.configured?(selection) ->
+        {"Scripted LLM responses", "Switch to Live LLM in the header"}
+
+      true ->
+        {"Scripted LLM responses", "Set up a live model in Settings"}
+    end
+  end
+
+  defp run_inference(:fixture, _selection), do: {"Scripted LLM responses only", nil}
+  defp run_inference(nil, _selection), do: {"No LLM", nil}
 
   defp run_action(entry, run) do
     case {single_step?(entry), is_nil(run)} do

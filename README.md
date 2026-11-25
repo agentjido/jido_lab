@@ -57,14 +57,16 @@ and the upstream pull requests.
 Open **Settings** in the Lab. Choose **LM Studio** and enter the model ID
 shown by the local server, or choose **Hosted via ReqLLM** and enter a
 `provider:model` ID. Select **Save settings**, then **Test saved model** to
-send one short request. The Lab uses the saved model for the next chat
-message that needs inference.
+send one short request. Select **Live LLM** in the Lab header to use the
+saved model for new runs that support live inference. Select **Offline**
+to use their local fixtures. The Lab keeps the saved model when you switch
+to **Offline**.
 
 Put provider keys in `.env` beside `mix.exs`. See [the env example](.env.example)
 for keys and optional model defaults. Restart Phoenix after editing `.env`.
 Exported environment variables take precedence over `.env`. The saved model
 takes precedence over the defaults in `.env` and persists across restarts.
-The settings file contains the mode and model ID. Scenarios call
+The settings file contains the provider, model ID, and inference selection. Scenarios call
 [`Jido.Lab.Inference.generate_text/2` or `stream_text/2`](lib/jido_lab/inference.ex)
 with a prompt or chat messages and optional ReqLLM options. The Lab supplies
 the active model and returns the ReqLLM response. An offline selection returns

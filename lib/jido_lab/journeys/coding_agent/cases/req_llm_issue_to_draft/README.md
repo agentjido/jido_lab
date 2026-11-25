@@ -11,6 +11,11 @@ The scenario records the applied source in local Git and verifies that
 the fixed suite passes on that commit. A review of the baseline is stale.
 The review of the checked commit authorizes draft publication.
 
+The model returns a structured replacement bound to the observed Realm
+revision. The case compares the resulting file digest across application,
+check, review, and publication. The Workbench uses a scripted model
+unless you select **Live LLM** in the header.
+
 The captured GitHub request names the task, commit, Realm run, and review.
 Its head ref resolves to the checked commit. A separate Connect read
 confirms the draft and its head commit. Replay returns the original draft,

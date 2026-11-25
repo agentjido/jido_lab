@@ -17,8 +17,11 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncidentTest do
     assert Enum.map(result.traces[1].actions, & &1.name) ==
              ~w(request_specialist_report request_specialist_report)
 
-    assert result.traces[1].turn.reply.data.reports |> Enum.map(& &1["component"]) ==
-             ["database", "gateway"]
+    assert [database_report, gateway_report] = result.traces[1].turn.reply.data.reports
+    assert database_report["component"] == "database"
+    assert gateway_report["component"] == "gateway"
+    assert is_binary(gateway_report["assessment_request"])
+    assert gateway_report["assessment"] =~ "revision 1"
 
     assert Enum.map(result.traces[5].actions, & &1.name) ==
              ~w(collect_incident_evidence stage_approval_artifact)
@@ -32,6 +35,11 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncidentTest do
     assert steps["Transfer to the night shift"]["Gateway member retired"]
     assert steps["Transfer to the night shift"]["Database member still active"]
     assert steps["Deliver the delayed report"]["Archived revision"] == 1
+
+    assert steps["Deliver the delayed report"]["Archived assessment request"] ==
+             gateway_report["assessment_request"]
+
+    assert [_, _] = steps["Stage the current evidence"]["Current assessment requests"]
     assert steps["Replay the evidence stage"]["Original approval wait retained"]
     assert steps["Reject a changed report for the same revision"]["Changed report refused"]
     assert steps["Reject a report for a future revision"]["Archived revision retained"]

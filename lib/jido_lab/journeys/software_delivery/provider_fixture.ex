@@ -8,7 +8,7 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.ProviderFixture do
 
   def start(message_id, failure) do
     Agent.start_link(
-      fn -> %{failure: failure, creates: 0, reads: 0, drafts: [], replies: []} end,
+      fn -> %{failure: failure, creates: 0, reads: 0, drafts: [], replies: [], attempts: []} end,
       name: {:global, {__MODULE__, message_id}}
     )
   end
@@ -80,7 +80,7 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.ProviderFixture do
 
     {status, response} =
       Agent.get_and_update(journal, fn state ->
-        next = %{state | creates: state.creates + 1}
+        next = %{state | creates: state.creates + 1, attempts: [attrs | state.attempts]}
 
         case {state.creates, state.failure, state.drafts} do
           {0, "before-create", []} ->

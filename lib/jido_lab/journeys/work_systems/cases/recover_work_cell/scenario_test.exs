@@ -79,6 +79,9 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCellTest do
     assert steps["Reopen the stockroom ledger before recovery"]["Restored budget"] == 60
     assert steps["Reopen the stockroom ledger before recovery"]["Inbox entries"] == 2
     assert waiting["Supplier requests"] == 1
+    assert waiting["Quote budget revision"] == 1
+    assert waiting["Budget revision"] == 2
+    assert waiting["Model quote request"] == steps["Reserve belts"]["Model quote request"]
     initial_signal = waiting["Holon completion signal"]
     resumed_signal = steps["Replay the approval and wake the worker"]["Holon completion signal"]
     assert is_binary(initial_signal) and is_binary(resumed_signal)

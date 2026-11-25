@@ -5,6 +5,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.Cell do
   @behaviour Jido.Holon.Pulse
 
   alias Jido.{Connect, Holon}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Connect.GitHub.Client.Transport
   alias Jido.Lab.Journeys.WorkSystems.Store
   alias Jido.Lab.SQLite
@@ -31,17 +32,20 @@ defmodule Jido.Lab.Journeys.WorkSystems.Cell do
     end)
   end
 
-  def reserve(stockroom, item, cost, %{cells: cells, options: options}) do
+  def reserve(stockroom, item, cost, %{stockroom_services: services} = context) do
+    %{cells: cells, options: options} = services
     expected_id = cell_id(stockroom, item)
 
     case Map.get(cells, item) do
       %{id: ^expected_id, item: ^item} = cell ->
-        signal =
-          Jido.Signal.new!("stockroom.purchase.requested", %{cost: cost},
-            source: "/lab/stockroom"
-          )
+        with {:ok, quote} <- quote(stockroom, cell, cost, context) do
+          signal =
+            Jido.Signal.new!("stockroom.purchase.requested", Map.put(quote, :cost, cost),
+              source: "/lab/stockroom"
+            )
 
-        Holon.signal(cell, signal, options)
+          Holon.signal(cell, signal, options)
+        end
 
       _ ->
         {:error, :stockroom_cell_changed}
@@ -49,6 +53,49 @@ defmodule Jido.Lab.Journeys.WorkSystems.Cell do
   end
 
   defp cell_id(stockroom, item), do: stockroom <> "/" <> item
+
+  defp quote(stockroom, cell, cost, context) do
+    case Store.fetch_reservation(stockroom, cell.id) do
+      {:ok, nil} -> prepare_quote(stockroom, cell.item, cost, context)
+      {:ok, %{cost: ^cost} = entry} -> {:ok, Map.take(entry, [:quote_revision, :quote_request])}
+      {:ok, _} -> {:error, :reservation_conflict}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp prepare_quote(stockroom, item, cost, context) do
+    with {:ok, %{revision: revision}} <- Store.ledger(stockroom) do
+      quote = %{"item" => item, "cost" => cost, "budget_revision" => revision}
+
+      params = %{
+        input: Jason.encode!(quote),
+        instructions: "Return the supplied item, quoted cost, and budget revision for review.",
+        output_schema: %{
+          "type" => "object",
+          "properties" => %{
+            "item" => %{"type" => "string"},
+            "cost" => %{"type" => "integer"},
+            "budget_revision" => %{"type" => "integer"}
+          },
+          "required" => ["item", "cost", "budget_revision"],
+          "additionalProperties" => false
+        },
+        tool_policy: %{requirement: :disabled},
+        limits: %{model_calls: 1, retries: 0}
+      }
+
+      case Jido.Exec.run(ReAct, params, context) do
+        {:ok, %{response: %{status: :completed, output: ^quote, request_id: id}}} ->
+          {:ok, %{quote_revision: revision, quote_request: id}}
+
+        {:ok, _} ->
+          {:error, :purchase_quote_changed}
+
+        {:error, _} = error ->
+          error
+      end
+    end
+  end
 
   def recover(stockroom, cells, options) do
     by_id =
@@ -84,7 +131,14 @@ defmodule Jido.Lab.Journeys.WorkSystems.Cell do
   end
 
   defp record_artifact(cell, realm, %{artifact: nil} = entry) do
-    contents = Jason.encode!(%{entry: entry.id, item: cell.item, cost: entry.cost})
+    contents =
+      Jason.encode!(%{
+        entry: entry.id,
+        item: cell.item,
+        cost: entry.cost,
+        quote_revision: entry.quote_revision,
+        quote_request: entry.quote_request
+      })
 
     with :ok <- Host.write(realm, "/request.json", contents),
          :ok <- Store.reserve_artifact(entry, digest(contents)) do

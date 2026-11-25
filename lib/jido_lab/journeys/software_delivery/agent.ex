@@ -1,13 +1,22 @@
 defmodule Jido.Lab.Journeys.SoftwareDelivery.Agent do
   @moduledoc "Routes Chat issues, checked candidates, UI approvals, and draft recovery."
 
-  use Jido.Agent, name: "lab_software_factory", plugins: [Jido.Chat.Plugin]
+  use Jido.Agent,
+    name: "lab_software_factory",
+    plugins: [Jido.Chat.Plugin, Jido.AI.Agent.Plugin]
+
+  import Jido.AI.Agent.Plugin, only: [ai: 1, reasoning: 1]
 
   alias Jido.{Chat, Joi}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Lab.Journeys.SoftwareDelivery.{Candidate, Factory}
 
   state do
     schema(Joi.object(%{job_id: Joi.string()}))
+  end
+
+  ai do
+    reasoning(ReAct)
   end
 
   chat do
@@ -79,11 +88,12 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Agent do
                preparation <- result("run_worker_and_commit"),
                check <- result("verify_commit", [0, :value]),
                review <- result("verify_commit", [1, :value])
-             ] do
+             ],
+             inline: [context: context] do
           candidate =
             preparation.candidate |> Map.delete(:bytes) |> Map.merge(check) |> Map.merge(review)
 
-          Factory.record_candidate(preparation.job, candidate)
+          Factory.record_candidate(preparation.job, candidate, context)
         end
 
         output(result("record_candidate_and_wait"))
@@ -131,7 +141,12 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.Agent do
 
     route "factory.saved.accept" do
       action %{digest: digest}, schema: Joi.object(%{digest: Joi.string()}), context: context do
-        Factory.accept_saved(context.agent_state.job_id, digest, context.factory_services)
+        Factory.accept_saved(
+          context.agent_state.job_id,
+          digest,
+          context.factory_services,
+          context
+        )
       end
 
       state(:unchanged)

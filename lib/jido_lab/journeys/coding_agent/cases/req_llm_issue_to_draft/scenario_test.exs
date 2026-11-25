@@ -23,6 +23,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraftVerification do
     assert Enum.map(first_trace.calls, & &1.name) == ["Realm.read_revision"]
 
     issue = steps["Receive the issue and propose the patch"]
+    current = steps["Propose the fix on the current revision"]
     failed = steps["Run the baseline check"]
     blocked = steps["Block publication after a failed check"]
     stale = steps["Reject the approval for the older revision"]
@@ -33,6 +34,9 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraftVerification do
     replay = steps["Replay publication"]
 
     assert issue["Input signal"] == "coding.issue.received"
+    assert issue["Inference"] == "Offline fixture"
+    assert is_binary(issue["Model request"]) and is_binary(current["Model request"])
+    refute issue["Model request"] == current["Model request"]
     assert issue["Task ID"] == draft["Task ID"]
     assert issue["Patch ID"] != applied["Applied patch"]
     assert blocked["Connector create calls"] == 0
@@ -41,6 +45,11 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMIssueToDraftVerification do
     assert failed["Checked commit"] != passed["Checked commit"]
     assert failed["Realm run ID"] != passed["Realm run ID"]
     assert applied["Applied revision"] == passed["Checked revision"]
+    assert current["Base revision"] == applied["Approved base revision"]
+    assert current["Proposal digest"] == passed["Checked revision"]
+    assert current["Proposal digest"] == reviewed["Reviewed source digest"]
+    assert current["Proposal digest"] == draft["Published source digest"]
+    refute issue["Proposal digest"] == draft["Published source digest"]
     assert applied["Candidate commit"] == passed["Checked commit"]
     assert passed["Checked commit"] == reviewed["Reviewed commit"]
     assert passed["Checked commit"] == draft["Draft head commit"]

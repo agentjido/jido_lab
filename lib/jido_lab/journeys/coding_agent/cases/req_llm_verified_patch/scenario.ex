@@ -1,5 +1,5 @@
 defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMVerifiedPatch do
-  alias Jido.Lab.{Evidence, Inference}
+  alias Jido.Lab.Evidence
   alias Jido.Lab.Journeys.CodingAgent.{Agent, PatchFixture, Workspace}
   alias Jido.Lab.Scenario.Step
 
@@ -19,45 +19,23 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMVerifiedPatch do
       primary_agent: %{module: Agent, file: "agent.ex", focus: @focus},
       summary: "Find and fix a ReqLLM regression in a memory Realm, then verify the diff.",
       packages: ~w(jido jido_realm req_llm),
-      fields: [
-        %{
-          id: "inference",
-          label: "Inference",
-          default: "Offline fixture",
-          choices: ["Offline fixture", "Lab Settings"]
-        }
-      ],
+      fields: [],
+      inference: :lab_settings,
       fixture: "Two-file ReqLLM snapshot in an isolated memory Realm",
       check_note: "Compare the edited source with the expected fix and check the other file."
     }
 
-  @options [temperature: 0.0, max_tokens: 768, receive_timeout: 20_000, max_retries: 0]
-
   @impl true
-  def setup(%{"inference" => "Lab Settings"}) do
-    case Inference.agent_options(@options) do
-      {:ok, spec, options} -> setup_model(spec, options, spec)
-      {:error, :offline} -> {:error, "Choose an inference model in Lab Settings first."}
-    end
-  end
-
-  def setup(_inputs) do
-    prepare(%{}, "Offline fixture", %{jido_ai_inference_client: PatchFixture})
-  end
+  def setup(_inputs), do: prepare(Workspace.inference(PatchFixture))
 
   @doc false
   def setup_model(model, options, label) do
-    prepare(%{model: model, options: Map.new(Keyword.merge(@options, options))}, label, %{})
+    prepare(Workspace.inference(model, options, label))
   end
 
-  defp prepare(request, inference, context) do
+  defp prepare(inference) do
     with {:ok, workspace} <- Workspace.start() do
-      {:ok,
-       Map.merge(workspace, %{
-         request: request,
-         inference: inference,
-         call_options: [context: context, timeout: 260_000]
-       })}
+      {:ok, Map.merge(workspace, inference)}
     end
   end
 

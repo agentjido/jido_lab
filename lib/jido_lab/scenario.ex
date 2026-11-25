@@ -27,6 +27,7 @@ defmodule Jido.Lab.Scenario do
           optional(:fields) => [field()],
           optional(:packages) => [String.t()],
           optional(:fixture) => String.t(),
+          optional(:inference) => :lab_settings | :fixture,
           optional(:check_note) => String.t(),
           optional(:trace) => boolean(),
           optional(:verification_note) => String.t(),

@@ -18,8 +18,10 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMMultiFileConflict do
   @option_call "defmodule ReqLLM do\n  def options, do: Keyword.put(ReqLLM.Options.default(), :fallback, :error)\nend\n"
 
   @impl true
-  def setup(_inputs),
-    do: Workspace.start(files: %{@definition => @option_definition, @caller => @option_call})
+  def setup(_inputs, opts \\ []) do
+    files = %{@definition => @option_definition, @caller => @option_call}
+    Workspace.start(Keyword.put(opts, :files, files))
+  end
 
   @impl true
   def steps do

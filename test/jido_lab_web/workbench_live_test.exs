@@ -18,14 +18,28 @@ defmodule Jido.Lab.Web.WorkbenchLiveTest do
     refute html =~ "No scenarios match these filters."
   end
 
+  test "filters the explorer to scenarios with live or scripted inference", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/workbench/req-llm-verified-patch")
+
+    view |> form("#workbench-search", kind: "llm") |> render_change()
+
+    assert_patch(view, "/workbench/req-llm-verified-patch?kind=llm")
+    assert has_element?(view, "#workbench-search option[value=llm][selected]", "LLM scenarios")
+    assert has_element?(view, "#journey-tree a", "ReqLLM verified patch")
+    assert has_element?(view, "#journey-tree a", "Fix a failing ReqLLM regression test")
+    refute has_element?(view, "#journey-tree a", "Preserve a concurrent edit")
+  end
+
   test "the Workbench runs the ReqLLM patch through the memory Realm", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/workbench/req-llm-verified-patch")
 
     assert has_element?(view, ".wb-step-table code", "jido.ai.request")
+    assert has_element?(view, "#wb-start-run[aria-describedby=wb-run-inference]")
+    assert has_element?(view, "#wb-run-inference strong", "Scripted LLM responses")
+    assert has_element?(view, "#wb-run-inference", "Set up a live model in Settings")
 
-    view
-    |> form("#run-config")
-    |> render_submit(%{"config" => %{"inference" => "Offline fixture"}})
+    refute has_element?(view, "#run-config select[name='config[inference]']")
+    view |> form("#run-config") |> render_submit()
 
     assert has_element?(view, "#wb-run-status", "Completed")
     assert has_element?(view, "#latest-evidence", "jido.ai.request")

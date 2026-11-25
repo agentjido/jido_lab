@@ -48,7 +48,17 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRolloutTest do
     assert steps["Keep each probe on its worker version"]["Control queue"] == "Passed"
     assert steps["Reject a stale expected definition"]["Canary version after conflict"] == 2
     assert steps["Reject a changed rollback artifact"]["Canary activation"] == "Unchanged"
+    retired = steps["Hold the version 2 tool receipt"]
+    current = steps["Read the restored worker's tool receipt"]
+    assert retired["Activation"] != restored["Activation"]
+    assert current["Activation"] == restored["Activation"]
+    assert retired["Worker turn"] != current["Worker turn"]
+    assert retired["Model request"] != current["Model request"]
     assert steps["Reject the old activation's completion"]["Job"] == "Pending"
+
+    assert steps["Reject the old activation's completion"]["Discarded activation"] ==
+             retired["Activation"]
+
     assert steps["Complete the job from the current activation"]["Job"] == "Completed"
 
     assert steps["Replay completion after a new worker activation"][

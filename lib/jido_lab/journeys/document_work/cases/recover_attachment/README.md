@@ -6,8 +6,10 @@ bytes to Realm. Stop before completion. Reopen the same SQLite and Realm
 paths, then replay the original delivery and verify the saved file.
 
 There is one completed import, one Realm file, and one provider download.
-The original digest matches the file and the completed Ash record after
-replay.
+Scripted inference receives the attachment text only when the file digest
+matches a completed Ash import. The case rejects incomplete imports and
+changed bytes without calling the model. Replay returns the saved model
+receipt for the original digest.
 
 The fixture supplies Telegram file bytes. Live setup needs a Telegram
 attachment client, durable case storage, and an isolated Realm for the

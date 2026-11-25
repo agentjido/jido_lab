@@ -1,7 +1,8 @@
 defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
   @moduledoc "Reserves capacity in Ash before it submits an approved calendar event."
 
-  alias Jido.{Connect, Loom}
+  alias Jido.{Connect, Joi, Loom}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Connect.Error.ProviderError
   alias Jido.HTN.{Domain, Playbook}
   alias Jido.Lab.Journeys.PlanningMonitoring.{Request, Reservation}
@@ -23,6 +24,34 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
     @impl true
     def run(%{approved?: true, selection: %{slot: slot}}, _), do: {:ok, %{confirmed: slot}}
     def run(_, _), do: {:error, :approval_required}
+  end
+
+  defmodule ReadAlternate do
+    use Jido.Action,
+      name: "read_alternate_calendar_window",
+      description: "Read the allowed alternate from Calendar without creating an event.",
+      schema: Joi.object(%{})
+
+    @impl true
+    def run(%{}, %{calendar: calendar, alternate_window: %{start: start, end: finish}}) do
+      input = %{
+        calendar_ids: [calendar.id],
+        time_min: start,
+        time_max: finish,
+        duration_minutes: 30,
+        max_windows: 1
+      }
+
+      with {:ok, %{windows: windows}} <-
+             Connect.invoke(
+               Connect.Google.Calendar,
+               "google.calendar.availability.find",
+               input,
+               calendar.options
+             ) do
+        {:ok, %{windows: Enum.map(windows, &Map.take(&1, [:start, :end]))}}
+      end
+    end
   end
 
   def request(run, room, id, message_id) do
@@ -83,12 +112,13 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
        when status in ["approved", "reserved", "booked"],
        do: {:ok, project(request)}
 
-  def due(%{run: run, room: room}, id, calendar) do
+  def due(%{run: run, room: room}, id, calendar, context) do
     SQLite.in_run(run, fn ->
       with {:ok, target} <- calendar_target(calendar),
            {:ok, request} <- reserve(id, room, target) do
-        case request.status do
-          "reserved" -> publish(request, calendar)
+        case request do
+          %{status: "reserved"} -> publish(request, calendar)
+          {:contested, request} -> resolve_contention(request, context)
           _ -> {:ok, project(request)}
         end
       end
@@ -123,8 +153,11 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
           })
         end
 
+      {:ok, _} when request.slot == @preferred ->
+        {:ok, {:contested, request}}
+
       {:ok, _} ->
-        offer_alternate(request)
+        {:error, :calendar_full}
 
       error ->
         error
@@ -141,7 +174,61 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
 
   defp claim(_request, _target), do: {:error, :booking_calendar_changed}
 
-  defp offer_alternate(%{slot: @preferred} = request) do
+  defp resolve_contention(request, context) do
+    with {:ok, proposal} <- propose_alternate(context) do
+      Repo.transact(fn ->
+        with {:ok, current} <- Ash.get(Request, request.id),
+             true <- current.revision == request.revision and current.status == "approved",
+             {:ok, saved} <- offer_alternate(current) do
+          {:ok, Map.put(project(saved), :alternate_proposal, proposal)}
+        else
+          false -> {:error, :booking_approval_changed}
+          {:error, _} = error -> error
+        end
+      end)
+    end
+  end
+
+  defp propose_alternate(context) do
+    start = at(@alternate, "00")
+    finish = at(@alternate, "30")
+    choice = %{"start" => start, "end" => finish}
+
+    params = %{
+      input: "Find the permitted alternate review time and return its exact start and end.",
+      output_schema: %{
+        "type" => "object",
+        "properties" => %{"start" => %{"type" => "string"}, "end" => %{"type" => "string"}},
+        "required" => ["start", "end"],
+        "additionalProperties" => false
+      },
+      tool_policy: %{requirement: :required},
+      limits: %{model_calls: 2, tool_rounds: 1, tool_calls: 1, retries: 0}
+    }
+
+    with {:ok,
+          %{
+            response: %{
+              status: :completed,
+              output: ^choice,
+              request_id: request,
+              tool_attempts: [attempt]
+            }
+          }} <-
+           Jido.Exec.run(
+             ReAct,
+             params,
+             Map.put(context, :alternate_window, %{start: start, end: finish})
+           ),
+         %{status: :ok, output: %{"windows" => [^choice]}, tool_call_id: call} <- attempt do
+      {:ok, %{window: choice, request: request, tool_call: call}}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :alternate_window_not_confirmed}
+    end
+  end
+
+  defp offer_alternate(request) do
     with {:ok, loom} <- Loom.Storage.get_run(request.run),
          {:ok, loom} <-
            Loom.open_wait(loom, %{kind: :operator_input, payload: %{state_key: :selection}}),
@@ -150,8 +237,6 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.Booking do
       Ash.update(request, %{slot: @alternate, status: "waiting", revision: request.revision + 1})
     end
   end
-
-  defp offer_alternate(_request), do: {:error, :calendar_full}
 
   defp publish(request, calendar) do
     slot = request.slot

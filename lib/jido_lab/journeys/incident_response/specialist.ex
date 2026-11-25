@@ -1,14 +1,21 @@
 defmodule Jido.Lab.Journeys.IncidentResponse.Specialist do
   @moduledoc "Fetches a dependency report for the incident revision requested by the operator."
 
-  use Jido.Agent, name: "lab_incident_specialist"
+  use Jido.Agent, name: "lab_incident_specialist", plugins: [Jido.AI.Agent.Plugin]
+
+  import Jido.AI.Agent.Plugin, only: [ai: 1, reasoning: 1]
 
   alias Jido.{Connect, Joi, Signal}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Agent.Directive
   alias Jido.Connect.GitHub.Client.Transport
 
   state do
     schema(Joi.object(%{component: Joi.string()}))
+  end
+
+  ai do
+    reasoning(ReAct)
   end
 
   routes do
@@ -29,14 +36,17 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Specialist do
                    %{owner: "lab", name: component},
                    options
                  )
-               end) do
-          report = %{
-            "component" => component,
-            "revision" => revision,
-            "repo" => name,
-            "archived" => archived
-          }
-
+               end),
+             {:ok, report} <-
+               __MODULE__.assess_report(
+                 %{
+                   "component" => component,
+                   "revision" => revision,
+                   "repo" => name,
+                   "archived" => archived
+                 },
+                 context
+               ) do
           if component == "database" do
             signal =
               Signal.new!("incident.specialist.report", report,
@@ -54,6 +64,31 @@ defmodule Jido.Lab.Journeys.IncidentResponse.Specialist do
       reply("incident.specialist.report", from: output())
     end
   end
+
+  def assess_report(report, %{services: %{inference_client: client}} = context) do
+    params = %{
+      input: Jason.encode!(report),
+      instructions: "Summarize the supplied dependency record in one sentence.",
+      tool_policy: %{requirement: :disabled},
+      limits: %{model_calls: 1, retries: 0}
+    }
+
+    context = Map.put(context, :jido_ai_inference_client, client)
+
+    case Jido.Exec.run(ReAct, params, context) do
+      {:ok, %{response: %{status: :completed, output: assessment, request_id: request}}}
+      when is_binary(assessment) ->
+        {:ok, Map.merge(report, %{"assessment" => assessment, "assessment_request" => request})}
+
+      {:ok, %{response: %{status: status, reason_code: code}}} ->
+        {:error, {:specialist_assessment_failed, status, code}}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  def assess_report(report, _context), do: {:ok, report}
 end
 
 defmodule Jido.Lab.Journeys.IncidentResponse.Specialist.Request do

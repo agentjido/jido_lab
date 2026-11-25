@@ -5,7 +5,8 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.CalendarFixture do
   alias Jido.Connect.Google.Calendar.Normalizer
 
   def start(id, lose_reply? \\ false) do
-    Agent.start_link(fn -> %{events: [], creates: 0, lose_reply?: lose_reply?} end,
+    Agent.start_link(
+      fn -> %{events: [], creates: 0, availability: [], lose_reply?: lose_reply?} end,
       name: name(id)
     )
   end
@@ -13,6 +14,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.CalendarFixture do
   def name(id), do: {:global, {__MODULE__, id}}
   def events(id), do: Agent.get(name(id), & &1.events)
   def creates(id), do: Agent.get(name(id), & &1.creates)
+  def availability(id), do: Agent.get(name(id), & &1.availability)
 
   def cancel_event(id, event_id) do
     Agent.update(name(id), fn state ->
@@ -37,7 +39,8 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.CalendarFixture do
         status: :connected,
         scopes: [
           "https://www.googleapis.com/auth/calendar.events",
-          "https://www.googleapis.com/auth/calendar.events.readonly"
+          "https://www.googleapis.com/auth/calendar.events.readonly",
+          "https://www.googleapis.com/auth/calendar.events.freebusy"
         ]
       })
 
@@ -63,6 +66,26 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.CalendarFixture do
       nil -> {:error, Error.provider("Event not found", status: 404)}
       event -> public_event(event)
     end
+  end
+
+  def query_free_busy(%{calendar_ids: [calendar], time_min: start, time_max: finish} = input, id) do
+    events =
+      Agent.get_and_update(name(id), fn state ->
+        {state.events, %{state | availability: [input | state.availability]}}
+      end)
+
+    busy =
+      for event <- events,
+          event.calendar_id == calendar,
+          event.start < finish,
+          start < event.end,
+          do: %{"start" => event.start, "end" => event.end}
+
+    Normalizer.free_busy(%{
+      "timeMin" => start,
+      "timeMax" => finish,
+      "calendars" => %{calendar => %{"busy" => busy}}
+    })
   end
 
   def create_event(input, id) do

@@ -9,6 +9,11 @@ Send `realm.close` to the first agent. Check that its Realm rejects reads.
 The second agent must still return its own bytes and revision through the
 same `:work` binding name.
 
+The scripted inference test holds two model turns after they read the same
+initial revision. Both use the same tool-call IDs. The second turn stays
+open while the first finishes and closes its Realm. It then edits its own
+file. Independent reads verify the two versions.
+
 Run the Workbench **Test** tab or use the following command.
 
 ```sh

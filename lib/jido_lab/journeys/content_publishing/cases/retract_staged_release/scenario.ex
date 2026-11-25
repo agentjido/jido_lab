@@ -28,7 +28,8 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
           choices: ["revoke", "retain"]
         }
       ],
-      trace: true
+      trace: true,
+      inference: :fixture
     }
 
   @finalize "content.release.finalize"
@@ -137,16 +138,32 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
     ]
   end
 
-  defp options(state), do: [context: %{release_services: state.services}]
+  defp options(state),
+    do: [
+      context: %{
+        release_services: state.services,
+        jido_ai_inference_client: __MODULE__.DraftFixture
+      }
+    ]
 
   defp foreign_source_options(state) do
     options(put_in(state.services.source.repo, "other/releases"))
   end
 
-  defp staged(state, %{run_id: run, digest: digest}) do
+  defp staged(state, %{run_id: run, digest: digest, source_digest: source, model_request: request}) do
     with {:ok, manifest} <- Host.read(state.realm, "/manifest.txt"),
          ^digest <- Publishing.digest(manifest),
-         {:ok, %{digest: ^digest, approved_digest: nil, run_id: ^run}} <- saved(state),
+         %{body: body} <- ProviderFixture.snapshot(state.journal),
+         ^source <- Publishing.digest("Release #{state.services.source.tag}\n\n#{body}"),
+         true <- digest != source and is_binary(request),
+         {:ok,
+          %{
+            digest: ^digest,
+            approved_digest: nil,
+            run_id: ^run,
+            source_digest: ^source,
+            model_request: ^request
+          }} <- saved(state),
          {:ok, %{status: :waiting, event_log: events}} <- snapshot(state, run),
          %{agent_address: owner} <- AgentServer.snapshot(state.agent),
          {:ok, approval} <-
@@ -159,7 +176,12 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
            }) do
       {:ok,
        Map.merge(state, %{run_id: run, digest: digest, approval: approval, stage_events: events}),
-       [{"Manifest digest", digest}, {"Loom run", run}]}
+       [
+         {"Manifest digest", digest},
+         {"Source digest", source},
+         {"Model request", request},
+         {"Loom run", run}
+       ]}
     else
       result -> {:error, {:release_not_staged, result}}
     end
@@ -304,6 +326,15 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
   end
 
   defp saved(state), do: SQLite.in_run(state.id, fn -> Ash.get(Release, state.id) end)
+
+  defmodule DraftFixture do
+    use Jido.Lab.Inference.Fixture
+
+    def reply(%{content: [%{text: input}]}) do
+      %{"source" => source, "source_digest" => digest} = Jason.decode!(input)
+      {:object, %{"source_digest" => digest, "announcement" => "Release notes\n\n" <> source}}
+    end
+  end
 
   defp snapshot(state, run),
     do: SQLite.in_run(state.id, fn -> Loom.Storage.get_snapshot(:run, run) end)

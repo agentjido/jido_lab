@@ -15,7 +15,8 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
       packages: ~w(jido jido_connect ash_jido jido_praxis jido_ui),
       fixture: "Two tenant credentials and one GitHub repository ID",
       fields: [],
-      trace: true
+      trace: true,
+      inference: :fixture
     }
 
   @start "ops.connector.start"
@@ -112,9 +113,15 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
         observe_error: &wrong_connection/2
       },
       %Step{
+        label: "Reject a model tool call for the other tenant",
+        signal: {@rotate, & &1.approval},
+        call_options: &model_options(&1, __MODULE__.WrongTenant),
+        observe: &wrong_tool_scope/2
+      },
+      %Step{
         label: "Refresh the lease from the matching UI view",
         signal: {@rotate, & &1.approval},
-        call_options: &[context: %{provider: &1.renewal}],
+        call_options: &model_options(&1, __MODULE__.RotationFixture),
         observe: &rotated/2
       },
       %Step{
@@ -211,7 +218,27 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
     end
   end
 
-  defp rotated(state, %{tenant: "west", run: run, operation: operation}) do
+  defp model_options(state, client),
+    do: [context: %{provider: state.renewal, jido_ai_inference_client: client}]
+
+  defp wrong_tool_scope(state, %{tool: %{status: :error, error: %{"message" => message}}}) do
+    with true <- message =~ "rotation_scope_changed",
+         ["west-original", "east-original"] <- requests(state),
+         [] <- Elixir.Agent.get(state.journal, & &1.resolutions),
+         {:ok, %{rotated: false}} <- job(state, "west"),
+         {:ok, %{rotated: false}} <- job(state, "east") do
+      {:ok, state, [{"Provider requests", 2}, {"Credential resolutions", 0}]}
+    end
+  end
+
+  defp rotated(state, %{
+         request: request,
+         tool: %{
+           status: :ok,
+           output: %{"tenant" => "west", "run" => run, "operation" => operation},
+           tool_call_id: call
+         }
+       }) do
     with true <- run == state.west_run and operation == state.west.operation,
          [{resolved_operation, %{owner: owner, name: name}}] <-
            Elixir.Agent.get(state.journal, & &1.resolutions),
@@ -222,6 +249,8 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
        [
          {"Provider requests", 3},
          {"Waiting run", run},
+         {"Model request", request},
+         {"Tool call", call},
          {"Resolved operation", resolved_operation},
          {"Resolved target", owner <> "/" <> name}
        ]}
@@ -366,6 +395,28 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
   end
 
   defp requests(state), do: Elixir.Agent.get(state.journal, &Enum.reverse(&1.requests))
+
+  defmodule RotationFixture do
+    use Jido.Lab.Inference.Fixture
+
+    def reply(%{role: :user, content: [%{text: input}]}) do
+      {:tool, "renew-operation", "rotate_connector_lease", Jason.decode!(input)}
+    end
+
+    def reply(%{role: :tool, tool_call_id: "renew-operation"}), do: {:text, "Tool completed."}
+  end
+
+  defmodule WrongTenant do
+    use Jido.Lab.Inference.Fixture
+
+    def reply(%{role: :user, content: [%{text: input}]}) do
+      args = input |> Jason.decode!() |> Map.put("tenant", "east")
+      {:tool, "renew-operation", "rotate_connector_lease", args}
+    end
+
+    defdelegate reply(message),
+      to: Jido.Lab.Journeys.AgentOperations.RotateConnectorLease.RotationFixture
+  end
 
   defp request(%Plug.Conn{method: "GET", request_path: "/repos/lab/shared"} = conn, journal) do
     ["Bearer " <> token] = Plug.Conn.get_req_header(conn, "authorization")

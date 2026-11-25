@@ -14,7 +14,8 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
       packages: ~w(jido ash_jido jido_praxis jido_realm jido_ui),
       fixture: "Local Realm definitions, SQLite job and approval state, and two Jido workers",
       fields: [],
-      trace: true
+      trace: true,
+      inference: :fixture
     }
 
   @approve "ops.rollout.approve"
@@ -111,6 +112,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
         {"ops.rollout.stale-replacement", %{}},
         &stale/2
       ),
+      inspect_step("Hold the version 2 tool receipt", :retired_receipt, 2),
       {"Change the rollback artifact on disk", &change_rollback/1},
       %Step{
         step(
@@ -127,12 +129,13 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
       ),
       step(
         "Reject the old activation's completion",
-        {"ops.job.complete", &%{activation: &1.old_activation}},
+        {"ops.job.complete", &%{activation: &1.retired_receipt["activation"]}},
         &late/2
       ),
+      inspect_step("Read the restored worker's tool receipt", :current_receipt, 1),
       step(
         "Complete the job from the current activation",
-        {"ops.job.complete", &%{activation: &1.current_activation}},
+        {"ops.job.complete", &%{activation: &1.current_receipt["activation"]}},
         &finished/2
       ),
       {"Restart the worker after the job is complete", &restart_completed_worker/1},
@@ -159,6 +162,48 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
       observe: observe,
       call_options: fn state -> [context: %{rollout_services: state.services}] end
     }
+  end
+
+  defp inspect_step(label, receipt_key, release) do
+    %Step{
+      label: label,
+      signal: {"ops.job.inspect", %{}},
+      call_options: fn state ->
+        [
+          timeout: 30_000,
+          admission_timeout: 30_000,
+          context: %{
+            rollout_services: state.services,
+            jido_ai_inference_client: __MODULE__.ProbeFixture
+          }
+        ]
+      end,
+      observe: &inspected(&1, &2, receipt_key, release)
+    }
+  end
+
+  defp inspected(state, %{request: request, tool_call: call, receipt: receipt}, key, release) do
+    with %{"release" => ^release, "activation" => activation, "turn" => turn} <- receipt,
+         {:ok, worker} <- Jido.resolve_agent(Workers, state.services.canary),
+         %{agent_activation_id: ^activation} <- AgentServer.snapshot(worker),
+         {:ok, %{completed_by: nil}} <- record(state) do
+      {:ok, Map.put(state, key, receipt),
+       [
+         {"Activation", activation},
+         {"Worker turn", turn},
+         {"Model request", request},
+         {"Tool call", call}
+       ]}
+    end
+  end
+
+  defmodule ProbeFixture do
+    use Jido.Lab.Inference.Fixture
+
+    def reply(%{role: :user}), do: {:tool, "canary-inspection", "probe_canary_identity", %{}}
+
+    def reply(%{role: :tool, tool_call_id: "canary-inspection"}),
+      do: {:text, "Worker identity read."}
   end
 
   defp staged(state, %{digest: digest, run: run}) do
@@ -192,9 +237,8 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
     end
   end
 
-  defp advanced(state, %{activation: old, worker: id, release: 2}) do
-    {:ok, Map.put(state, :old_activation, old),
-     [{"Worker address", id}, {"Activation", old}, {"Canary version", 2}]}
+  defp advanced(state, %{activation: activation, worker: id, release: 2}) do
+    {:ok, state, [{"Worker address", id}, {"Activation", activation}, {"Canary version", 2}]}
   end
 
   defp probes(state) do
@@ -247,9 +291,9 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
 
   defp rejected_rollback(_state, error), do: {:error, error}
 
-  defp restored(state, %{activation: current, worker: id, release: 1})
-       when current != state.old_activation do
-    with {:ok, %{phase: "restored", completed_by: nil}} <- record(state),
+  defp restored(state, %{activation: current, worker: id, release: 1}) do
+    with true <- current != state.retired_receipt["activation"],
+         {:ok, %{phase: "restored", completed_by: nil}} <- record(state),
          {:ok, %{release: 1}} <- probe(state.services.canary, "queue") do
       {:ok, Map.put(state, :current_activation, current),
        [{"Worker address", id}, {"Activation", current}, {"Canary queue", "Passed"}]}
@@ -260,7 +304,8 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
 
   defp late(state, %{status: :stale}) do
     with {:ok, %{completed_by: nil}} <- record(state) do
-      {:ok, state, [{"Job", "Pending"}, {"Discarded activation", state.old_activation}]}
+      {:ok, state,
+       [{"Job", "Pending"}, {"Discarded activation", state.retired_receipt["activation"]}]}
     end
   end
 

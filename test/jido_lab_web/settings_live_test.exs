@@ -27,7 +27,7 @@ defmodule Jido.Lab.Web.SettingsLiveTest do
     |> form("#model-settings", settings: %{mode: "hosted", model: "openai:gpt-5-nano"})
     |> render_submit()
 
-    assert has_element?(settings, "#active-model", "openai:gpt-5-nano")
+    assert has_element?(settings, "#settings_model[value='openai:gpt-5-nano']")
 
     settings
     |> form("#model-settings", settings: %{mode: "lmstudio"})
@@ -37,9 +37,49 @@ defmodule Jido.Lab.Web.SettingsLiveTest do
     |> form("#model-settings", settings: %{mode: "lmstudio", model: "qwen/qwen3.8-27b"})
     |> render_submit()
 
-    assert Settings.current() == %{"mode" => "lmstudio", "model" => "qwen/qwen3.8-27b"}
+    selection = Settings.current()
+    assert selection["mode"] == "lmstudio"
+    assert selection["model"] == "qwen/qwen3.8-27b"
+    assert Settings.enabled?(selection) == Settings.enabled?(original)
+
     {:ok, reopened, _html} = live(recycle(conn), "/settings")
-    assert has_element?(reopened, "#active-model", "LM Studio · qwen/qwen3.8-27b")
+    assert has_element?(reopened, "#settings_model[value='qwen/qwen3.8-27b']")
+  end
+
+  test "the header switches inference across pages and keeps the saved model", %{conn: conn} do
+    original = Settings.current()
+    on_exit(fn -> Settings.save(original) end)
+    assert {:ok, _} = Settings.save(%{"mode" => "lmstudio", "model" => "qwen/qwen3.8-27b"})
+
+    {:ok, workbench, _html} = live(conn, "/workbench/req-llm-verified-patch")
+    {:ok, settings, _html} = live(recycle(conn), "/settings")
+    assert has_element?(workbench, "#inference-mode button[aria-pressed=true]", "Live LLM")
+    assert has_element?(workbench, "#wb-run-inference strong", "Live LLM")
+    assert has_element?(workbench, "#wb-run-inference", "LM Studio · qwen/qwen3.8-27b")
+
+    workbench |> element("#inference-mode button", "Offline") |> render_click()
+
+    assert Inference.agent_options([]) == {:error, :offline}
+    assert Inference.generate_text("Hello") == {:error, :offline}
+    assert Settings.current()["model"] == "qwen/qwen3.8-27b"
+    assert has_element?(settings, "#inference-mode button[aria-pressed=true]", "Offline")
+    assert has_element?(workbench, "#wb-run-inference strong", "Scripted LLM responses")
+    assert has_element?(workbench, "#wb-run-inference", "Switch to Live LLM in the header")
+
+    settings |> element("#inference-mode button", "Live LLM") |> render_click()
+
+    assert {:ok, "lmstudio:qwen/qwen3.8-27b", _} = Inference.agent_options([])
+    assert has_element?(workbench, "#inference-mode button[aria-pressed=true]", "Live LLM")
+    assert has_element?(workbench, "#wb-run-inference strong", "Live LLM")
+
+    {:ok, signal_only, _html} = live(recycle(conn), "/workbench/req-llm-preserve-concurrent-edit")
+    assert has_element?(signal_only, "#wb-run-inference", "No LLM")
+
+    for id <- ~w(req-llm-fix-regression-test req-llm-review-patch req-llm-trace-lookup) do
+      {:ok, scenario, _html} = live(recycle(conn), "/workbench/#{id}")
+      assert has_element?(scenario, "#wb-run-inference strong", "Live LLM")
+      assert has_element?(scenario, "#wb-run-inference", "LM Studio · qwen/qwen3.8-27b")
+    end
   end
 
   test "uses the saved model and returns the ReqLLM response with caller options" do

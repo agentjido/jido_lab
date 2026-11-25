@@ -653,6 +653,54 @@ All 18 PRs in this batch merged on November 24, 2026. Findings 009, 017,
   · [Continuations](../../../jido_core/jido/guides/storage/flow-continuations.md#L169)
   · [Rollout fixture](../../lib/jido_lab/journeys/agent_operations/cases/rollback_worker_rollout/scenario.ex)
 
+### LAB-EDGE-023 · Program Realm bindings prevent durable agent turns
+
+- **Package and revisions** — `jido_realm` at
+  `e99e5802644fe775ada851f06ab732fbf49d4feb` with `jido` at
+  `b0e63c543dc78a312cc592d41d7ca0a605b5dd7b`.
+- **Found in** — SDK inference round 4, `req-llm-resume-approval`.
+- **Reproduction** — Start `Workspace.start/0` for its memory Realm Session.
+  Start a Jido instance with `Jido.Persistence.File` and configure the
+  Coding Agent's `:work` binding in `agent_server: [plugin_runtime_options: ...]`
+  as `work: [session: workspace.session, grants: [:read, :write]]`. Create
+  and activate the Coding Agent at a stable Address. Send `jido.ai.request`
+  with `tool_policy: %{review: ["edit"]}` and `PatchFixture` as its inference
+  client.
+- **Expected** — The SDK can bind a program Realm to a durable agent and
+  restore the binding for the same saved turn after restart.
+- **Observed** — The turn fails before model inference or file changes.
+  Jido reports `:non_portable_term` at
+  `[:continuation, :plugin_inputs, Jido.Realm.Plugin, :runtime, :bindings, "work", :target, 1]`.
+  Realm supplies the Session PID there. Core rejects it when it checks
+  the continuation for portable values.
+- **Impact and status** — Confirmed SDK integration gap. The program profile
+  accepts a Session PID. It needs a portable binding that the plugin can
+  resolve at execution time. File-only deployments can use an absolute
+  root path for a portable binding.
+  [Coding Agent](../../lib/jido_lab/journeys/coding_agent/agent.ex)
+  · [Workspace setup](../../lib/jido_lab/journeys/coding_agent/workspace.ex)
+
+### LAB-EDGE-024 · ReAct tool approval replay loses the saved result
+
+- **Package and revision** — `jido` at `b0e63c543dc78a312cc592d41d7ca0a605b5dd7b`.
+- **Found in** — SDK inference round 4, `req-llm-resume-approval`.
+- **Reproduction** — Run the scripted ReAct verification with a durable
+  Coding Agent and a file-only Realm. Submit a request with review for
+  `edit`. Restart the instance while the wait is open and send the matching
+  approval with `Jido.call/3`. Call again with the exact approval Signal,
+  including its original ID.
+- **Expected** — The exact retry returns the saved result, as in the
+  [durable wait example](../../../jido_core/jido/examples/13_durable_execution/13_06_durable_wait/README.md#L57).
+- **Observed** — The first call commits the original ReAct run. The exact
+  retry is admitted as a new turn that fails with `:unmatched_input`. It
+  causes zero edits. The final ReAct handoff has a new durable turn ID.
+- **Impact and status** — A caller that lost the approval response cannot
+  recover it by replaying the original Signal after the ReAct handoff.
+  The Lab checks the stable AI request and run IDs and the single edit in
+  the committed Thread. The fixture accepts the saved reply if the SDK
+  restores the exact replay contract.
+  [Scripted tool review test](../../lib/jido_lab/journeys/coding_agent/cases/req_llm_resume_approval/scenario_test.exs)
+
 ## Add an item
 
 Use the next `LAB-EDGE-NNN` ID. Include:

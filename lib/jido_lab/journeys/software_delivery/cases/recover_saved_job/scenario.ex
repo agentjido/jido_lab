@@ -28,9 +28,10 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.RecoverSavedJob do
         "Restart after a Harness edit, reject a changed artifact, and publish the checked commit.",
       primary_agent: %{module: Agent, file: "agent.ex"},
       packages: ~w(jido jido_harness jido_realm ash_jido jido_connect),
-      fixture: "Local ACP worker, Git checkout, SQLite, and GitHub fixture",
+      fixture: "Local ACP worker, scripted inference, Git checkout, SQLite, and GitHub fixture",
       fields: [],
-      trace: true
+      trace: true,
+      inference: :fixture
     }
 
   @stage "factory.saved.stage"
@@ -62,7 +63,8 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.RecoverSavedJob do
         base: state.base,
         checkout: state.checkout,
         github: ProviderFixture.github(journal, state.checkout),
-        worker: worker
+        worker: worker,
+        inference_client: __MODULE__.ReviewFixture
       }
 
       {:ok, Map.merge(state, %{agent: agent, journal: journal, services: services})}
@@ -197,14 +199,30 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.RecoverSavedJob do
     end
   end
 
-  defp accepted(state, %{candidate: commit, check_id: check, review_id: review}) do
-    with {:ok, ^commit} <- GitFixture.resolve(state.checkout, "candidate"),
+  defp accepted(state, %{
+         candidate: commit,
+         check_id: check,
+         review_id: review,
+         recovery_review: %{session: session, turn: turn, digest: digest, request: request}
+       }) do
+    with true <- session != state.session and is_binary(turn) and is_binary(request),
+         true <- digest == state.digest,
+         {:error, :not_found} <- Jido.Harness.Session.info(session),
+         {:ok, ^commit} <- GitFixture.resolve(state.checkout, "candidate"),
          {:ok, @proposed} <- GitFixture.read(state.checkout, commit, "README.md"),
          {:ok,
           %{candidate: ^commit, approved_commit: ^commit, check_id: ^check, review_id: ^review}} <-
            record(state) do
       {:ok, Map.put(state, :commit, commit),
-       [{"Checked commit", commit}, {"Check receipt", check}, {"Review receipt", review}]}
+       [
+         {"Checked commit", commit},
+         {"Check receipt", check},
+         {"Review receipt", review},
+         {"Recovery session", session},
+         {"Recovery turn", turn},
+         {"Reviewed digest", digest},
+         {"Model request", request}
+       ]}
     end
   end
 
@@ -219,4 +237,16 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.RecoverSavedJob do
 
   defp artifact(state), do: Path.join(state.checkout, Candidate.artifact_path())
   defp record(state), do: Storage.in_run(state.id, fn -> Ash.get(Job, state.id) end)
+
+  defmodule ReviewFixture do
+    use Jido.Lab.Inference.Fixture
+
+    def reply(%{content: [%{text: input}]}) do
+      %{"harness_session" => session, "harness_turn" => turn, "digest" => digest} =
+        Jason.decode!(input)
+
+      true = is_binary(session) and is_binary(turn)
+      {:object, %{"digest" => digest}}
+    end
+  end
 end

@@ -15,6 +15,8 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Release do
     attribute(:id, :string, primary_key?: true, allow_nil?: false, public?: true)
     attribute(:run_id, :string, allow_nil?: false, public?: true)
     attribute(:digest, :string, allow_nil?: false, public?: true)
+    attribute(:source_digest, :string, allow_nil?: false, public?: true)
+    attribute(:model_request, :string, allow_nil?: false, public?: true)
     attribute(:source_repo, :string, allow_nil?: false, public?: true)
     attribute(:source_tag, :string, allow_nil?: false, public?: true)
     attribute(:approved_digest, :string, public?: true)
@@ -34,6 +36,8 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Release do
         :id,
         :run_id,
         :digest,
+        :source_digest,
+        :model_request,
         :source_repo,
         :source_tag,
         :client_id,
@@ -50,7 +54,7 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Release do
       """
       CREATE TABLE IF NOT EXISTS content_releases (
         id TEXT PRIMARY KEY NOT NULL, run_id TEXT NOT NULL, digest TEXT NOT NULL,
-        source_repo TEXT NOT NULL, source_tag TEXT NOT NULL,
+        source_repo TEXT NOT NULL, source_tag TEXT NOT NULL, source_digest TEXT NOT NULL, model_request TEXT NOT NULL,
         client_id TEXT NOT NULL, first_room TEXT NOT NULL, second_room TEXT NOT NULL,
         approved_digest TEXT, first_message TEXT, second_message TEXT,
         second_pending INTEGER NOT NULL, deleted INTEGER NOT NULL

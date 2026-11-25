@@ -23,6 +23,12 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlotTest do
     assert evidence["Admit two requests for the same slot"]["Same provider message ID"]
     assert evidence["Deliver the two due signals concurrently"]["Contested bookings"] == 1
 
+    assert evidence["Deliver the two due signals concurrently"]["Availability tool call"] ==
+             "alternate-availability"
+
+    assert evidence["Deliver the two due signals concurrently"]["Alternate start"] ==
+             "2027-01-12T10:00:00Z"
+
     assert evidence["Reject an outdated click on the current approval surface"][
              "Outdated click refused by Jido UI"
            ]
@@ -32,6 +38,35 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlotTest do
     assert evidence["Book the alternate slot"]["Reservations"] == 2
     assert evidence["Replay both due signals and send the receipts"]["Provider events"] == 2
     assert evidence["Replay both due signals and send the receipts"]["Chat receipts"] == 2
+  end
+
+  @tag :lab_verification
+  test "a model cannot replace the confirmed Calendar window" do
+    entry = Map.put(Scenario.definition(), :module, Scenario)
+    assert {:ok, run} = Run.start(entry, %{"create_reply" => "normal"})
+
+    try do
+      assert %{status: :running, next: 2, state: state} = run |> Run.step() |> Run.step()
+      winner = Signal.new!("planning.slot.due", %{id: state.left.id}, source: "/lab/planning")
+      loser = Signal.new!("planning.slot.due", %{id: state.right.id}, source: "/lab/planning")
+
+      opts = [
+        context: %{calendar: state.calendar, jido_ai_inference_client: __MODULE__.WrongWindow}
+      ]
+
+      assert {:ok, %{status: "booked", slot: 9}} = Runtime.call(state.agent, winner, opts)
+
+      assert {:error, %{details: %{reason: :alternate_window_not_confirmed}}} =
+               Runtime.call(state.second, loser, opts)
+
+      assert {:ok, %{status: "approved", slot: 9, revision: 1}} =
+               SQLite.in_run(state.id, fn -> Ash.get(Request, state.right.id) end)
+
+      assert [_] = CalendarFixture.availability(state.id)
+      assert CalendarFixture.creates(state.id) == 1
+    after
+      Run.stop(run)
+    end
   end
 
   @tag :lab_verification
@@ -131,5 +166,16 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlotTest do
     after
       Run.stop(run)
     end
+  end
+
+  defmodule WrongWindow do
+    use Jido.Lab.Inference.Fixture
+
+    def reply(%{role: :tool}) do
+      {:object, %{"start" => "2027-01-12T09:00:00Z", "end" => "2027-01-12T09:30:00Z"}}
+    end
+
+    defdelegate reply(message),
+      to: Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot.AvailabilityFixture
   end
 end

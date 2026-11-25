@@ -10,16 +10,38 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidenceTest do
   alias Jido.Signal.Context
 
   @tag :lab_verification
-  test "a restarted conversation uses the current grant and scoped evidence" do
+  test "a held model answer cannot disclose withdrawn evidence and replay uses the current grant" do
     assert {:ok, run} = Run.start(Map.put(Scenario.definition(), :module, Scenario), %{})
     result = Run.complete(run)
     assert result.status == :passed, inspect(result.history, limit: :infinity)
     assert result.state == nil
 
     evidence = Map.new(result.history, fn {label, values} -> {label, Map.new(values)} end)
+    held = evidence["Withdraw the grant during inference"]
+
+    assert held["Held model evidence"] == [
+             %{
+               "title" => "Old dispatch instructions",
+               "url" => "https://example.invalid/instructions/1"
+             }
+           ]
+
+    assert held["Grant active"] == false
+    assert held["Held model answer"] =~ "https://example.invalid/instructions/1"
+    assert held["Delivered reply"] == "No current evidence is available."
+    assert held["Stale entries awaiting cleanup"] == 1
+
     replay = evidence["Restart the conversation and replay the same question"]
     assert replay["Revoked recall count"] == 0
-    assert replay["Response inputs"] == []
+    assert replay["Revoked model evidence"] == []
+
+    assert replay["Control model evidence"] == [
+             %{
+               "title" => "Current dispatch instructions",
+               "url" => "https://example.invalid/instructions/2"
+             }
+           ]
+
     assert replay["Rebuilt view"] == "No current evidence is available."
     assert replay["Current view"] =~ "https://example.invalid/instructions/2"
     assert replay["Chat replies"] == 2
@@ -33,6 +55,7 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidenceTest do
 
     completions = [
       evidence["Open the original conversation view"]["Original completion signal"],
+      held["Completion signal"],
       replay["Replay completion signal"],
       replay["Control completion signal"]
     ]

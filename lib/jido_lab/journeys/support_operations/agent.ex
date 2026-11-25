@@ -1,13 +1,31 @@
 defmodule Jido.Lab.Journeys.SupportOperations.Agent do
   @moduledoc "Routes support requests through current case authorization and revision checks."
 
-  use Jido.Agent, name: "lab_support_desk", plugins: [Jido.Chat.Plugin]
+  use Jido.Agent, name: "lab_support_desk", plugins: [Jido.Chat.Plugin, Jido.AI.Agent.Plugin]
+
+  import Jido.AI.Agent.Plugin, only: [ai: 1, reasoning: 1, tools: 1]
 
   alias Jido.{Chat, Joi}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Lab.Journeys.SupportOperations.{Escalation, Identity}
 
   state do
-    schema(Joi.object(%{run: Joi.string(), case_id: Joi.string()}))
+    schema(
+      Joi.object(%{
+        run: Joi.string(),
+        case_id: Joi.string(),
+        inference_client: Joi.atom() |> Joi.optional(),
+        github_provider: Joi.atom() |> Joi.optional()
+      })
+    )
+  end
+
+  ai do
+    reasoning(ReAct)
+
+    tools do
+      action(Escalation.ChatTool)
+    end
   end
 
   chat do
@@ -30,13 +48,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.Agent do
 
     route "jido.chat.message.received" do
       action message, schema: Chat.Signal.MessageReceived.schema(), context: context do
-        case message do
-          %{"text" => "Escalate this case"} ->
-            Escalation.request(context.agent_state, context.chat.principal)
-
-          _ ->
-            {:error, :unsupported_support_request}
-        end
+        Escalation.from_chat(message["text"], context)
       end
 
       state(:unchanged)

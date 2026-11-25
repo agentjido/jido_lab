@@ -14,17 +14,18 @@ defmodule Jido.Lab.Journeys.DocumentWork.Import do
     attribute(:ref, :map, public?: true, allow_nil?: false)
     attribute(:digest, :string, public?: true)
     attribute(:completed, :boolean, public?: true, default: false)
+    attribute(:model_request, :string, public?: true)
   end
 
   actions do
-    defaults([:read, create: [:id, :ref], update: [:digest, :completed]])
+    defaults([:read, create: [:id, :ref], update: [:digest, :completed, :model_request]])
   end
 
   def start(id, file) do
     SQLite.start(id, file, [
       """
       CREATE TABLE IF NOT EXISTS attachment_imports (
-        id TEXT PRIMARY KEY NOT NULL, ref TEXT NOT NULL, digest TEXT, completed INTEGER NOT NULL
+        id TEXT PRIMARY KEY NOT NULL, ref TEXT NOT NULL, digest TEXT, completed INTEGER NOT NULL, model_request TEXT
       )
       """
     ])

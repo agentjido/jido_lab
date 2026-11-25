@@ -6,6 +6,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMFixRegressionTest do
     sources: [
       "../../agent.ex",
       "../../file_tools.ex",
+      "../../run_check.ex",
       "../../workspace.ex",
       "../../patch_fixture.ex",
       "../../fixtures/map_access.ex.txt",
@@ -19,7 +20,8 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMFixRegressionTest do
         focus: "reasoning Jido.AI.Reasoning.ReAct"
       },
       summary: "Run a failing regression test, apply a patch, then test the observed revision.",
-      packages: ~w(jido jido_realm req_llm),
+      packages: ~w(jido jido_realm jido_shell req_llm),
+      inference: :lab_settings,
       fixture: "Memory Realm and a standalone ExUnit regression suite"
     }
 
@@ -29,7 +31,9 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMFixRegressionTest do
            Workspace.start(
              files: %{PatchFixture.regression_path() => PatchFixture.regression_test()}
            ) do
-      check_baseline(workspace)
+      workspace
+      |> Map.merge(Workspace.inference(PatchFixture))
+      |> check_baseline()
     end
   end
 
@@ -57,11 +61,13 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMFixRegressionTest do
 
   @impl true
   def steps do
+    issue = PatchFixture.issue()
+
     [
       %Step{
         label: "Fix the failing regression and rerun ExUnit",
-        signal: Agent.request_signal!(%{input: PatchFixture.issue()}),
-        call_options: Workspace.inference_options(PatchFixture),
+        signal: {"jido.ai.request", &Agent.request_signal!(Map.put(&1.request, :input, issue))},
+        call_options: & &1.call_options,
         observe: &check_fixed_revision/2
       }
     ]
@@ -83,6 +89,7 @@ defmodule Jido.Lab.Journeys.CodingAgent.ReqLLMFixRegressionTest do
          true <- output =~ "Regression checks: 3/3 passed" do
       {:ok, workspace,
        [
+         {"Inference", workspace.inference},
          {"Before revision", before.revision},
          {"Before ExUnit", workspace.baseline_test.output},
          {"Tested revision", revision},

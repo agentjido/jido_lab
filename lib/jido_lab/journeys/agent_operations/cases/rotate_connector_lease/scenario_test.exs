@@ -15,6 +15,12 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLeaseTest do
     assert evidence["Reject a new call with the expired lease"]["Provider requests"] == 2
     assert evidence["Reject a different connection in the same tenant"]["Provider requests"] == 2
 
+    assert evidence["Reject a model tool call for the other tenant"]["Credential resolutions"] ==
+             0
+
+    assert evidence["Refresh the lease from the matching UI view"]["Tool call"] ==
+             "renew-operation"
+
     assert evidence["Refresh the lease from the matching UI view"]["Resolved operation"] ==
              "github.repo.get"
 

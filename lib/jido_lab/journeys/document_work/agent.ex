@@ -1,13 +1,20 @@
 defmodule Jido.Lab.Journeys.DocumentWork.Agent do
   @moduledoc "Routes Chat attachments and reviewed document changes."
 
-  use Jido.Agent, name: "lab_document_worker", plugins: [Jido.Chat.Plugin]
+  use Jido.Agent, name: "lab_document_worker", plugins: [Jido.Chat.Plugin, Jido.AI.Agent.Plugin]
+
+  import Jido.AI.Agent.Plugin, only: [ai: 1, reasoning: 1]
 
   alias Jido.{Chat, Joi}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Lab.Journeys.DocumentWork.{Attachment, AttachmentFixture, Review}
 
   state do
     schema(Joi.object(%{run: Joi.string()}))
+  end
+
+  ai do
+    reasoning(ReAct)
   end
 
   chat do
@@ -48,7 +55,7 @@ defmodule Jido.Lab.Journeys.DocumentWork.Agent do
 
     route "documents.review.stage" do
       action %{}, context: context do
-        Review.stage(context.agent_state.run, context.docs)
+        Review.stage(context.agent_state.run, context.docs, context)
       end
 
       state(:unchanged)
@@ -90,6 +97,17 @@ defmodule Jido.Lab.Journeys.DocumentWork.Agent do
 
       state(:unchanged)
       reply("documents.attachment.completed", from: output())
+    end
+
+    route "documents.attachment.review" do
+      action %{id: id, digest: digest},
+        schema: Joi.object(%{id: Joi.string(), digest: Joi.string()}),
+        context: context do
+        Attachment.review(context.agent_state.run, id, digest, context)
+      end
+
+      state(:unchanged)
+      reply("documents.attachment.reviewed", from: output())
     end
   end
 end

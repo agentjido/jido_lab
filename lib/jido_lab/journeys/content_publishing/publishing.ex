@@ -2,6 +2,7 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
   @moduledoc "Checks source availability against the approved manifest."
 
   alias Jido.{Chat, Connect}
+  alias Jido.AI.Reasoning.ReAct
   alias Jido.Connect.GitHub.Client.Transport
   alias Jido.Lab.Journeys.ContentPublishing.{Playbook, Release}
   alias Jido.Lab.SQLite
@@ -10,11 +11,11 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
 
   @path "/manifest.txt"
 
-  def stage(id, services) do
+  def stage(id, services, context) do
     SQLite.in_run(id, fn ->
       case Ash.get(Release, id, not_found_error?: false) do
         {:ok, nil} ->
-          stage_release(id, services)
+          stage_release(id, services, context)
 
         {:ok, release} ->
           with :ok <- validate_destinations(release, services),
@@ -27,12 +28,16 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
     end)
   end
 
-  defp stage_release(id, services) do
-    with {:ok, manifest} when is_binary(manifest) <- source(services.source),
+  defp stage_release(id, services, context) do
+    with {:ok, bytes} when is_binary(bytes) <- source(services.source),
+         source_digest = digest(bytes),
+         {:ok, manifest, request} <- draft(bytes, source_digest, context),
          :ok <- Host.write(services.realm, @path, manifest) do
       attrs = %{
         id: id,
         digest: digest(manifest),
+        source_digest: source_digest,
+        model_request: request,
         run_id: Jido.Id.uuid7(),
         source_repo: services.source.repo,
         source_tag: services.source.tag
@@ -47,6 +52,44 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
     else
       {:ok, nil} -> {:error, :source_unavailable}
       {:error, _} = error -> error
+    end
+  end
+
+  defp draft(bytes, source_digest, context) do
+    params = %{
+      input: Jason.encode!(%{source: bytes, source_digest: source_digest}),
+      instructions:
+        "Write a short release announcement from this source. Return the original source digest.",
+      output_schema: %{
+        "type" => "object",
+        "properties" => %{
+          "source_digest" => %{"type" => "string"},
+          "announcement" => %{"type" => "string"}
+        },
+        "required" => ["source_digest", "announcement"],
+        "additionalProperties" => false
+      },
+      tool_policy: %{requirement: :disabled},
+      limits: %{model_calls: 1, retries: 0}
+    }
+
+    case Jido.Exec.run(ReAct, params, context) do
+      {:ok,
+       %{
+         response: %{
+           status: :completed,
+           request_id: request,
+           output: %{"source_digest" => ^source_digest, "announcement" => text}
+         }
+       }}
+      when byte_size(text) in 1..4096 ->
+        {:ok, text, request}
+
+      {:ok, _} ->
+        {:error, :release_draft_source_mismatch}
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -72,7 +115,8 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
   defp approve_release(%{digest: digest} = release, services) do
     with {:ok, bytes} <- Host.read(services.realm, @path),
          ^digest <- digest(bytes),
-         {:ok, ^bytes} <- source(services.source),
+         {:ok, current} <- source(services.source),
+         :ok <- validate_source_bytes(release, current),
          {:ok, pending} <- prepare_first_destination(release),
          {:ok, message} <- announce(services.chat, pending.first_room, bytes),
          {:ok, saved} <- save(pending, %{first_message: message}) do
@@ -120,6 +164,12 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
   defp validate_source(%{source_repo: repo, source_tag: tag}, %{repo: repo, tag: tag}), do: :ok
   defp validate_source(_release, _source), do: {:error, :release_source_changed}
 
+  defp validate_source_bytes(release, current) do
+    if is_binary(current) and digest(current) == release.source_digest,
+      do: :ok,
+      else: {:error, :release_source_changed}
+  end
+
   defp finalization(%{first_message: nil}, _services),
     do: {:error, :first_announcement_unconfirmed}
 
@@ -136,7 +186,7 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
     with {:ok, manifest} <- Host.read(services.realm, @path),
          true <- digest(manifest) == release.approved_digest,
          {:ok, current} <- source(services.source) do
-      decision = if current == manifest, do: :publish, else: :retract
+      decision = if validate_source_bytes(release, current) == :ok, do: :publish, else: :retract
       {:ok, %{decision: decision, release: release, manifest: manifest}}
     else
       false -> {:error, :manifest_changed}
@@ -213,5 +263,15 @@ defmodule Jido.Lab.Journeys.ContentPublishing.Publishing do
   def digest(content), do: :crypto.hash(:sha256, content) |> Base.encode16(case: :lower)
 
   defp evidence(release),
-    do: Map.take(release, [:id, :run_id, :digest, :first_message, :second_message, :deleted])
+    do:
+      Map.take(release, [
+        :id,
+        :run_id,
+        :digest,
+        :source_digest,
+        :model_request,
+        :first_message,
+        :second_message,
+        :deleted
+      ])
 end

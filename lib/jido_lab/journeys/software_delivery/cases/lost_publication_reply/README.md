@@ -1,7 +1,7 @@
 # Recover a factory after a lost publication reply
 
 Submit a Telegram issue, run a Harness worker in a local Realm, and check the
-resulting Git commit. Approve that commit with a Jido UI Intent that resumes a
+resulting Git commit. Approve that commit with a Jidoka UI Intent that resumes a
 versioned Loom run. Use Jido Connect to request a draft pull request. The
 GitHub fixture returns a failed reply after it creates the draft. Stop the
 agent and close the database connection, then restart both. Replay the issue

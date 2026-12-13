@@ -13,7 +13,7 @@ defmodule Jido.Lab.CodingSessionConsole do
   alias Jido.Harness.{Event, Session}
   alias Jido.Lab.{ACPFixture, Runtime, ScriptedReview}
   alias Jido.Lab.CodingSessionConsole.Console
-  alias Jido.UI.Interaction
+  alias Jidoka.UI.Interaction
 
   @timeout 5_000
 
@@ -26,8 +26,8 @@ defmodule Jido.Lab.CodingSessionConsole do
         file: "agent.ex",
         focus: ~s(route "lab.coding_session.deny")
       },
-      summary: "Replay an interactive Harness session and deny a fixture write in Jido UI.",
-      packages: ~w(jido jido_harness jido_ui),
+      summary: "Replay an interactive Harness session and deny a fixture write in Jidoka UI.",
+      packages: ~w(jido jido_harness jidoka_ui),
       fixture: "Local ACP executable, interactive Harness session, and scripted evidence review"
     }
   end

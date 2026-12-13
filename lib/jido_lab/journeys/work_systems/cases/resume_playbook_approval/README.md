@@ -1,7 +1,7 @@
 # Resume a playbook from UI approval
 
 Save the run and its approval wait through the AshJido store. Open its
-Jido UI action, stop the agent, and reopen SQLite. Submit the original
+Jidoka UI action, stop the agent, and reopen SQLite. Submit the original
 typed action. The stored run closes the same wait and releases the
 cycle-count procedure.
 

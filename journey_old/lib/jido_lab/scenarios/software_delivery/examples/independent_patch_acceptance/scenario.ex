@@ -14,8 +14,8 @@ defmodule Jido.Lab.IndependentPatchAcceptance do
   alias Jido.Lab.Journeys.SoftwareDelivery.CodingRun
   alias Jido.Lab.IndependentPatchAcceptance.Verdict
   alias Jido.Realm.Host, as: Realm
-  alias Jido.UI
-  alias Jido.UI.{Catalog.Basic, Renderer.Text, Surface}
+  alias Jidoka.UI
+  alias Jidoka.UI.{SurfaceCatalog.Basic, Renderer.Text, Surface}
 
   import ACPFixture, only: [git: 2]
 
@@ -42,7 +42,7 @@ defmodule Jido.Lab.IndependentPatchAcceptance do
         focus: ~s(route "lab.patch_acceptance.record")
       },
       summary: "Grade two exact Harness commits with fixed tests in a separate checkout.",
-      packages: ~w(jido ash_jido jido_harness jido_realm jido_ui),
+      packages: ~w(jido ash_jido jido_harness jido_realm jidoka_ui),
       fixture: "Local Git and Elixir ACP fixture with scripted evidence review"
     }
   end

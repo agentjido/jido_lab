@@ -1,7 +1,7 @@
 # Coding session console
 
 An interactive Harness session receives a fixture progress update and a
-provider permission request. Jido UI renders these events. A reconnected
+provider permission request. Jidoka UI renders these events. A reconnected
 viewer renders the same sequence from the Harness journal.
 
 ## Expected result

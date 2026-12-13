@@ -1,6 +1,6 @@
 defmodule Jido.Lab.InvoiceApproval.Review do
-  alias Jido.UI
-  alias Jido.UI.{Catalog, Interaction, Surface}
+  alias Jidoka.UI
+  alias Jidoka.UI.{Interaction, Surface, SurfaceCatalog}
 
   def surface(invoice, owner) do
     catalog = catalog()
@@ -61,8 +61,8 @@ defmodule Jido.Lab.InvoiceApproval.Review do
   end
 
   def catalog do
-    basic = Catalog.Basic.catalog()
-    capability = Catalog.Capability.new!(%{id: "invoice.approve", event: "lab.invoice.approve"})
-    Catalog.new!(basic.id, basic.components, %{capability.id => capability})
+    basic = SurfaceCatalog.Basic.catalog()
+    capability = SurfaceCatalog.Capability.new!(%{id: "invoice.approve", event: "lab.invoice.approve"})
+    SurfaceCatalog.new!(basic.id, basic.components, %{capability.id => capability})
   end
 end

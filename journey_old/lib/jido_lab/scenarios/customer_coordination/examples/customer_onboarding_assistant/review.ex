@@ -1,14 +1,14 @@
 defmodule Jido.Lab.CustomerOnboardingAssistant.Review do
-  alias Jido.UI
-  alias Jido.UI.{Catalog, Interaction, Surface}
+  alias Jidoka.UI
+  alias Jidoka.UI.{Interaction, Surface, SurfaceCatalog}
 
   def surface(draft, owner) do
-    basic = Catalog.Basic.catalog()
+    basic = SurfaceCatalog.Basic.catalog()
 
     capability =
-      Catalog.Capability.new!(%{id: "onboarding.approve", event: "lab.onboarding.approve"})
+      SurfaceCatalog.Capability.new!(%{id: "onboarding.approve", event: "lab.onboarding.approve"})
 
-    catalog = Catalog.new!(basic.id, basic.components, %{capability.id => capability})
+    catalog = SurfaceCatalog.new!(basic.id, basic.components, %{capability.id => capability})
 
     definition =
       UI.define!(

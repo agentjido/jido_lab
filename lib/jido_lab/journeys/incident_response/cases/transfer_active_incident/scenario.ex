@@ -18,7 +18,7 @@ defmodule Jido.Lab.Journeys.IncidentResponse.TransferActiveIncident do
       id: "transfer-active-incident",
       summary: "Transfer an incident during a parallel investigation and reject an old approval.",
       primary_agent: %{module: Agent, file: "agent.ex"},
-      packages: ~w(jido ash_jido jido_praxis jido_connect jido_realm jido_chat jido_ui),
+      packages: ~w(jido ash_jido jido_praxis jido_connect jido_realm jido_chat jidoka_ui),
       fixture: "Two specialists, a local evidence Realm, SQLite, and Connect and Chat fixtures",
       fields: [],
       inference: :fixture,

@@ -1,7 +1,7 @@
 # Review a connector write
 
 A Jido agent reads a Google Docs revision and prepares a proposed change.
-It saves the draft and diff in a local Realm. Jido UI presents the draft
+It saves the draft and diff in a local Realm. Jidoka UI presents the draft
 and routes approval of the specific revision and prepared action.
 
 ## Expected result

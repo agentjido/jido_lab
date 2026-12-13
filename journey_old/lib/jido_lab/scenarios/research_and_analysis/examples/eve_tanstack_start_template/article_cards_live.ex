@@ -27,7 +27,7 @@ defmodule Jido.Lab.Web.ArticleCardsLive do
         </button>
       </div>
       <p :if={@error} role="alert">{@error}</p>
-      <Jido.UI.LiveView.surface :if={@surface} surface={@surface} components={Cards} />
+      <Jidoka.UI.LiveView.surface :if={@surface} surface={@surface} components={Cards} />
       <section :for={article <- @articles} id={article.id} class="panel">
         <h3>{article.title}</h3>
         <p>{article.summary}</p>
@@ -41,7 +41,7 @@ defmodule Jido.Lab.Web.ArticleCardsLive do
       {:ok, surface, _cards} ->
         assign(socket, surface: surface, error: nil)
 
-      {:error, %Jido.UI.Error{}} ->
+      {:error, %Jidoka.UI.Error{}} ->
         assign(socket, surface: nil, error: "A card needs a title and an article destination.")
 
       _ ->

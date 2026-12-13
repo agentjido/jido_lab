@@ -1,6 +1,6 @@
 # Escalate a case after ownership transfers
 
-The original owner requests escalation from Telegram and opens a Jido UI
+The original owner requests escalation from Telegram and opens a Jidoka UI
 approval for the Realm evidence. Transfer ownership and change the case
 revision. Replay the original UI approval and Chat delivery. Try the
 same Telegram sender ID from another account. The Ash policy gives neither

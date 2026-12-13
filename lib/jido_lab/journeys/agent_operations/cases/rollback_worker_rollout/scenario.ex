@@ -11,7 +11,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.RollbackWorkerRollout do
       id: "rollback-worker-rollout",
       primary_agent: %{module: Agent, file: "agent.ex"},
       summary: "Replace one worker at a stable address, catch a regression, and roll back.",
-      packages: ~w(jido ash_jido jido_praxis jido_realm jido_ui),
+      packages: ~w(jido ash_jido jido_praxis jido_realm jidoka_ui),
       fixture: "Local Realm definitions, SQLite job and approval state, and two Jido workers",
       fields: [],
       trace: true,

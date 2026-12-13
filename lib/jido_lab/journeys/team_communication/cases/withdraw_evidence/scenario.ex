@@ -1,5 +1,5 @@
 defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
-  alias Jido.{AgentServer, Chat, Memory, Signal, UI}
+  alias Jido.{AgentServer, Chat, Memory, Signal}
   alias Jido.Lab.{ConnectFixture, Runtime, SQLite}
   alias Jido.Lab.Chat.Telegram.Fixture, as: Telegram
   alias Jido.Lab.Journeys.TeamCommunication.{Agent, Evidence, Grant, MemoryStore}
@@ -7,7 +7,8 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
   alias Jido.Lab.Scenario.Step
   alias Jido.Memory.Store.ETS
   alias Jido.Realm.Host
-  alias Jido.UI.Catalog.Basic
+  alias Jidoka.UI
+  alias Jidoka.UI.SurfaceCatalog.Basic
 
   use Jido.Lab.Scenario,
     sources: ["../../agent.ex", "../../evidence.ex", "../../memory.ex", "../../record.ex"],
@@ -16,7 +17,7 @@ defmodule Jido.Lab.Journeys.TeamCommunication.WithdrawEvidence do
       summary:
         "Withdraw evidence during an answer and verify that a replay uses the current grant.",
       primary_agent: %{module: Agent, file: "agent.ex"},
-      packages: ~w(jido jido_chat jido_memory ash_jido jido_connect jido_realm jido_ui),
+      packages: ~w(jido jido_chat jido_memory ash_jido jido_connect jido_realm jidoka_ui),
       fixture: "Two Telegram conversations and a GitHub source on the second result page",
       fields: [],
       inference: :fixture,

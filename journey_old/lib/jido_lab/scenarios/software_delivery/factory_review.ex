@@ -1,11 +1,11 @@
 defmodule Jido.Lab.EveTemplates.EveSoftwareFactoryTemplate.Review do
-  alias Jido.UI
-  alias Jido.UI.{Catalog, Interaction, Surface}
+  alias Jidoka.UI
+  alias Jidoka.UI.{Interaction, Surface, SurfaceCatalog}
 
   def plan(job, owner) do
-    basic = Catalog.Basic.catalog()
-    capability = Catalog.Capability.new!(%{id: "factory.decision", event: "lab.factory.decision"})
-    catalog = Catalog.new!(basic.id, basic.components, %{capability.id => capability})
+    basic = SurfaceCatalog.Basic.catalog()
+    capability = SurfaceCatalog.Capability.new!(%{id: "factory.decision", event: "lab.factory.decision"})
+    catalog = SurfaceCatalog.new!(basic.id, basic.components, %{capability.id => capability})
 
     definition =
       UI.define!(

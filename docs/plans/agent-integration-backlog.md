@@ -16,7 +16,7 @@ one. The numbers in the Source column refer to the ranks in the
 | `jido_connect` | Read service data, handle service events, or call a scoped service action. Use the connector for the named service. |
 | `jido_harness` | Run a coding CLI and collect progress and results. The host records the job and can start a replacement run after a BEAM restart. |
 | `jido_realm` | Bind the agent to a file tree or a managed work environment. Use Memory for transient fixtures and a host-owned Local tree for files that must survive a process restart. |
-| `jido_ui` | Show committed agent state in a LiveView surface. Send operator input back as a typed Signal. |
+| `jidoka_ui` | Show committed agent state in a LiveView surface. Send operator input back as a typed Signal. |
 
 ## 01 · Telegram file intake
 

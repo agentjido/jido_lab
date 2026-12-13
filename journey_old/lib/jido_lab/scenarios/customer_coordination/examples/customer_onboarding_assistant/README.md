@@ -2,7 +2,7 @@
 
 A Jido agent reads a fixture HubSpot order and writes its checklist to
 a Google Docs draft. Ash stores the source revision and draft ID. A
-Jido UI action approves the current draft for a Slack handoff.
+Jidoka UI action approves the current draft for a Slack handoff.
 
 ## Expected result
 

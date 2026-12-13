@@ -5,7 +5,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
   alias Jido.Lab.Chat.Telegram.Fixture, as: Telegram
   alias Jido.Lab.Journeys.PlanningMonitoring.{Agent, CalendarFixture, Request, Reservation}
   alias Jido.Lab.Scenario.Step
-  alias Jido.UI.Interaction
+  alias Jidoka.UI.Interaction
 
   use Jido.Lab.Scenario,
     sources: [
@@ -19,7 +19,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
       summary:
         "Run two approved reservations for one slot and approve an alternate for the second request.",
       primary_agent: %{module: Agent, file: "agent.ex"},
-      packages: ~w(jido jido_chat ash_jido jido_connect jido_praxis jido_ui),
+      packages: ~w(jido jido_chat ash_jido jido_connect jido_praxis jidoka_ui),
       fixture: "Two Telegram conversations and a fixture Calendar",
       fields: [
         %{
@@ -250,10 +250,11 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlot do
 
     with {:ok, surface} <- ApprovalPanel.surface(address, panel(state.loser)),
          {:ok, interaction} <- Interaction.from_params(state.stale_approval.data),
-         {:error, %Jido.UI.Error{code: :stale_region}} <- Interaction.route(interaction, surface),
+         {:error, %Jidoka.UI.Error{code: :stale_region}} <-
+           Interaction.route(interaction, surface),
          {:ok, %{status: "waiting", revision: 2}} <- saved(state, state.loser.id),
          [_] <- CalendarFixture.events(state.id) do
-      {:ok, state, [{"Outdated click refused by Jido UI", true}, {"Provider events", 1}]}
+      {:ok, state, [{"Outdated click refused by Jidoka UI", true}, {"Provider events", 1}]}
     else
       result -> {:error, {:unexpected_ui_routing_result, result}}
     end

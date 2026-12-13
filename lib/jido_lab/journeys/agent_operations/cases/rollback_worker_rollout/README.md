@@ -1,7 +1,7 @@
 # Roll back a worker definition during rollout
 
 Store two trusted worker definitions in Realm. Approve the version 2 digest
-through Jido UI and a Loom approval. Replace the canary at its existing
+through Jidoka UI and a Loom approval. Replace the canary at its existing
 Jido address. Keep the control worker on version 1.
 
 The canary's queue probe fails on version 2. A replacement against the

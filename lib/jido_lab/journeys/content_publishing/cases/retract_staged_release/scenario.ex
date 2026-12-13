@@ -18,7 +18,7 @@ defmodule Jido.Lab.Journeys.ContentPublishing.RetractStagedRelease do
       id: "retract-staged-release",
       summary: "Recheck an approved source and recover its retraction after a lost Chat reply.",
       primary_agent: %{module: Agent, file: "agent.ex"},
-      packages: ~w(jido ash_jido jido_praxis jido_realm jido_chat jido_connect jido_ui),
+      packages: ~w(jido ash_jido jido_praxis jido_realm jido_chat jido_connect jidoka_ui),
       fixture: "Fixture release feed and Telegram, local Realm, and SQLite",
       fields: [
         %{

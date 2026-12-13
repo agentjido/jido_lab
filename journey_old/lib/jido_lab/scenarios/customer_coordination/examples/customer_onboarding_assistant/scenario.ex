@@ -2,7 +2,7 @@ defmodule Jido.Lab.CustomerOnboardingAssistant do
   use Jido.Lab.Scenario,
     sources: ["../../agent.ex", "../../onboarding.ex", "../../onboarding_record.ex"]
 
-  alias Jido.UI
+  alias Jidoka.UI
   alias Jido.Lab.{Runtime, ScriptedReview}
   alias Jido.Lab.Journeys.CustomerCoordination.Agent
   alias Jido.Lab.CustomerOnboardingAssistant.{Fixture, Record, Review}
@@ -19,7 +19,7 @@ defmodule Jido.Lab.CustomerOnboardingAssistant do
       summary:
         "Draft a HubSpot order checklist in Docs and send the current approved handoff to Slack.",
       packages:
-        ~w(jido ash_jido jido_chat jido_connect jido_connect_hubspot jido_connect_google_docs jido_ui),
+        ~w(jido ash_jido jido_chat jido_connect jido_connect_hubspot jido_connect_google_docs jidoka_ui),
       fixture: "HubSpot, Google Docs, and Slack fixtures with Ash ETS and scripted review"
     }
   end

@@ -4,7 +4,7 @@ defmodule Jido.Lab.InvoiceApproval.LinkedApproval do
   alias Jido.Lab.InvoiceApproval.{Invoice, Review}
   alias Jido.Lab.Journeys.ReviewAndApproval.Agent
   alias Jido.Lab.Chat.Telegram.Fixture
-  alias Jido.UI.Interaction
+  alias Jidoka.UI.Interaction
 
   def exercise do
     Runtime.with_agent(

@@ -2,7 +2,7 @@
 
 A managed Chat Runtime room stores message history. A viewer disconnects
 from notifications while another message arrives. It subscribes again and
-uses stored history to rebuild a Jido UI surface.
+uses stored history to rebuild a Jidoka UI surface.
 
 ## Expected result
 
@@ -15,7 +15,7 @@ account opens its own viewer and gets an empty transcript.
 
 Open `/workbench/web-chat-history` to see both rendered surfaces and the
 scripted model review. The fixture uses the Chat Memory storage adapter and
-the Jido UI text renderer.
+the Jidoka UI text renderer.
 
 ```sh
 mix test lib/jido_lab/scenarios/team_communication/examples/web_chat_history

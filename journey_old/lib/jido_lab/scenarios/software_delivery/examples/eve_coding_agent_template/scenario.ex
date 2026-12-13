@@ -9,11 +9,11 @@ defmodule Jido.Lab.EveTemplates.EveCodingAgentTemplate do
 
   alias Jido.Lab.Journeys.SoftwareDelivery.Agent
 
-  alias Jido.UI
+  alias Jidoka.UI
   alias Jido.Harness.{Event, Session}
   alias Jido.Lab.{ACPFixture, ScriptedReview}
   alias Jido.Lab.EveTemplates.EveCodingAgentTemplate.Fixture
-  alias Jido.UI.{Catalog.Basic, Renderer.Text, Surface}
+  alias Jidoka.UI.{SurfaceCatalog.Basic, Renderer.Text, Surface}
 
   import ACPFixture, only: [git: 2]
 
@@ -32,7 +32,7 @@ defmodule Jido.Lab.EveTemplates.EveCodingAgentTemplate do
       summary:
         "Start a coding session from Slack and tie the diff and passing test to one commit.",
       packages:
-        ~w(jido jido_chat jido_connect jido_connect_github jido_harness jido_realm jido_ui),
+        ~w(jido jido_chat jido_connect jido_connect_github jido_harness jido_realm jidoka_ui),
       fixture:
         "Local Slack and GitHub fixtures, disposable checkout, fake ACP, and scripted review",
       source_url:

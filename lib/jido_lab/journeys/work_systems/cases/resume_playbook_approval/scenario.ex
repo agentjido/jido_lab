@@ -10,8 +10,8 @@ defmodule Jido.Lab.Journeys.WorkSystems.ResumePlaybookApproval do
       id: "resume-playbook-approval",
       summary: "Restart the agent before UI approval and complete the same stored Loom run once.",
       primary_agent: %{module: Agent, file: "agent.ex"},
-      packages: ~w(jido jido_praxis ash_jido jido_ui),
-      fixture: "One SQLite-backed wait and a typed Jido UI interaction",
+      packages: ~w(jido jido_praxis ash_jido jidoka_ui),
+      fixture: "One SQLite-backed wait and a typed Jidoka UI interaction",
       fields: [],
       trace: true
     }

@@ -30,7 +30,7 @@ defmodule Jido.Lab.Journeys.PlanningMonitoring.ContestedSlotTest do
              "2027-01-12T10:00:00Z"
 
     assert evidence["Reject an outdated click on the current approval surface"][
-             "Outdated click refused by Jido UI"
+             "Outdated click refused by Jidoka UI"
            ]
 
     assert evidence["Reject the approval for the original slot"]["Alternate still waiting"]

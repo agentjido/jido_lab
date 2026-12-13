@@ -1,10 +1,11 @@
 defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
-  alias Jido.{AgentServer, Loom, Signal, UI}
+  alias Jido.{AgentServer, Loom, Signal}
   alias Jido.Connect.{Context, Error}
   alias Jido.Lab.{ApprovalPanel, ConnectFixture, Runtime, SQLite}
   alias Jido.Lab.Journeys.AgentOperations.{Agent, ConnectorJob}
   alias Jido.Lab.Scenario.Step
-  alias Jido.UI.Catalog.Basic
+  alias Jidoka.UI
+  alias Jidoka.UI.SurfaceCatalog.Basic
 
   use Jido.Lab.Scenario,
     sources: ["../../agent.ex", "../../connector.ex", "../../connector_job.ex"],
@@ -12,7 +13,7 @@ defmodule Jido.Lab.Journeys.AgentOperations.RotateConnectorLease do
       id: "rotate-connector-lease",
       summary: "Refresh an expired connector lease and match delayed receipts to their tenant.",
       primary_agent: %{module: Agent, file: "agent.ex"},
-      packages: ~w(jido jido_connect ash_jido jido_praxis jido_ui),
+      packages: ~w(jido jido_connect ash_jido jido_praxis jidoka_ui),
       fixture: "Two tenant credentials and one GitHub repository ID",
       fields: [],
       trace: true,

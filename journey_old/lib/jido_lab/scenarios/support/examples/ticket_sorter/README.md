@@ -1,6 +1,6 @@
 # Sort tickets and review a correction
 
-A Jido agent assigns labels to six support tickets. Jido UI projects the
+A Jido agent assigns labels to six support tickets. Jidoka UI projects the
 committed state into a review surface. The default run submits one fixture
 correction through the surface action and renders the next committed
 revision. A second use of the old interaction fails the revision check.

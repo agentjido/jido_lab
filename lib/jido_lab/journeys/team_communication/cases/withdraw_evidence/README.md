@@ -15,7 +15,7 @@ agent and replay its question through the Chat connection.
 
 The revoked conversation sends zero evidence records to the model. Each
 answer starts with a fresh Thread, so the original evidence cannot return
-through history. The rebuilt Jido UI view and Telegram reply show that
+through history. The rebuilt Jidoka UI view and Telegram reply show that
 there is no current evidence. A direct request for the original Realm copy
 fails under the current grant. The second conversation sends only its own
 current title and URL to the model and receives one reply.

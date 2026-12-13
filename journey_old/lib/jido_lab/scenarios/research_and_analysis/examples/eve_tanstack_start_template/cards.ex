@@ -1,10 +1,10 @@
 defmodule Jido.Lab.EveTemplates.EveTanstackStartTemplate.Cards do
   use Phoenix.Component
 
-  @behaviour Jido.UI.LiveView.ComponentSet
+  @behaviour Jidoka.UI.LiveView.ComponentSet
 
-  alias Jido.UI.Catalog
-  alias Jido.UI.LiveView.Components.Basic
+  alias Jidoka.UI.SurfaceCatalog
+  alias Jidoka.UI.LiveView.Components.Basic
 
   @impl true
   def catalog do
@@ -17,7 +17,7 @@ defmodule Jido.Lab.EveTemplates.EveTanstackStartTemplate.Cards do
         "summary" => Zoi.string()
       })
 
-    Catalog.new!("lab.article-cards/v1", Map.put(basic.components, "search_card", card), %{})
+    SurfaceCatalog.new!("lab.article-cards/v1", Map.put(basic.components, "search_card", card), %{})
   end
 
   @impl true

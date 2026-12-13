@@ -1,8 +1,8 @@
 defmodule Jido.Lab.ApprovalPanel do
-  @moduledoc "Routes an approval from a revisioned Jido UI Surface."
+  @moduledoc "Routes an approval from a revisioned Jidoka UI Surface."
 
-  alias Jido.UI
-  alias Jido.UI.{Catalog, Interaction, Surface}
+  alias Jidoka.UI
+  alias Jidoka.UI.{Interaction, Surface, SurfaceCatalog}
 
   def signal(owner, approval, values \\ %{}) do
     with {:ok, surface} <- surface(owner, approval),
@@ -12,12 +12,12 @@ defmodule Jido.Lab.ApprovalPanel do
   end
 
   def surface(owner, %{id: id, event: event, label: label, input: input, revision: revision}) do
-    basic = Catalog.Basic.catalog()
+    basic = SurfaceCatalog.Basic.catalog()
 
     capability =
-      Catalog.Capability.new!(%{id: id <> ".approve", event: event})
+      SurfaceCatalog.Capability.new!(%{id: id <> ".approve", event: event})
 
-    catalog = Catalog.new!(basic.id, basic.components, %{capability.id => capability})
+    catalog = SurfaceCatalog.new!(basic.id, basic.components, %{capability.id => capability})
 
     definition =
       UI.define!(

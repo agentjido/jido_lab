@@ -10,7 +10,7 @@ gets a commit in a temporary Git repository inside a Local Realm.
 Both candidates pass their own tests. A fixed suite runs each committed
 formatter in a separate checkout. It rejects the weakened assertion and
 accepts the implementation fix. An agent records each verdict in Ash with
-its exact commit. The workbench shows both records using Jido UI.
+its exact commit. The workbench shows both records using Jidoka UI.
 
 ## Run and verify
 

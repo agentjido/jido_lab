@@ -4,7 +4,7 @@ defmodule Jido.Lab.ConnectReviewWrite do
   alias Jido.Connect
   alias Jido.Lab.Journeys.DocumentWork.{Agent, DocsReview}
 
-  alias Jido.UI
+  alias Jidoka.UI
   alias Jido.Lab.ScriptedReview
   alias Jido.Lab.ConnectReviewWrite.{Fixture, Review}
 
@@ -17,7 +17,7 @@ defmodule Jido.Lab.ConnectReviewWrite do
       id: "connect-review-write",
       primary_agent: %{module: Agent, file: "agent.ex", focus: ~s(route "lab.docs_review.stage")},
       summary: "Review a Google Docs revision in UI and reject stale or changed writes.",
-      packages: ~w(jido jido_connect jido_connect_google_docs jido_realm jido_ui),
+      packages: ~w(jido jido_connect jido_connect_google_docs jido_realm jidoka_ui),
       fixture: "Google Docs revision and write journal, local Realm, and scripted review"
     }
   end

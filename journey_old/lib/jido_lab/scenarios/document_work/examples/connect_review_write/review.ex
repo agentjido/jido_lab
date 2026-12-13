@@ -1,6 +1,6 @@
 defmodule Jido.Lab.ConnectReviewWrite.Review do
-  alias Jido.UI
-  alias Jido.UI.{Catalog, Interaction, Surface}
+  alias Jidoka.UI
+  alias Jidoka.UI.{Interaction, Surface, SurfaceCatalog}
 
   def surface(snapshot) do
     catalog = catalog()
@@ -62,8 +62,8 @@ defmodule Jido.Lab.ConnectReviewWrite.Review do
   end
 
   def catalog do
-    basic = Catalog.Basic.catalog()
-    capability = Catalog.Capability.new!(%{id: "docs.approve", event: "lab.docs_review.approve"})
-    Catalog.new!(basic.id, basic.components, %{capability.id => capability})
+    basic = SurfaceCatalog.Basic.catalog()
+    capability = SurfaceCatalog.Capability.new!(%{id: "docs.approve", event: "lab.docs_review.approve"})
+    SurfaceCatalog.new!(basic.id, basic.components, %{capability.id => capability})
   end
 end

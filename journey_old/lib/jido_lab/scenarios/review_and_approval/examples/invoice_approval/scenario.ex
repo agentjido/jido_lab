@@ -10,19 +10,20 @@ defmodule Jido.Lab.InvoiceApproval do
 
   alias Jido.Lab.Journeys.ReviewAndApproval.Agent
 
-  alias Jido.{AgentServer, UI}
+  alias Jido.AgentServer
+  alias Jidoka.UI
   alias Jido.Lab.{Runtime, ScriptedReview}
   alias Jido.Lab.InvoiceApproval.{Invoice, LinkedApproval, Review}
-  alias Jido.UI.{Interaction, Renderer.Text}
+  alias Jidoka.UI.{Interaction, Renderer.Text}
 
   @impl true
   def definition do
     %{
       id: "invoice-approval",
       primary_agent: %{module: Agent, file: "agent.ex", focus: ~s(route "lab.invoice.approve")},
-      summary: "Pass the reviewed Jido UI revision to the Ash invoice approval action.",
-      packages: ~w(jido ash_jido jido_chat jido_ui),
-      fixture: "Ash invoice, Jido UI approval action, and scripted evidence review"
+      summary: "Pass the reviewed Jidoka UI revision to the Ash invoice approval action.",
+      packages: ~w(jido ash_jido jido_chat jidoka_ui),
+      fixture: "Ash invoice, Jidoka UI approval action, and scripted evidence review"
     }
   end
 

@@ -1,10 +1,11 @@
 defmodule Jido.Lab.TicketSorter do
   use Jido.Lab.Scenario, sources: ["../../agent.ex"]
 
-  alias Jido.{AgentServer, UI}
+  alias Jido.AgentServer
+  alias Jidoka.UI
   alias Jido.Lab.{Runtime, ScriptedReview}
   alias Jido.Lab.SupportDesk.CustomerAgent, as: Agent
-  alias Jido.UI.{Catalog, Interaction, Renderer.Text, Surface}
+  alias Jidoka.UI.{SurfaceCatalog, Interaction, Renderer.Text, Surface}
 
   @tickets [
     {"1", "Login denied"},
@@ -25,9 +26,9 @@ defmodule Jido.Lab.TicketSorter do
         focus: ~s(route "lab.ticket_sorter.sort")
       },
       summary:
-        "Sort six support tickets and apply a revision-checked correction through a Jido UI surface.",
-      packages: ~w(jido jido_ui),
-      fixture: "Six synthetic tickets, a Jido UI review surface, and scripted evidence review"
+        "Sort six support tickets and apply a revision-checked correction through a Jidoka UI surface.",
+      packages: ~w(jido jidoka_ui),
+      fixture: "Six synthetic tickets, a Jidoka UI review surface, and scripted evidence review"
     }
   end
 
@@ -120,12 +121,12 @@ defmodule Jido.Lab.TicketSorter do
   end
 
   def catalog do
-    basic = Catalog.Basic.catalog()
+    basic = SurfaceCatalog.Basic.catalog()
 
     capability =
-      Catalog.Capability.new!(%{id: "ticket.correct", event: "lab.ticket_sorter.correct"})
+      SurfaceCatalog.Capability.new!(%{id: "ticket.correct", event: "lab.ticket_sorter.correct"})
 
-    Catalog.new!(basic.id, basic.components, %{capability.id => capability})
+    SurfaceCatalog.new!(basic.id, basic.components, %{capability.id => capability})
   end
 
   defp prove(state) do

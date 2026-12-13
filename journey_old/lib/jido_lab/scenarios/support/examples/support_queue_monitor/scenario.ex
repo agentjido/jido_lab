@@ -5,8 +5,8 @@ defmodule Jido.Lab.SupportQueueMonitor do
 
   alias Jido.Lab.{Runtime, ScriptedReview}
   alias Jido.Lab.SupportQueueMonitor.Fixture
-  alias Jido.UI
-  alias Jido.UI.{Catalog.Basic, Renderer.Text, Surface}
+  alias Jidoka.UI
+  alias Jidoka.UI.{SurfaceCatalog.Basic, Renderer.Text, Surface}
 
   @successful_time "2026-11-22T12:00:00Z"
   @failed_time "2026-11-22T12:05:00Z"
@@ -21,7 +21,7 @@ defmodule Jido.Lab.SupportQueueMonitor do
         focus: ~s(route "lab.support_queue.refresh")
       },
       summary: "Keep the last good Zendesk counts when a refresh fails.",
-      packages: ~w(jido jido_connect jido_connect_zendesk jido_ui),
+      packages: ~w(jido jido_connect jido_connect_zendesk jidoka_ui),
       fixture: "Zendesk client with success and failure responses and scripted evidence review"
     }
   end

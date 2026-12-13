@@ -1,7 +1,7 @@
 # Support queue monitor
 
 A Jido agent refreshes a support queue through the Zendesk Connect
-provider and displays the ticket counts in Jido UI. The fixture succeeds
+provider and displays the ticket counts in Jidoka UI. The fixture succeeds
 first and returns an error on the next refresh.
 
 ## Expected result

@@ -14,7 +14,7 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
       id: "reconcile-reviewed-document",
       summary: "Rebase Chat feedback onto a concurrent provider edit and approve the new draft.",
       primary_agent: %{module: Agent, file: "agent.ex"},
-      packages: ~w(jido jido_chat jido_connect jido_realm ash_jido jido_ui),
+      packages: ~w(jido jido_chat jido_connect jido_realm ash_jido jidoka_ui),
       fixture: "A Telegram review and a Google Docs revision conflict",
       inference: :fixture,
       fields: [
@@ -177,7 +177,7 @@ defmodule Jido.Lab.Journeys.DocumentWork.ConcurrentReview do
          {:ok, ^draft} <- Host.read(state.realm, Review.draft_path()),
          ^digest <- Review.digest(draft),
          {:ok, %{base: ^rev, digest: ^digest, prepared: %{"id" => ^plan}}} <- record(state),
-         {:error, %Jido.UI.Error{code: :unexpected_values, details: %{values: ["plan_id"]}}} <-
+         {:error, %Jidoka.UI.Error{code: :unexpected_values, details: %{values: ["plan_id"]}}} <-
            ApprovalPanel.signal(owner, approval, %{"plan_id" => "browser-plan"}),
          {:ok, %{data: %{"input" => %{"plan_id" => ^plan}}} = signal} <-
            ApprovalPanel.signal(owner, approval) do

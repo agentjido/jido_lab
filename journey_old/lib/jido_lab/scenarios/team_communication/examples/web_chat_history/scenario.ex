@@ -7,8 +7,8 @@ defmodule Jido.Lab.WebChatHistory do
   alias Jido.Chat.Runtime.Signal.Room, as: RoomSignals
   alias Jido.Lab.{Runtime, ScriptedReview}
   alias Jido.Lab.WebChatHistory.ChatRuntime
-  alias Jido.UI
-  alias Jido.UI.{Catalog, Renderer.Text, Surface}
+  alias Jidoka.UI
+  alias Jidoka.UI.{SurfaceCatalog, Renderer.Text, Surface}
 
   @actor "operator"
   @room_fact "jido.chat.room.message"
@@ -22,8 +22,8 @@ defmodule Jido.Lab.WebChatHistory do
         file: "agent.ex",
         focus: ~s(route "lab.conversation.history")
       },
-      summary: "Rebuild a Jido UI chat surface from managed room history after reconnect.",
-      packages: ~w(jido jido_chat jido_ui),
+      summary: "Rebuild a Jidoka UI chat surface from managed room history after reconnect.",
+      packages: ~w(jido jido_chat jidoka_ui),
       fixture: "Managed Chat room and in-memory history with scripted evidence review"
     }
   end
@@ -165,7 +165,7 @@ defmodule Jido.Lab.WebChatHistory do
     view =
       UI.define!(%{
         name: "web-chat-history",
-        catalog: Catalog.Basic.catalog().id,
+        catalog: SurfaceCatalog.Basic.catalog().id,
         root: "messages",
         nodes: %{
           "messages" => %{component: "key_value", props: %{"entries" => UI.bind("/entries")}}

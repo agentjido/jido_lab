@@ -19,7 +19,7 @@ defmodule Jido.Lab.Journeys.SupportOperations.TransferCase do
       summary:
         "Transfer a case, reject old and cross-tenant requests, and escalate the new owner's evidence.",
       primary_agent: %{module: Agent, file: "agent.ex"},
-      packages: ~w(jido jido_chat ash_jido jido_realm jido_ui jido_connect),
+      packages: ~w(jido jido_chat ash_jido jido_realm jidoka_ui jido_connect),
       fixture: "Two Telegram accounts, a local Realm, and a GitHub issue fixture",
       fields: [],
       trace: true

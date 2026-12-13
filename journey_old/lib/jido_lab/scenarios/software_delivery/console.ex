@@ -1,6 +1,6 @@
 defmodule Jido.Lab.CodingSessionConsole.Console do
-  alias Jido.UI
-  alias Jido.UI.{Catalog, Interaction, Renderer.Text, Surface}
+  alias Jidoka.UI
+  alias Jidoka.UI.{SurfaceCatalog, Interaction, Renderer.Text, Surface}
 
   def render(owner, events, request) do
     catalog = catalog()
@@ -74,8 +74,8 @@ defmodule Jido.Lab.CodingSessionConsole.Console do
   defp detail(_), do: []
 
   defp catalog do
-    basic = Catalog.Basic.catalog()
-    capability = Catalog.Capability.new!(%{id: "coding.deny", event: "lab.coding_session.deny"})
-    Catalog.new!(basic.id, basic.components, %{capability.id => capability})
+    basic = SurfaceCatalog.Basic.catalog()
+    capability = SurfaceCatalog.Capability.new!(%{id: "coding.deny", event: "lab.coding_session.deny"})
+    SurfaceCatalog.new!(basic.id, basic.components, %{capability.id => capability})
   end
 end

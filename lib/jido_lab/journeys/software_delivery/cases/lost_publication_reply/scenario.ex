@@ -28,7 +28,7 @@ defmodule Jido.Lab.Journeys.SoftwareDelivery.LostPublicationReply do
       primary_agent: %{module: Agent, file: "agent.ex"},
       summary: "Recover the checked draft across a restart when the provider reply is lost.",
       packages:
-        ~w(jido ash_jido jido_chat jido_connect jido_harness jido_realm jido_ui jido_praxis),
+        ~w(jido ash_jido jido_chat jido_connect jido_harness jido_realm jidoka_ui jido_praxis),
       fixture: "Telegram and GitHub fixtures, local ACP worker, Git checkout, and SQLite",
       fields: [
         %{

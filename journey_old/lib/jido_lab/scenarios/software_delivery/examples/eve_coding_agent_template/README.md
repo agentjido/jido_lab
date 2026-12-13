@@ -9,7 +9,7 @@ creates a branch on a disposable file Realm for a Harness ACP session.
 The baseline test fails. A reference to an absent issue is rejected.
 The ACP fixture edits the README. The Lab commits that edit, runs the
 fixed test from the clean working tree, and confirms that HEAD stays
-the same. The Jido UI surface shows the branch, the diff, and the
+the same. The Jidoka UI surface shows the branch, the diff, and the
 passing test on that one commit. The sibling repository has the same
 commit and checksum and no working tree changes.
 

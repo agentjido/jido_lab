@@ -694,11 +694,11 @@ checkpoint record.
 
 ## 70. Verify stale approval at the native UI routing boundary
 
-**Finding.** The Calendar case sent a stale approval Signal to the agent. It exercised the business rule while skipping Jido UI's protection against clicks from an earlier panel revision.
+**Finding.** The Calendar case sent a stale approval Signal to the agent. It exercised the business rule while skipping Jidoka UI's protection against clicks from an earlier panel revision.
 
 **Practice.** Build the current surface from the saved request. Route the original interaction against that surface. Check the native stale-region error before sending a Signal. Keep the agent check for callers that already have an old Signal.
 
-**Check.** The [contested-slot case](../lib/jido_lab/journeys/planning_monitoring/cases/contested_slot/scenario_test.exs) verifies both boundaries. Jido UI refuses the old click, the agent refuses the old Signal, and the current approval still books one alternate slot. All six Calendar and playbook approval tests passed.
+**Check.** The [contested-slot case](../lib/jido_lab/journeys/planning_monitoring/cases/contested_slot/scenario_test.exs) verifies both boundaries. Jidoka UI refuses the old click, the agent refuses the old Signal, and the current approval still books one alternate slot. All six Calendar and playbook approval tests passed.
 
 ## 71. Collect specialist replies in a native Flow map
 
@@ -867,7 +867,7 @@ the 30 scenario guides and test tags passed. Live inference was excluded.
 
 **Check.** The [runner test](../test/jido_lab/run_test.exs) sends a signal that reads the saved revision. Cleanup stops the fixture agent and raises. The runner returns the committed trace and the observed revision with a separate failed cleanup row. All 18 runner and Workbench tests passed.
 
-## 89. Decode browser approval input through Jido UI
+## 89. Decode browser approval input through Jidoka UI
 
 **Finding.** The shared approval panel built an Interaction from trusted values. Its normal fixture path skipped the browser parameter decoder and did not exercise a submitted value that tried to replace the plan.
 

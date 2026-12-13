@@ -12,7 +12,7 @@ defmodule Jido.Lab.Journeys.WorkSystems.RecoverWorkCell do
       id: "recover-stockroom-cell",
       summary: "Recover the same Holon entry and apply a new budget before supplier dispatch.",
       primary_agent: %{module: Agent, file: "agent.ex"},
-      packages: ~w(jido jido_signal jido_praxis ash_jido jido_realm jido_connect jido_ui),
+      packages: ~w(jido jido_signal jido_praxis ash_jido jido_realm jido_connect jidoka_ui),
       fixture: "Two stockroom workers, local Realm files, SQLite, and a fixture supplier",
       fields: [],
       trace: true,

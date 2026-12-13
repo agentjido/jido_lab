@@ -27,7 +27,7 @@ defmodule Jido.Lab.EveTemplates.EveSoftwareFactoryTemplate do
       primary_agent: %{module: Agent, file: "agent.ex", focus: ~s(route "lab.factory.command")},
       summary: "Recover a reviewed documentation patch into one draft PR and Slack receipt.",
       packages:
-        ~w(jido ash_jido jido_chat jido_connect jido_connect_github jido_harness jido_realm jido_ui),
+        ~w(jido ash_jido jido_chat jido_connect jido_connect_github jido_harness jido_realm jidoka_ui),
       fixture:
         "Ash job record, fixture GitHub and Slack applications, two ACP candidates, and scripted review",
       source_url:

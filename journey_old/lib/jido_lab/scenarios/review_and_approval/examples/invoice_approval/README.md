@@ -1,6 +1,6 @@
 # Invoice approval
 
-The agent submits a revision from a Jido UI approval surface to an AshJido
+The agent submits a revision from a Jidoka UI approval surface to an AshJido
 Action. The invoice and its bill details share one Ash record. One update
 checks the reviewed revision and order total and assigns the sole bill ID.
 

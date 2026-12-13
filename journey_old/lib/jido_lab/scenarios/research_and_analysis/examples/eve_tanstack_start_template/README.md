@@ -1,6 +1,6 @@
 # Render structured search results as cards
 
-The Jido agent searches a fixed article index. Jido UI validates the three
+The Jido agent searches a fixed article index. Jidoka UI validates the three
 matching results and renders one card for each. Each link opens an article
 preview on the same page.
 

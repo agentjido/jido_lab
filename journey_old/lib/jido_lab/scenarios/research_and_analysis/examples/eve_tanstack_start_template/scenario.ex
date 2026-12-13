@@ -5,8 +5,8 @@ defmodule Jido.Lab.EveTemplates.EveTanstackStartTemplate do
 
   alias Jido.Lab.ScriptedReview
   alias Jido.Lab.EveTemplates.EveTanstackStartTemplate.Cards
-  alias Jido.UI
-  alias Jido.UI.Surface
+  alias Jidoka.UI
+  alias Jidoka.UI.Surface
 
   @articles [
     %{
@@ -45,7 +45,7 @@ defmodule Jido.Lab.EveTemplates.EveTanstackStartTemplate do
         focus: ~s(route "lab.article_search.find")
       },
       summary: "Render typed search cards with local destinations and reject a malformed card.",
-      packages: ~w(jido jido_ui),
+      packages: ~w(jido jidoka_ui),
       fixture: "Local article index and scripted evidence review",
       live_view: Jido.Lab.Web.ArticleCardsLive,
       source_url:

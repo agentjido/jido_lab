@@ -159,9 +159,9 @@ From the [original backlog](agent-example-backlog.md).
 The Lab resolves Jido at `e2c424df`, Chat at `6134155b`, Realm at
 `1650ae2e`, and Connect at `f10cf305` from the workspace. Local paths
 also include the working tree at test time. Tests before the GitHub digest
-used Connect at `c8be6972`. The [Mix lock](../../mix.lock) records
+used Connect at `c8be6972`. At that time, the [Mix lock](../../mix.lock) recorded
 AshJido at `ae6ebdfa`, Harness at `d4414bb4`, UI at `6cce8e7f`,
-Ash at `3.37.7`, and Simple SAT at `0.1.4`.
+Ash at `3.37.7`, and Simple SAT at `0.1.4`. The Lab now uses Jidoka UI at `9b683654`.
 
 ### Telegram file intake
 

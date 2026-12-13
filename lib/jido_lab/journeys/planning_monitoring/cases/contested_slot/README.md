@@ -1,7 +1,7 @@
 # Resolve two approvals for one slot
 
 Two Telegram conversations request the same review slot. Route each approval
-through Jido UI and deliver both due signals concurrently to separate agents.
+through Jidoka UI and deliver both due signals concurrently to separate agents.
 An Ash transaction reserves capacity before Jido Connect sends a booking.
 The other request uses a scripted model tool to read the available alternate
 through Jido Connect. The typed proposal must match the exact window from

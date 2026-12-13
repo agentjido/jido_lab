@@ -17,7 +17,7 @@ decides whether to retry, reconcile, or wait for an operator.
 ## 1. Recover a factory after a lost publication reply
 
 **Software Delivery** · `jido_chat` + `ash_jido` + `jido_harness` +
-`jido_realm` + `jido_connect` + `jido_ui` + `jido_praxis`
+`jido_realm` + `jido_connect` + `jidoka_ui` + `jido_praxis`
 
 Submit a fixture issue in Chat. A versioned playbook waits for a UI approval,
 runs a fixture ACP worker in a disposable checkout, and hands the committed
@@ -35,7 +35,7 @@ creation and recovery creates one draft.
 ## 2. Escalate a support case after responsibility transfers
 
 **Support Operations** · `jido_chat` + `ash_jido` + `jido_realm` +
-`jido_ui` + `jido_connect`
+`jidoka_ui` + `jido_connect`
 
 Attach evidence to a case and open its approval in the UI. Transfer the case
 to a new owner in Ash while the first owner has the view open. Submit the old
@@ -51,7 +51,7 @@ attachment bytes.
 ## 3. Reconcile concurrent edits to a reviewed document
 
 **Document Work** · `jido_chat` + `jido_connect` + `jido_realm` +
-`ash_jido` + `jido_ui`
+`ash_jido` + `jidoka_ui`
 
 Import a provider document and store its revision and draft in Realm. A Chat
 reviewer supplies one change while a provider user edits another section.
@@ -66,7 +66,7 @@ duplicate notice produces zero additional writes.
 ## 4. Retract a staged release after a source is revoked
 
 **Content Publishing** · `ash_jido` + `jido_praxis` + `jido_realm` +
-`jido_chat` + `jido_connect` + `jido_ui`
+`jido_chat` + `jido_connect` + `jidoka_ui`
 
 Approve a release manifest in UI. Submit a first Chat announcement and hold
 the second publication step at a Loom wait. Revoke one cited source before
@@ -83,7 +83,7 @@ receive the approved release.
 ## 5. Transfer an incident while specialists are still working
 
 **Incident Response** · `jido_praxis` + `ash_jido` + `jido_connect` +
-`jido_realm` + `jido_chat` + `jido_ui`
+`jido_realm` + `jido_chat` + `jidoka_ui`
 
 Start a versioned incident procedure. Two specialist agents fetch fixture
 service evidence in parallel. Transfer the incident at shift change while one
@@ -99,7 +99,7 @@ remediation calls.
 
 ## 6. Rotate a connector credential with requests in flight
 
-**Agent Operations** · `jido_connect` + `ash_jido` + `jido_praxis` + `jido_ui`
+**Agent Operations** · `jido_connect` + `ash_jido` + `jido_praxis` + `jidoka_ui`
 
 Start separate jobs for two tenants that share a provider record ID. Hold the
 first tenant's completion callback, advance the clock past its credential
@@ -115,7 +115,7 @@ the waiting and completed states for the matching tenant and run.
 ## 7. Withdraw remembered evidence during an offline conversation
 
 **Team Communication** · `jido_chat` + `jido_memory` + `ash_jido` +
-`jido_connect` + `jido_realm` + `jido_ui`
+`jido_connect` + `jido_realm` + `jidoka_ui`
 
 Index a fixture document for an authorized thread and stage an evidence copy
 in its Realm. Disconnect the UI subscriber and stop the agent. Revoke the
@@ -130,7 +130,7 @@ active grant sees its own current evidence once.
 
 ## 8. Roll back an agent definition during a staged rollout
 
-**Agent Operations** · `ash_jido` + `jido_praxis` + `jido_realm` + `jido_ui` +
+**Agent Operations** · `ash_jido` + `jido_praxis` + `jido_realm` + `jidoka_ui` +
 `jido_studio` for the V3 operator view
 
 Store two trusted agent definitions in Realm. Approve the new revision and
@@ -149,7 +149,7 @@ operator-visible turns match runtime identity and status.
 ## 9. Resolve two approved requests for the same capacity
 
 **Planning and Monitoring** · `jido_chat` + `ash_jido` + `jido_connect` +
-`jido_praxis` + `jido_ui`
+`jido_praxis` + `jidoka_ui`
 
 Two callers approve the same available fixture slot at the same time. Pause
 both procedures before reservation and replay one due signal. Ash applies
@@ -166,7 +166,7 @@ their respective conversations.
 ## 10. Recover a work cell under simultaneous budget and worker failures
 
 **Work Systems** · `jido_praxis` + `ash_jido` + `jido_realm` +
-`jido_connect` + `jido_ui`
+`jido_connect` + `jidoka_ui`
 
 Run a small stockroom simulation on the BEAM. Two workers compete for work
 and reserve budget in Ash. Stop one after it records a Realm artifact and
